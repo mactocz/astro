@@ -10,8 +10,16 @@ import type { AssignmentInput, GenerationResult } from "@/types";
 
 const SESSION_ERROR = "Sesja wygasła lub brak uprawnień. Zaloguj się ponownie.";
 const NOT_FOUND_ERROR = "Nie znaleziono tego grafiku. Wróć do listy grafików i spróbuj ponownie.";
-const GENERATE_ERROR = "Nie udało się zapisać propozycji. Spróbuj ponownie.";
-const REMOVE_ERROR = "Nie udało się usunąć wygenerowanych przypisań. Spróbuj ponownie.";
+// `general` is for an answer that says nothing was written. `unconfirmed` is for a 5xx or a lost answer, after which the
+// database may hold something else than the page.
+const GENERATE_ERRORS = {
+  general: "Nie udało się zapisać propozycji. Spróbuj ponownie.",
+  unconfirmed: "Nie wiadomo, czy propozycja się zapisała.",
+};
+const REMOVE_ERRORS = {
+  general: "Nie udało się usunąć wygenerowanych przypisań. Spróbuj ponownie.",
+  unconfirmed: "Nie wiadomo, czy wygenerowane przypisania zostały usunięte.",
+};
 const RULES_ERROR = "Nie udało się sprawdzić reguł czasu pracy, więc nic nie wygenerowano.";
 
 /** What went wrong; `reload` says that the page holds old data and only loading it again helps. */
@@ -28,7 +36,15 @@ async function readBody(response: Response): Promise<{ error?: unknown; removed?
   }
 }
 
-async function failureOf(response: Response, general: string): Promise<GenerationFailure> {
+const unconfirmedFailure = (errors: typeof GENERATE_ERRORS): GenerationFailure => ({
+  message: errors.unconfirmed,
+  reload: true,
+});
+
+async function failureOf(response: Response, errors: typeof GENERATE_ERRORS): Promise<GenerationFailure> {
+  if (response.status >= 500) {
+    return unconfirmedFailure(errors);
+  }
   switch (response.status) {
     case 401:
     case 403:
@@ -40,10 +56,10 @@ async function failureOf(response: Response, general: string): Promise<Generatio
       if (code === "schedule_changed" || code === "schedule_approved") {
         return { message: APPROVAL_MESSAGES[code], reload: true };
       }
-      return { message: general, reload: false };
+      return { message: errors.general, reload: false };
     }
     default:
-      return { message: general, reload: false };
+      return { message: errors.general, reload: false };
   }
 }
 
@@ -85,8 +101,10 @@ export function useGeneration({
     setConfirming(true);
   }
 
+  /** Closes an open confirmation and drops the sentences about the last run, which a change of the grid makes untrue. */
   function cancel() {
     setConfirming(false);
+    setNotice([]);
   }
 
   function reload() {
@@ -132,14 +150,15 @@ export function useGeneration({
         finish(formatGenerationSummary(result), null);
         return;
       }
-      finish([], await failureOf(response, GENERATE_ERROR));
+      finish([], await failureOf(response, GENERATE_ERRORS));
     } catch {
-      // The request may have reached the server; trying again then answers "data changed" and asks for a reload.
-      finish([], { message: GENERATE_ERROR, reload: false });
+      // The request may have reached the server.
+      finish([], unconfirmedFailure(GENERATE_ERRORS));
     }
   }
 
-  async function remove() {
+  /** `shown` is the number of generated assignments the grid holds. */
+  async function remove(shown: number) {
     setRunning("removing");
     setNotice([]);
     setFailure(null);
@@ -148,12 +167,17 @@ export function useGeneration({
       if (response.status === 200) {
         const removed = (await readBody(response))?.removed;
         onRemoved();
-        finish(typeof removed === "number" ? [formatRemovalSummary(removed)] : [], null);
+        // Another number than the grid held: the database had something else, so the rest of the page may be old too.
+        const stale = typeof removed === "number" && removed !== shown;
+        finish(
+          typeof removed === "number" ? [formatRemovalSummary(removed)] : [],
+          stale ? { message: APPROVAL_MESSAGES.schedule_changed, reload: true } : null,
+        );
         return;
       }
-      finish([], await failureOf(response, REMOVE_ERROR));
+      finish([], await failureOf(response, REMOVE_ERRORS));
     } catch {
-      finish([], { message: REMOVE_ERROR, reload: false });
+      finish([], unconfirmedFailure(REMOVE_ERRORS));
     }
   }
 

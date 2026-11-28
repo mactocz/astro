@@ -294,10 +294,7 @@ export function formatGenerationSummary({
   if (additions.length === 0) {
     return missing === 0
       ? ["Obsada jest już pełna, nie ma czego dodać."]
-      : [
-          "Nie można nikogo dodać: nikt z grafiku nie może objąć brakujących zmian bez krytycznego naruszenia.",
-          `Brakuje osób: ${missing}.`,
-        ];
+      : ["Nie można nikogo dodać: nikt z grafiku nie może objąć brakujących zmian.", `Brakuje osób: ${missing}.`];
   }
   const sentences = [
     `Dodane przypisania: ${additions.length}.`,

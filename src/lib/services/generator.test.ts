@@ -40,6 +40,7 @@ const AFTER_MIDNIGHT = shift("after-midnight", 0, 6);
 const TOWARDS_EVENING = shift("towards-evening", 17, 21);
 const LATE_MORNING = shift("late-morning", 8, 13);
 const FIRST_HOUR = shift("first-hour", 0, 1);
+const NOON = shift("noon", 12, 13);
 // The times of `DAY` and an id that sorts after it.
 const TWIN = shift("twin", 8, 16);
 const SHIFTS = [
@@ -57,6 +58,7 @@ const SHIFTS = [
   TOWARDS_EVENING,
   LATE_MORNING,
   FIRST_HOUR,
+  NOON,
 ];
 
 const FULL: Fte = { numerator: 1, denominator: 1 };
@@ -234,11 +236,15 @@ describe("generateSchedule: a person over a limit gets nothing", () => {
     expectNothingFor(assignments, LATE_MORNING, 1);
   });
 
-  it("weekly_hours", () => {
-    const assignments = [0, 1, 2, 3].map((day) => on("a", HUGE, day));
-    expect(criticalRules(input([person("a")], { assignments }))).toContain("weekly_hours");
+  it("weekly_hours, when it is the only critical finding and the addition adds none", () => {
+    // An hour at midnight of day 0 and six shifts of 8 h from day 1: 49 h with a break of 37 h, and no day above 8 h. An
+    // hour at noon of day 0 leaves 11 h before it and 25 h after it, enough for a break after a change of shift.
+    const assignments = [on("a", FIRST_HOUR, 0), ...[1, 2, 3, 4, 5, 6].map((day) => on("a", EVENING, day))];
+    const data = input([person("a")], { assignments });
+    expect(criticalRules(data)).toStrictEqual(["weekly_hours"]);
+    expect(criticalKeys(data, [...assignments, on("a", NOON, 0)])).toStrictEqual(criticalKeys(data, assignments));
 
-    expectNothingFor(assignments, MORNING, 5);
+    expectNothingFor(assignments, NOON, 0);
   });
 
   it("weekly_rest, also when the addition would make the finding disappear", () => {
@@ -541,7 +547,7 @@ describe("formatGenerationSummary", () => {
 
   it("says that nobody can be added", () => {
     expect(formatGenerationSummary(result({ missing: 3 }))).toStrictEqual([
-      "Nie można nikogo dodać: nikt z grafiku nie może objąć brakujących zmian bez krytycznego naruszenia.",
+      "Nie można nikogo dodać: nikt z grafiku nie może objąć brakujących zmian.",
       "Brakuje osób: 3.",
     ]);
   });
