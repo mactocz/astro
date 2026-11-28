@@ -286,5 +286,5 @@ Brak migracji. Starsza wersja aplikacji ignoruje `source`.
 
 #### Manual
 
-- [ ] 4.1 Po wdrożeniu generowanie i usuwanie wygenerowanych działają na produkcji na grafiku testowym; nie uruchamiać `npm run smoke` na produkcji
-- [ ] 4.2 Pomiar CPU i decyzja są zapisane w `deploy-plan.md`
+- [x] 4.1 Po wdrożeniu generowanie i usuwanie wygenerowanych działają na produkcji na grafiku testowym; nie uruchamiać `npm run smoke` na produkcji — 041d4cc
+- [x] 4.2 Pomiar CPU i decyzja są zapisane w `deploy-plan.md` — 041d4cc
