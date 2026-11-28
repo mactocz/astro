@@ -2,7 +2,7 @@
 
 ## Overview
 
-Wycinek S-11 (FR-014 w części o zmianach): pracownik z kontem loguje się i na telefonie widzi własne zmiany z zatwierdzonych grafików, bez żadnych cudzych danych. Dostarczamy jedną funkcję SQL do odczytu, czystą usługę z widokiem tygodni, stronę `/my-schedule` renderowaną na serwerze i przekierowanie pracownika na tę stronę po logowaniu.
+Wycinek S-11 (FR-014 w części o zmianach): pracownik z kontem loguje się i na telefonie widzi własne zmiany z zatwierdzonych grafików, bez żadnych cudzych danych. Dostarczamy jedną funkcję SQL do odczytu, czystą usługę z widokiem tygodni, stronę `/my-schedule` renderowaną na serwerze i przekierowanie pracownika na tę stronę po logowaniu i z adresu głównego.
 
 ## Current State Analysis
 
@@ -17,7 +17,7 @@ Wycinek S-11 (FR-014 w części o zmianach): pracownik z kontem loguje się i na
 
 ## Desired End State
 
-Pracownik po zalogowaniu (i po ustawieniu hasła) ląduje na „Mój grafik”. Widzi karty tygodni z zatwierdzonych grafików, w których składzie jest: trwające i przyszłe domyślnie, wcześniejsze z ostatnich 12 miesięcy pod linkiem. Każda karta ma okres, datę i godzinę zatwierdzenia, siedem dni ze zmianami albo napisem „brak zmiany” i sumę godzin. Szkice, etykiety, inne osoby i wskazania reguł są dla pracownika niewidoczne, także przy wywołaniach z pominięciem aplikacji, a planista pracuje jak dotąd. Weryfikacja: testy jednostkowe, smoke (funkcja, strona, przekierowania) i sprawdzenie na telefonie na prawdziwym koncie pracownika.
+Pracownik po zalogowaniu, po ustawieniu hasła i przy powrocie na adres główny z aktywną sesją ląduje na „Mój grafik”. Widzi karty tygodni z zatwierdzonych grafików, w których składzie jest: trwające i przyszłe domyślnie, wcześniejsze z ostatnich 12 miesięcy pod linkiem. Każda karta ma okres, datę i godzinę zatwierdzenia, siedem dni ze zmianami albo napisem „brak zmiany” i sumę godzin. Szkice, etykiety, inne osoby i wskazania reguł są dla pracownika niewidoczne, także przy wywołaniach z pominięciem aplikacji, a planista pracuje jak dotąd. Weryfikacja: testy jednostkowe, smoke (funkcja, strona, przekierowania) i sprawdzenie na telefonie na prawdziwym koncie pracownika.
 
 ### Key Discoveries:
 
@@ -105,7 +105,13 @@ language sql stable security definer set search_path = ''
 | E | dziś − 28 | zatwierdzony | w składzie, przypisany |
 | F | dziś + 28 | zatwierdzony | poza składem |
 
-Asercje: pracownik z `p_since` = dziś − 14 dostaje dokładnie wiersze A, B i C (C jako jeden wiersz z `null`), o dokładnie siedmiu kolumnach i bez cudzej zmiany; z wcześniejszym `p_since` także E; nigdy D ani F. Planista i konto bez roli (którego wiersz jest w składzie A) dostają pustą listę, anonim odmowę (`anonymousFunctionDenied`). Pracownik, będący już w składach, nadal czyta pustą listę z `schedules`, `schedule_employees`, `schedule_assignments`, `shifts`, `schedule_approvals`, `schedule_approval_shifts` i `schedule_approval_employees`.
+Asercje: pracownik z `p_since` = dziś − 14 dostaje dokładnie wiersze A, B i C (C jako jeden wiersz z `null`), o dokładnie siedmiu kolumnach i bez cudzej zmiany; z wcześniejszym `p_since` także E; nigdy D ani F. Planista i konto bez roli (którego wiersz jest w składzie A) dostają pustą listę, anonim odmowę (`anonymousFunctionDenied`). Pracownik, będący już w składach, nadal czyta pustą listę z `schedules`, `schedule_staffing`, `schedule_employees`, `schedule_assignments`, `schedule_summaries`, `shifts`, `absences`, `schedule_approvals`, `schedule_approval_shifts` i `schedule_approval_employees`.
+
+Pułapki istniejącego skryptu:
+
+- `approvalInputs`, `approveArgs` i `approvalHours` mają stałe id i datę (`scripts/smoke.mjs:5305-5335`), więc nowe grafiki potrzebują własnego buildera `p_inputs` i `p_workload`. `p_violations`, `p_confirmed_keys` i `p_inputs.absences` mogą być puste (jedyne nieobecności tych dwóch osób są w 2090 roku).
+- `ownEmployee` ma od kroku `scripts/smoke.mjs:8312-8321` imię „Smoke-Renamed”. Builder musi podać żywą nazwę, inaczej `approve_schedule` odpowie PT412.
+- `p_since` nie ma wartości domyślnej, więc każde wywołanie `my_schedule`, także anonima, musi je podać. Bez niego PostgREST odpowie 404 (PGRST202) zamiast odmowy.
 
 ### Success Criteria:
 
@@ -225,7 +231,15 @@ Pracownik może otworzyć `/my-schedule` i zobaczyć swoje zmiany na telefonie. 
 
 **Intent**: Sprawdzić HTML wobec danych z fazy 1.
 
-**Contract**: po krokach funkcji. Pracownik: 200, `no-store`; karty w kolejności B, A, C (przy tym samym początku nowsze zatwierdzenie, czyli B, jest pierwsze); uwaga o nakładaniu na A i B, nie na C; siedem dni; dokładne nazwy, godziny, „następnego dnia”, „brak zmiany” i „Razem: …”; brak cudzej zmiany, nazwiska drugiej osoby, etykiet, okresów D i F oraz `astro-island`. `?past=1`: E, bez A. Planista: 200 z komunikatem, bez kart. Konto bez roli: 403; anonim: 401. Przed powiązaniem wiersza (obok kroków z linii 6627-6688) pracownik widzi komunikat o braku powiązania.
+**Contract**: po krokach funkcji. Pracownik: 200, `no-store`; karty w kolejności B, A, C (przy tym samym początku nowsze zatwierdzenie, czyli B, jest pierwsze); uwaga o nakładaniu na A i B, nie na C; siedem dni; dokładne nazwy, godziny, „następnego dnia”, „brak zmiany” i „Razem: …”; brak cudzej zmiany, nazwiska drugiej osoby, dokładnych tekstów etykiet (nazwy zmian i pracowników mają ten sam prefiks `Smoke-<runId>`, więc sam prefiks niczego nie dowodzi), okresów D i F oraz `astro-island`. `?past=1`: E, bez A. Planista: 200 z komunikatem, bez kart. Konto bez roli: 403; anonim: 401. Przed powiązaniem wiersza (obok kroków z linii 6627-6688) pracownik widzi komunikat o braku powiązania.
+
+#### 5. Potwierdzenie zatwierdzenia
+
+**File**: `src/components/schedules/ApprovalSection.tsx`
+
+**Intent**: Powiedzieć planiście, że zatwierdzenie pokazuje grafik pracownikom i nie da się go cofnąć.
+
+**Contract**: w akapicie potwierdzenia (`role="alert"`), po obecnym zdaniu o ostateczności: „Pracownicy z kontem zobaczą swoje zmiany z tego grafiku.” Początek akapitu zostaje bez zmian, bo smoke go szuka (`scripts/smoke.mjs:5804`).
 
 ### Success Criteria:
 
@@ -241,6 +255,7 @@ Pracownik może otworzyć `/my-schedule` i zobaczyć swoje zmiany na telefonie. 
 - Przy szerokości 360 px strona jest czytelna: bez poziomego przewijania, długie nazwy się łamią, dni i godziny widać od razu
 - Na zaproszonym w aplikacji koncie pracownika (lokalnie) widać tylko jego zmiany z zatwierdzonych grafików, a drugie konto widzi swoje
 - Planista na `/my-schedule` widzi komunikat o stronie pracownika
+- Potwierdzenie zatwierdzenia mówi, że pracownicy z kontem zobaczą swoje zmiany
 
 **Implementation Note**: po fazie zatrzymaj się na potwierdzenie ręcznych sprawdzeń.
 
@@ -264,11 +279,11 @@ Pracownik ląduje na swoim grafiku bez dodatkowych kliknięć; dokumentacja i wd
 
 #### 2. Przekierowania
 
-**File**: `src/pages/api/auth/signin.ts`, `src/pages/api/auth/set-password.ts`, `src/components/hooks/useSetPasswordForm.ts`
+**File**: `src/pages/api/auth/signin.ts`, `src/pages/api/auth/set-password.ts`, `src/components/hooks/useSetPasswordForm.ts`, `src/pages/index.astro`, `src/pages/access-denied.astro`
 
-**Intent**: Pracownik po logowaniu i po ustawieniu hasła trafia na „Mój grafik”; planista i konto bez roli bez zmian.
+**Intent**: Pracownik po logowaniu, po ustawieniu hasła i przy powrocie na adres główny trafia na „Mój grafik”; planista, anonim i konto bez roli bez zmian.
 
-**Contract**: rola wyłącznie z `app_metadata.role` użytkownika zwróconego przez Auth (`parseRole`). Logowanie: 302 na `homePath(role, "/")`. Ustawienie hasła: odpowiedź 200 `{ ok: true, home }`, `home = homePath(role, "/dashboard")`. Hook idzie na `home` tylko, gdy to `EMPLOYEE_HOME`, w każdym innym przypadku (także nieczytelnej odpowiedzi) na `/dashboard`; nadal przez `replace`.
+**Contract**: rola wyłącznie z `app_metadata.role` użytkownika zwróconego przez Auth (`parseRole`). Logowanie: 302 na `homePath(role, "/")`. Ustawienie hasła: odpowiedź 200 `{ ok: true, home }`, `home = homePath(role, "/dashboard")`. Hook idzie na `home` tylko, gdy to `EMPLOYEE_HOME`, w każdym innym przypadku (także nieczytelnej odpowiedzi) na `/dashboard`; nadal przez `replace`. `/`: zalogowany pracownik (`Astro.locals.role`) dostaje przekierowanie na `EMPLOYEE_HOME`, pozostali widzą stronę jak dotąd. „Brak dostępu”: dla roli `employee` link „Mój grafik” do `EMPLOYEE_HOME`.
 
 #### 3. Smoke przekierowań
 
@@ -276,7 +291,7 @@ Pracownik ląduje na swoim grafiku bez dodatkowych kliknięć; dokumentacja i wd
 
 **Intent**: Przypiąć nowe cele.
 
-**Contract**: helper `signIn` oczekuje `/my-schedule` dla konta pracownika i `/` dla pozostałych (także po sfałszowaniu `user_metadata`); logowanie zaproszonego po resecie oczekuje `/my-schedule`; kroki ustawienia hasła zaproszonego sprawdzają `home`.
+**Contract**: helper `signIn` oczekuje `/my-schedule` dla konta pracownika i `/` dla pozostałych (także po sfałszowaniu `user_metadata`); logowanie zaproszonego po resecie oczekuje `/my-schedule`; kroki ustawienia hasła zaproszonego sprawdzają `home`. Pracownik na `/` dostaje 302 na `/my-schedule`, anonim (`scripts/smoke.mjs:6540`) i planista 200; strona „Brak dostępu” pracownika ma link „Mój grafik”.
 
 #### 4. Dokumentacja
 
@@ -284,13 +299,28 @@ Pracownik ląduje na swoim grafiku bez dodatkowych kliknięć; dokumentacja i wd
 
 **Intent**: Opisać nowy widok i poprawić zdania, które przestają być prawdziwe.
 
-**Contract**: `CLAUDE.md`: akapit o S-11 (strona, funkcja, dostęp, przekierowania, smoke); trzecia funkcja `security definer`; pracownik nie dostał polityki na `absences` (zdanie „until S-13 and S-11” zostaje przy S-13); z `schedule_approvals` pracownik widzi przez funkcję tylko czas zatwierdzenia. `README.md`: trasa `/my-schedule`, migracja `*_my_schedule.sql` i smoke. `deploy-plan.md`: sekcja S-11 z kolejnością `db push` przed `deploy` i sprawdzeniem na koncie pracownika.
+**Contract**: `CLAUDE.md`: akapit o S-11 (strona, funkcja, dostęp, przekierowania, smoke); trzecia funkcja `security definer`; pracownik nie dostał polityki na `absences` (zdanie „until S-13 and S-11” zostaje przy S-13); z `schedule_approvals` pracownik widzi przez funkcję tylko czas zatwierdzenia. `README.md`: trasa `/my-schedule`, migracja `*_my_schedule.sql` i smoke. `deploy-plan.md`: sekcja S-11 z przeglądem zatwierdzonych grafików, kolejnością `db push` przed `deploy` i sprawdzeniem na koncie pracownika.
 
 #### 5. Wdrożenie
 
-**Intent**: Udostępnić widok pracownikom.
+**Intent**: Udostępnić widok pracownikom tak, żeby nie zaczęli od danych testowych.
 
-**Contract**: wykonuje autor: `npx supabase db push`, potem `npx wrangler deploy`; czas CPU strony z `wrangler tail` zapisany w `deploy-plan.md`. Smoke nigdy przeciw produkcji.
+**Contract**: wykonuje autor; agent niczego na produkcji nie czyta ani nie zmienia. Smoke nigdy przeciw produkcji.
+
+1. Przed `db push` i wdrożeniem: poniższe zapytanie tylko do odczytu w SQL Editor projektu w chmurze. Zatwierdzonego grafiku aplikacja nie usunie, a osoba zaproszona później też go zobaczy, więc przejrzeć trzeba wszystkie, nie tylko te z kontami. O usunięciu testowych decyduje autor (`delete from public.schedules where id = '<id>'` w SQL Editor, nieodwracalne; kaskada usuwa obsadę, skład, przypisania, rekord zatwierdzenia i migawki). Wynik trafia do `deploy-plan.md`.
+2. `npx supabase db push`, potem `npx wrangler deploy`; czas CPU strony z `wrangler tail` zapisany w `deploy-plan.md`.
+
+```sql
+select s.id, s.start_date, s.label, a.approved_at,
+       count(*) as roster, count(e.user_id) as with_account
+from public.schedules as s
+join public.schedule_approvals as a on a.schedule_id = s.id
+join public.schedule_employees as r on r.schedule_id = s.id
+join public.employees as e on e.id = r.employee_id
+where s.status = 'approved'
+group by s.id, a.approved_at
+order by s.start_date;
+```
 
 ### Success Criteria:
 
@@ -304,6 +334,8 @@ Pracownik ląduje na swoim grafiku bez dodatkowych kliknięć; dokumentacja i wd
 #### Manual Verification:
 
 - Na telefonie: link z zaproszenia, ustawienie hasła, od razu „Mój grafik”; po wylogowaniu i zalogowaniu to samo; planista ląduje jak dotąd
+- Pracownik z aktywną sesją, otwierając adres główny, trafia od razu na „Mój grafik”
+- Przed wdrożeniem autor przejrzał zatwierdzone grafiki na produkcji i zdecydował, które testowe usunąć
 - Po `db push` i wdrożeniu pracownik na produkcji widzi swój grafik na telefonie, a czas CPU strony jest zapisany
 
 ---
@@ -326,6 +358,7 @@ Pracownik ląduje na swoim grafiku bez dodatkowych kliknięć; dokumentacja i wd
 2. Ustaw hasło z linku na telefonie i sprawdź, że widać tylko własne zmiany.
 3. Zatwierdź drugi grafik na ten sam tydzień i sprawdź uwagę o nakładaniu.
 4. Zmień godziny zmiany w słowniku i sprawdź, że widok się nie zmienił.
+5. Zamknij kartę bez wylogowania, otwórz adres główny i sprawdź, że pojawia się „Mój grafik”.
 
 ## Performance Considerations
 
@@ -333,7 +366,7 @@ Strona to jeden odczyt własnego wiersza i jedno wywołanie funkcji, bez wyspy R
 
 ## Migration Notes
 
-Migracja jest addytywna: jedna funkcja, bez zmian danych. Wycofanie: wdrożyć poprzednią wersję Workera; funkcja może zostać (bez aplikacji oddaje pracownikowi tylko jego dane) albo zostać usunięta nową migracją.
+Migracja jest addytywna: jedna funkcja, bez zmian danych. Wycofanie: wdrożyć poprzednią wersję Workera; funkcja może zostać (bez aplikacji oddaje pracownikowi tylko jego dane) albo zostać usunięta nową migracją. Wdrożenie pokazuje pracownikom także grafiki zatwierdzone wcześniej, w tym testowe, stąd przegląd przed wdrożeniem (faza 4).
 
 ## References
 
@@ -380,6 +413,7 @@ Migracja jest addytywna: jedna funkcja, bez zmian danych. Wycofanie: wdrożyć p
 - [ ] 3.5 Przy szerokości 360 px strona jest czytelna: bez poziomego przewijania, długie nazwy się łamią, dni i godziny widać od razu
 - [ ] 3.6 Na zaproszonym w aplikacji koncie pracownika (lokalnie) widać tylko jego zmiany z zatwierdzonych grafików, a drugie konto widzi swoje
 - [ ] 3.7 Planista na `/my-schedule` widzi komunikat o stronie pracownika
+- [ ] 3.8 Potwierdzenie zatwierdzenia mówi, że pracownicy z kontem zobaczą swoje zmiany
 
 ### Phase 4: Logowanie, dokumentacja i wdrożenie
 
@@ -393,4 +427,6 @@ Migracja jest addytywna: jedna funkcja, bez zmian danych. Wycofanie: wdrożyć p
 #### Manual
 
 - [ ] 4.5 Na telefonie: link z zaproszenia, ustawienie hasła, od razu „Mój grafik”; po wylogowaniu i zalogowaniu to samo; planista ląduje jak dotąd
+- [ ] 4.7 Pracownik z aktywną sesją, otwierając adres główny, trafia od razu na „Mój grafik”
+- [ ] 4.8 Przed wdrożeniem autor przejrzał zatwierdzone grafiki na produkcji i zdecydował, które testowe usunąć
 - [ ] 4.6 Po `db push` i wdrożeniu pracownik na produkcji widzi swój grafik na telefonie, a czas CPU strony jest zapisany

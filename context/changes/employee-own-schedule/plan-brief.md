@@ -12,7 +12,7 @@ Pracownik umie się zalogować (S-10), ale w bazie czyta tylko własny wiersz `e
 
 ## Desired End State
 
-Pracownik po zalogowaniu ląduje na „Mój grafik”: karty tygodni z siedmioma dniami, zmianami albo „brak zmiany”, godziną zatwierdzenia i sumą godzin. Domyślnie trwające i przyszłe, wcześniejsze z 12 miesięcy pod linkiem.
+Pracownik po zalogowaniu i przy powrocie na adres główny ląduje na „Mój grafik”: karty tygodni z siedmioma dniami, zmianami albo „brak zmiany”, godziną zatwierdzenia i sumą godzin. Domyślnie trwające i przyszłe, wcześniejsze z 12 miesięcy pod linkiem.
 
 ## Key Decisions Made
 
@@ -28,10 +28,13 @@ Pracownik po zalogowaniu ląduje na „Mój grafik”: karty tygodni z siedmioma
 | Etykieta grafiku | Ukryta | Wolny tekst planisty może ujawniać cudze sprawy |
 | „Trwający” tydzień | Do ostatniego dnia, po nocnej zmianie dzień dłużej | Pracownik widzi tydzień, w którym jeszcze pracuje |
 | Dodatki na stronie | Godzina zatwierdzenia i uwaga D6 | Rozróżnia dwa grafiki i zachowuje zastrzeżenie prawne |
+| Powrót z aktywną sesją | `/` przekierowuje pracownika na grafik | Sesja trwa miesiącami, więc to zwykłe wejście (przegląd planu) |
+| Grafiki zatwierdzone przed wdrożeniem | Przegląd na produkcji, testowe usuwa autor | Inaczej pracownik zobaczy dane testowe (przegląd planu) |
+| Potwierdzenie zatwierdzenia | Dochodzi zdanie o widoczności dla pracowników | Zatwierdzenie staje się publikacją (przegląd planu) |
 
 ## Scope
 
-**In scope:** funkcja `my_schedule`, strona `/my-schedule`, link na `/dashboard`, przekierowanie pracownika po logowaniu i ustawieniu hasła, testy, smoke, dokumentacja, wdrożenie.
+**In scope:** funkcja `my_schedule`, strona `/my-schedule`, link na `/dashboard` i na „Brak dostępu”, przekierowanie pracownika po logowaniu, ustawieniu hasła i z `/`, zdanie w potwierdzeniu zatwierdzenia, testy, smoke, dokumentacja, przegląd grafików na produkcji, wdrożenie.
 
 **Out of scope:** nieobecności i wnioski, wersje grafiku, współpracownicy, norma etatu, wskazania reguł, szkice, powiadomienia, kalendarz, offline, tłumaczenie ekranów szablonu.
 
@@ -46,7 +49,7 @@ Pracownik po zalogowaniu ląduje na „Mój grafik”: karty tygodni z siedmioma
 | 1. Odczyt w bazie | Migracja z funkcją i dowód izolacji w smoke | Błąd w funkcji `definer` omija RLS |
 | 2. Logika widoku | Czysta usługa, odczyt, testy | Granice dat i strefa czasowa |
 | 3. Strona „Mój grafik” | Widok na telefon, dostęp, link, smoke | Czytelność przy 360 px |
-| 4. Logowanie i wdrożenie | Przekierowania, dokumentacja, produkcja | `db push` musi być przed `deploy` |
+| 4. Logowanie i wdrożenie | Przekierowania, dokumentacja, produkcja | Dane testowe na produkcji; `db push` przed `deploy` |
 
 **Prerequisites:** S-10 i S-08 (gotowe), lokalny Supabase, `.dev.vars` ze stackiem lokalnym, własny SMTP w produkcji (potwierdzony 2026-11-27).
 **Estimated effort:** około 2–3 sesje, 4 fazy; twardy termin projektu to 2026-12-06.
@@ -56,6 +59,7 @@ Pracownik po zalogowaniu ląduje na „Mój grafik”: karty tygodni z siedmioma
 - Do czasu S-12 usunięcie pracownika z nowego grafiku na ten sam tydzień nie ukrywa mu starych zmian.
 - Funkcja `security definer` to trzecia w projekcie; jej treść jest jedyną ochroną danych, które oddaje.
 - Klucz service-role omija blokadę zatwierdzonego grafiku; ręczne zmiany w bazie pracownik zobaczy.
+- Grafiki testowe zatwierdzone na produkcji zobaczy każdy z ich składu, dopóki autor ich ręcznie nie usunie (nieodwracalnie).
 - `?past=1` obejmuje 12 miesięcy; starszych tygodni pracownik nie zobaczy.
 
 ## Success Criteria (Summary)
