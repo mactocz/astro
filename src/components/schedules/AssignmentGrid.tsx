@@ -247,7 +247,7 @@ export default function AssignmentGrid({ schedule, shifts, employees, assignment
 
   function removeProposal() {
     approval.cancel();
-    void generation.remove();
+    void generation.remove(generatedKeys.size);
   }
 
   return (
@@ -337,7 +337,8 @@ export default function AssignmentGrid({ schedule, shifts, employees, assignment
                                 // click in the meantime is ignored by the hook.
                                 aria-busy={inFlight ? true : undefined}
                                 // While an approval or a generation is on its way nothing changes under it; an open
-                                // confirmation closes, so it does not come back after the save and take the focus.
+                                // confirmation closes, so it does not come back after the save and take the focus, and the
+                                // sentences about the last generation go.
                                 aria-disabled={locked ? true : undefined}
                                 onClick={() => {
                                   if (locked) {

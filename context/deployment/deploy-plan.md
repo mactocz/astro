@@ -196,6 +196,22 @@ Decyzja (potwierdzona przez autora 2026-11-27): architektura zostaje na planie W
 zmierzyć p50 i p99 i rozstrzygnąć, czy obliczenia reguł przenieść z renderu serwerowego (`client:only`) osobną zmianą.
 Wyzwalacz powrotu do Paid jak wyżej (pierwszy wynik inny niż `ok`, np. `exceededCpu`, albo błąd 1102).
 
+### Czas CPU po S-09, generator grafików (2026-11-28)
+
+Autor scalił PR #20 (`041d4cc` w `master`), wdrożył na produkcję (bez migracji) i potwierdził, że na grafiku testowym
+„Wygeneruj” i „Usuń wygenerowane” działają.
+
+Pomiar z panelu Cloudflare (wartości podane przez autora), grafik z 10 osobami: **p50 9,13 ms**, **p99 36,9 ms**. Nie
+zapisano ich osobno dla trasy `generated` i strony obsadzania ani liczby wymaganych obsad i żądań w oknie pomiaru, a
+liczby wyników `exceededCpu` **nie sprawdzono**. Po S-08 było p50 7,19 ms i p99 41,55 ms.
+
+**Mediana zbliżyła się do limitu 10 ms planu Workers Free, a p99 przekracza go ponad trzykrotnie.** Sam generator liczy
+się w przeglądarce, więc nie obciąża czasu CPU Workera.
+
+Decyzja autora (2026-11-28): zostajemy na planie Workers Free bez zmian w architekturze; przeniesienia renderu strony
+obsadzania do przeglądarki (`client:only`) nie planujemy, dopóki nie pojawi się wynik inny niż `ok` (np.
+`exceededCpu`) albo błąd 1102. Ten wyzwalacz działa tylko wtedy, gdy ktoś zagląda do metryk Workera.
+
 ### Ustalenia poza planem
 
 - **Istnieje starszy Worker `10x-astro-starter`** (wdrożony 2026-09-01, 5 wersji, w tym 2 zmiany sekretów),
