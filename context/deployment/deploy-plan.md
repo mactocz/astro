@@ -344,12 +344,16 @@ Wdrożenie pokazuje pracownikom z kontem także grafiki zatwierdzone wcześniej,
    - w logach wynik `ok`, bez `exceededCpu`; czas CPU stron `/my-schedule` i `/my-schedule?past=1` (ta druga czyta
      rok historii) wpisać niżej.
 
-### Wynik (do uzupełnienia po wdrożeniu)
+### Wynik (2026-11-29)
 
-- Przegląd zatwierdzonych grafików (data, ile ich było, które usunięto):
-- Migracja i wersja Workera:
-- Sprawdzenie na koncie pracownika:
-- Czas CPU stron `/my-schedule` i `/my-schedule?past=1` z `wrangler tail`:
+- Przegląd zatwierdzonych grafików: wykonany przez autora przed wdrożeniem, nic nie usunięto (liczby grafików nie
+  zapisano).
+- Migracja i wersja Workera: `db push` i wdrożenie wykonane przez autora po scaleniu PR #22 (`eb6ac1f`);
+  identyfikatora wersji Workera nie zapisano.
+- Sprawdzenie na koncie pracownika: potwierdzone przez autora (link z zaproszenia i ponowne logowanie, powrót na `/`,
+  własny grafik na telefonie, planista bez zmian).
+- Czas CPU stron `/my-schedule` i `/my-schedule?past=1`: **nie mierzony**. Zmierzyć przy najbliższej okazji; widok
+  `?past=1` czyta rok historii, więc jego koszt rośnie z czasem.
 
 ### Wycofanie
 
