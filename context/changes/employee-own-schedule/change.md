@@ -3,7 +3,7 @@ change_id: employee-own-schedule
 title: Employee own schedule
 status: implementing
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 archived_at: null
 ---
 

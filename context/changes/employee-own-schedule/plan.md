@@ -383,21 +383,21 @@ Migracja jest addytywna: jedna funkcja, bez zmian danych. Wycofanie: wdrożyć p
 
 #### Automated
 
-- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
-- [x] 1.2 `npm run smoke` przechodzi z nowymi krokami funkcji (lokalny stack i preview)
-- [x] 1.3 `npm run lint` przechodzi
+- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local` — e7691ee
+- [x] 1.2 `npm run smoke` przechodzi z nowymi krokami funkcji (lokalny stack i preview) — e7691ee
+- [x] 1.3 `npm run lint` przechodzi — e7691ee
 
 #### Manual
 
-- [x] 1.4 Przegląd SQL: filtr po `auth.uid()`, roli `employee` i statusie `approved`; z `schedule_approvals` tylko `approved_at`
+- [x] 1.4 Przegląd SQL: filtr po `auth.uid()`, roli `employee` i statusie `approved`; z `schedule_approvals` tylko `approved_at` — e7691ee
 
 ### Phase 2: Logika widoku
 
 #### Automated
 
-- [ ] 2.1 `npm test` przechodzi, w tym nowe testy usługi i odczytu
-- [ ] 2.2 `npm run lint` przechodzi
-- [ ] 2.3 `npx astro check` przechodzi
+- [x] 2.1 `npm test` przechodzi, w tym nowe testy usługi i odczytu
+- [x] 2.2 `npm run lint` przechodzi
+- [x] 2.3 `npx astro check` przechodzi
 
 ### Phase 3: Strona „Mój grafik”
 
