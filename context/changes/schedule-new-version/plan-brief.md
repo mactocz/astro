@@ -22,6 +22,7 @@ Na stronie obowiązującego grafiku jest „Utwórz nową wersję”. Powstaje s
 | Data w wersji | stała | tydzień nie znika pracownikowi po przesunięciu |
 | Szkice wersji | jeden na linię, z obowiązującej, można odrzucić | brak osieroconych kopii i wątpliwości, co jest najnowsze |
 | Wpisy z generatora w kopii | zachowują oznaczenie | wierna kopia; koszt: „Usuń wygenerowane” zdejmie też raz zatwierdzone |
+| Zmiany słownika od zatwierdzenia | szkic wersji je wymienia | pracownicy nie dostaną po cichu nowych godzin |
 | Pracownik usunięty z wersji | karta z informacją, bez zmian | ciche zniknięcie tygodnia łatwo przeoczyć |
 | Pracownik w nowej wersji | napis, że grafik zmieniono | wie, że ma sprawdzić ponownie |
 | Lista planisty | wszystkie wersje, starsze „Zastąpiony” | historia bez nowej strony |
@@ -31,9 +32,9 @@ Na stronie obowiązującego grafiku jest „Utwórz nową wersję”. Powstaje s
 
 ## Scope
 
-**In scope:** `series_id` i `version`, tworzenie i odrzucanie wersji, stała data, widoczność dla pracownika, lista i strony planisty, „Mój grafik”, smoke, dokumentacja.
+**In scope:** `series_id` i `version`, tworzenie i odrzucanie wersji, stała data, widoczność dla pracownika, lista i strony planisty, lista zmian słownika w szkicu wersji, „Mój grafik”, smoke, dokumentacja.
 
-**Out of scope:** reguły na styku tygodni, łączenie starych grafików w serie, porównywanie wersji, powiadomienia, usuwanie grafików poza szkicem wersji, zmiany w regułach i generatorze.
+**Out of scope:** reguły na styku tygodni, łączenie starych grafików w serie, porównywanie przypisań między wersjami, powiadomienia, usuwanie grafików poza szkicem wersji, zmiany w regułach i generatorze.
 
 ## Architecture / Approach
 
@@ -43,7 +44,7 @@ Baza trzyma niezmienniki (unikalny numer w serii, jeden szkic, stała data) i je
 
 | Phase | What it delivers | Key risk |
 | --- | --- | --- |
-| 1. Baza: wersje i widoczność | migracja i dowód w smoke | wyciek lub pozostawienie starej wersji pracownikowi |
+| 1. Baza: wersje i widoczność | migracja i dowód w smoke | stara wersja u pracownika; wyścig odrzucenia z zatwierdzeniem |
 | 2. Logika i trasy planisty | reguły, `POST .../versions`, `DELETE` | idempotencja i nieaktualne strony |
 | 3. Strony planisty | lista, panel wersji, stała data | dokładne asercje smoke listy i stron |
 | 4. Widok pracownika, dokumentacja, wdrożenie | „Mój grafik” i wdrożenie | niedomknięte wdrożenie S-11 |

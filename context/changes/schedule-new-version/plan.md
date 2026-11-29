@@ -18,7 +18,7 @@ Wycinek S-12 (FR-021): planista tworzy z zatwierdzonego grafiku nową wersję (k
 
 ## Desired End State
 
-Na stronie obowiązującego (najnowszego zatwierdzonego) grafiku planista klika „Utwórz nową wersję” i trafia na obsadzanie szkicu z tym samym okresem, etykietą, obsadą, składem i przypisaniami. Poprawia go i zatwierdza albo odrzuca. Po zatwierdzeniu pracownicy widzą tylko nową wersję: osoba z jej składu z napisem, że grafik się zmienił, osoba usunięta jako kartę z informacją, że nowa wersja jej nie obejmuje. Planista widzi na liście wszystkie wersje z numerem, starsze ze statusem „Zastąpiony”, i otwiera je tylko do odczytu. Weryfikacja: testy jednostkowe, smoke (baza, trasy, strony, „Mój grafik”) i sprawdzenie na telefonie.
+Na stronie obowiązującego (najnowszego zatwierdzonego) grafiku planista klika „Utwórz nową wersję” i trafia na obsadzanie szkicu z tym samym okresem, etykietą, obsadą, składem i przypisaniami. Poprawia go i zatwierdza albo odrzuca. Przed zatwierdzeniem widzi, które zmiany ze słownika mają dziś inną nazwę lub godziny niż w obowiązującej wersji. Po zatwierdzeniu pracownicy widzą tylko nową wersję: osoba z jej składu z napisem, że grafik się zmienił, osoba usunięta jako kartę z informacją, że nowa wersja jej nie obejmuje. Planista widzi na liście wszystkie wersje z numerem, starsze ze statusem „Zastąpiony”, i otwiera je tylko do odczytu. Weryfikacja: testy jednostkowe, smoke (baza, trasy, strony, „Mój grafik”) i sprawdzenie na telefonie.
 
 ### Key Discoveries:
 
@@ -27,6 +27,7 @@ Na stronie obowiązującego (najnowszego zatwierdzonego) grafiku planista klika 
 - Kopia jest szkicem, więc liczy się na bieżących zmianach, etatach i nieobecnościach i może mieć krytyczne naruszenia, których oryginał nie miał.
 - Smoke porównuje dokładne komórki listy (`scripts/smoke.mjs:1793-1811`, `:5871-5882`), dokładne kolumny widoku (`:1075-1097`) i funkcji (`:6706-6714`), wymaga zera `<input>` na zablokowanej stronie edycji (`:5884-5888`) i sprząta grafiki po etykiecie `Smoke-*` (`:9812`).
 - `approvalBasis` bierze z grafiku tylko datę, obsadę i skład (`src/lib/services/approval.ts:71-72`), więc nowe pola typu `Schedule` nie zmieniają odcisku.
+- `approve_schedule` migawkuje bieżące nazwy i godziny zmian (`supabase/migrations/20261127084657_schedule_approval.sql:472-477`), więc nowa wersja przejęłaby po cichu zmiany słownika zrobione po poprzedniej (FR-013, `context/foundation/prd.md:104`).
 
 ## What We're NOT Doing
 
@@ -35,7 +36,7 @@ Na stronie obowiązującego (najnowszego zatwierdzonego) grafiku planista klika 
 - Zmiany daty początkowej w wersji. Inny tydzień to nowy grafik.
 - Kilku szkiców na serię, tworzenia wersji ze starszej (zastąpionej) wersji, cofania zatwierdzenia.
 - Usuwania oryginalnych grafików i zatwierdzonych wersji (FR-018 odłożone). Usuwa się wyłącznie szkic o numerze 2 lub wyższym.
-- Porównywania wersji i wyróżniania zmienionych dni.
+- Porównywania przypisań między wersjami i wyróżniania zmienionych dni. Szkic wersji wymienia tylko zmiany słownika, które mają dziś inną nazwę lub godziny.
 - Powiadomień o nowej wersji.
 - Osobnej strony historii, grupowania wersji na liście, zmiany kolejności listy i limitu 100 wierszy.
 - Ograniczania wersji dla minionych tygodni: można je tworzyć jak dla przyszłych.
@@ -64,8 +65,9 @@ Przyjęty kompromis (decyzja autora): ponieważ kopia zachowuje `source`, „Usu
 ## Critical Implementation Details
 
 - **Wyścig przy tworzeniu**: `create_schedule_version` najpierw blokuje wszystkie wiersze serii (w kolejności `id`), a status i istnienie szkicu czyta dopiero w osobnych instrukcjach po blokadzie. Inaczej zatwierdzenie kończące się między dwoma odczytami pozwoliłoby skopiować wersję, która przestała być obowiązująca.
+- **Wyścig przy odrzuceniu**: `discard_schedule_version` blokuje wiersz przed pierwszą kontrolą. Bez tego `delete` czekający na trwające zatwierdzanie usunąłby po jego commicie już zatwierdzoną wersję, bo funkcja omija RLS. Obsada jest usuwana jawnie jako pierwsza, bo `approve_schedule` blokuje tabele w tej kolejności.
 - **Izolacja**: RLS nie chroni wnętrza funkcji `security definer`. Obie nowe funkcje zaczynają od `is_planner()`, a `my_schedule` ma nadal sam sobie nakładać warunek roli, `auth.uid()` i statusu.
-- **Smoke a nowy panel**: asercje obsadzania czytają pierwszą tabelę strony i przyciski z `aria-pressed`, a baner porównują jako cały akapit. Panel wersji nie może mieć tabeli ani zmieniać tekstu banera.
+- **Smoke a nowy panel**: asercje obsadzania wymagają dokładnie jednego `h1`, okresu i etykiety jako osobnych akapitów (`scripts/smoke.mjs:2300-2310`) i jednej tabeli przed pokryciem (`:2517-2524`), czytają przyciski z `aria-pressed`, a baner porównują jako cały akapit. Panel wersji nie może dodać tabeli ani `h1` i nie zmienia tych akapitów.
 - **Lokalne środowisko**: przed pracą na bazie sprawdź, że `.env` i `.dev.vars` w tym worktree wskazują lokalny stack, nie projekt w chmurze. Migracje stosuj przez `npx supabase migration up --local`; lokalna baza ma dane testowe autora, więc bez `db reset` bez zgody.
 
 ## Phase 1: Baza: wersje i widoczność
@@ -87,7 +89,7 @@ Migracja z linią wersji, dwiema funkcjami i nową widocznością, z dowodem prz
 - `schedules.series_id uuid not null default gen_random_uuid()` i `version integer not null default 1` (CHECK `version >= 1`), unikalność `(series_id, version)` i częściowy indeks unikalny na `series_id` dla `status = 'draft'`. Istniejące wiersze dostają każdy własną serię. Bez nowych grantów na kolumnach, więc sesja ich nie wstawia ani nie zmienia.
 - Trigger przed zmianą `start_date`: przy `old.version > 1` i innej dacie błąd `PT422`.
 - `create_schedule_version`: `security definer`, `set search_path = ''`, `execute` tylko dla `authenticated`. Błędy w tej kolejności: `42501` nie planista; `PT404` brak grafiku; `PT412` źródło nie jest obowiązującą wersją (także szkic); `PT409` seria ma szkic, `detail` to jego `id`. Kopiuje w jednej transakcji wiersz grafiku (ta sama seria, numer o 1 większy), obsadę, skład i przypisania z `source`. Zwraca `id` szkicu.
-- `discard_schedule_version`: te same zasady dostępu. `42501`; `PT404`; `PT423` zatwierdzony; `PT422` wersja 1. Usuwa wiersz grafiku, reszta znika kaskadą.
+- `discard_schedule_version`: te same zasady dostępu. Po kontroli roli pierwszym odczytem jest `select ... for update` na wierszu grafiku, a status i numer sprawdza się z tego odczytu. Błędy: `42501`; `PT404`; `PT423` zatwierdzony; `PT422` wersja 1. Usuwa jawnie obsadę, potem skład, potem wiersz grafiku (kolejność jak w `save_schedule`); przypisania znikają kaskadą.
 - `my_schedule`: typ wyniku się zmienia, więc `drop` i `create`, a potem ponownie `revoke` i `grant`. Dla każdej serii, w której wywołujący był w składzie którejkolwiek zatwierdzonej wersji z `start_date >= p_since`, wynik pochodzi z obowiązującej wersji. Gdy nie ma go w jej składzie: dokładnie jeden wiersz z `null` w dniu, nazwie i godzinach i `on_roster = false`. `changed` to `version >= 2`. Warunki roli i konta jak dotąd.
 - `schedule_summaries`: `create or replace` z ponownie podanym `security_invoker = true`, na końcu kolumny `version` i `superseded`.
 
@@ -110,11 +112,20 @@ public.my_schedule(p_since date) returns table (
 **Contract**:
 
 - `SUMMARY_COLUMNS` i `isScheduleSummary` z `version` (1) i `superseded` (false); `MY_SCHEDULE_COLUMNS` i oczekiwane wiersze z `changed` (false) i `on_roster` (true).
-- Nowa lista kroków po `...mySchedulePageSteps`, przed sprzątaniem, na własnych grafikach `Smoke-<runId>-ver-*` z datami liczonymi od dnia uruchomienia (wzorzec fikstury „my”, `:6547-6700`).
-- Kopia: wiersze obsady, składu i przypisań (w tym jedno z `source = 'generated'`) równe źródłu; pracownik przy istniejącym szkicu widzi nadal wersję 1.
-- Odmowy: utworzenie przez pracownika i konto bez roli 403, anonim odrzucony; ze szkicu 412; drugi raz 409 z `id` szkicu; zapis `series_id` lub `version` przez PostgREST 42501; `save_schedule` z inną datą w wersji 422 bez zmian w danych; odrzucenie oryginalnego szkicu 422, zatwierdzonego 423, przez pracownika 403; odrzucenie szkicu wersji 204 i brak jego wierszy.
-- Widoczność: po zatwierdzeniu wersji 2 bez `own` jeden wiersz z `on_roster = false` i żadnego z wersji 1; po wersji 3 z `own` jego wiersze z `changed = true`; niezależny zatwierdzony grafik na te same dni widoczny obok; widok listy oznacza starsze jako `superseded`.
-- Sprzątanie: kontrola tabel zatwierdzenia obejmuje identyfikatory nowych grafików (`:9816-9824`). Nowe logowania liczą się do limitu `sign_in_sign_ups` z `supabase/config.toml`.
+- Nowa lista kroków po `...mySchedulePageSteps`, przed sprzątaniem, na fiksturze z tabeli niżej: etykiety `Smoke-<runId>-ver-<klucz>`, własne zmiany `Smoke-<runId>-ver-*`, daty liczone od dnia uruchomienia, wiersze `own` i `other` jak w fiksturze „my” (`:6547-6700`), z własnym builderem argumentów `approve_schedule`. Tygodnie nie przecinają się z fiksturą „my” (od dziś − 28 do dziś + 34).
+
+| Grafik | Początek | Stan po krokach bazy | Do czego |
+| --- | --- | --- | --- |
+| R | dziś + 42 | wersja 1 zatwierdzona z `own` i `other` (jeden wpis `generated`, jedna zmiana tylko w tej wersji), wersja 2 zatwierdzona bez `own` | karta „usunięty”, „Zastąpiony”, obowiązująca 2+ bez szkicu |
+| X | dziś + 42 | niezależny zatwierdzony z `own` | widoczny obok R, żadna z kart bez dopisku o wspólnych dniach nie dostaje go przez usunięty tydzień |
+| C | dziś + 56 | wersje 1 i 2 zatwierdzone z `own`, własna zmiana słownika | karta „zmieniony”; na nim kroki tras i stron tworzą i odrzucają szkice |
+| D | dziś + 70 | oryginalny szkic | odmowy utworzenia i odrzucenia |
+
+- Kopia (na R): wiersze obsady, składu i przypisań szkicu przed zmianami, w tym `source = 'generated'`, równe źródłu; pracownik przy istniejącym szkicu widzi nadal wersję 1.
+- Odmowy: utworzenie przez pracownika i konto bez roli 403, anonim odrzucony; ze szkicu D 412; drugi raz 409 z `id` szkicu; zapis `series_id` lub `version` przez PostgREST 42501; `save_schedule` z inną datą w wersji 422 bez zmian w danych; odrzucenie D 422, zatwierdzonego 423, przez pracownika 403; odrzucenie szkicu wersji 204 i brak jego wierszy.
+- Widoczność: dla R jeden wiersz z `on_roster = false` i żadnego z wersji 1; dla C wiersze wersji 2 z `changed = true`; X widoczny; widok listy oznacza starsze jako `superseded`.
+- Kroki tras i stron zostawiają fiksturę w stanie z tabeli (szkice na C są odrzucane). Po `mySchedulePageSteps` planista i pracownik są wylogowani, a z limitu `sign_in_sign_ups` (30 na 5 minut, `supabase/config.toml:205`) zostaje ok. 10 logowań, więc cały blok używa po jednej lub dwóch sesji na rolę; PostgREST i RPC korzystają z zapamiętanego `accessToken`.
+- Sprzątanie: kontrola tabel zatwierdzenia obejmuje identyfikatory zatwierdzonych grafików fikstury (`:9816-9824`).
 
 ### Success Criteria:
 
@@ -129,6 +140,7 @@ public.my_schedule(p_since date) returns table (
 - Przegląd SQL: kontrola roli jako pierwsza instrukcja obu funkcji, granty `execute`, `my_schedule` nie oddaje cudzych danych
 - Dwa równoległe wywołania `create_schedule_version` (dwa połączenia): drugie czeka i dostaje `PT409`
 - Lista grafików na lokalnych danych autora wygląda po migracji jak przed nią
+- Zatwierdzanie i odrzucanie tego samego szkicu na dwóch połączeniach: odrzucenie czeka i dostaje `PT423`
 
 **Implementation Note**: po fazie zatrzymaj się na potwierdzenie.
 
@@ -158,7 +170,8 @@ Typy, czyste reguły wersji, funkcje danych i dwie operacje API: utworzenie i od
 
 **Contract**:
 
-- `describeVersions(versions, id)` zwraca obowiązującą wersję, szkic, wersję zastępującą oglądaną oraz `canCreate` (oglądana obowiązuje i nie ma szkicu) i `canDiscard` (oglądana to szkic 2+). Wynik niezależny od kolejności wejścia (`expectDeterministic`).
+- `describeVersions(versions, id)` zwraca obowiązującą wersję, szkic, wersję zastępującą oglądaną, poprzednią zatwierdzoną (o najwyższym numerze niższym niż oglądana) oraz `canCreate` (oglądana obowiązuje i nie ma szkicu) i `canDiscard` (oglądana to szkic 2+). Wynik niezależny od kolejności wejścia (`expectDeterministic`).
+- `changedShifts(snapshot, current, usedShiftIds)`: zmiany obecne i w migawce obowiązującej wersji, i w szkicu, które mają dziś inną nazwę lub godziny, jako pary „było, jest” w stałej kolejności. Zmiana dodana do szkicu lub z niego usunięta się nie liczy. Testy: inna nazwa, inne godziny, brak różnic, zmiana tylko po jednej stronie.
 - `classifyVersionFailure(code, details)`: `PT404` brak, `PT409` z UUID w `details` szkic istnieje, `PT412` dane nieaktualne, reszta błąd.
 - `classifyDiscardFailure(code)`: `PT404`, `PT423` zatwierdzony, `PT422` to nie wersja, reszta błąd.
 - Polskie komunikaty odmów w jednym obiekcie dla tras i hooka.
@@ -198,7 +211,7 @@ Typy, czyste reguły wersji, funkcje danych i dwie operacje API: utworzenie i od
 
 **Intent**: Pokryć nową ścieżkę i odpowiedzi tras.
 
-**Contract**: `/api/schedules/<id>/versions` w przypadkach tylko dla planisty. Smoke: anonim 401 i pracownik 403 na obu operacjach; utworzenie 201, powtórzenie 409 z tym samym `id`, ze szkicu 409 `schedule_changed`, nieznane id 404; `PUT` szkicu wersji z inną datą 422, z tą samą 200; `DELETE` oryginału i zatwierdzonego 409, szkicu wersji 200, ponownie 404. `POST` i `DELETE` bez treści idą przez wspólny helper `request`, który wysyła `Origin` (`scripts/smoke.mjs:104-118`).
+**Contract**: `/api/schedules/<id>/versions` w przypadkach tylko dla planisty. Smoke: anonim 401 i pracownik 403 na obu operacjach; utworzenie na C 201, powtórzenie 409 z tym samym `id`, ze szkicu D 409 `schedule_changed`, nieznane id 404; `PUT` szkicu wersji z inną datą 422, z tą samą 200; `DELETE` D i zatwierdzonego 409, szkicu wersji 200, ponownie 404 (C zostaje bez szkicu). `POST` i `DELETE` bez treści idą przez wspólny helper `request`, który wysyła `Origin` (`scripts/smoke.mjs:104-118`).
 
 ### Success Criteria:
 
@@ -243,7 +256,7 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 
 **Intent**: Powiedzieć, którą wersję planista ogląda, co widzą pracownicy i co może zrobić.
 
-**Contract**: wersje serii czytane razem z resztą danych; „Wersja N” pod okresem, gdy seria ma więcej niż jedną. Akapit banera bez zmian, panel pod nim i niezależnie od tego, czy jest co obsadzać; teksty jako całe napisy w jednej linii.
+**Contract**: wersje serii czytane razem z resztą danych; „Wersja N” jako osobny akapit pod okresem i etykietą, gdy seria ma więcej niż jedną. Akapit banera bez zmian, panel pod nim i niezależnie od tego, czy jest co obsadzać; teksty jako całe napisy w jednej linii.
 
 | Oglądany | Tekst | Akcja |
 | --- | --- | --- |
@@ -252,13 +265,16 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 | obowiązujący, bez szkicu | „Powstanie szkic z kopią tego grafiku. Pracownicy widzą tę wersję, dopóki nie zatwierdzisz nowej.” | „Utwórz nową wersję” |
 | szkic 2+ | „Szkic wersji N. Pracownicy widzą wersję M do czasu zatwierdzenia.” i „Wskazania liczą się na bieżących zmianach, etatach i nieobecnościach, więc mogą się różnić od zatwierdzonej wersji.” | link „Zobacz wersję M”, „Odrzuć szkic wersji” |
 
+- Obowiązująca wersja 2+, ze szkicem i bez, ma też link „Zobacz wersję M” do poprzedniej zatwierdzonej.
+- Szkic 2+ wymienia zmiany słownika (`changedShifts` na migawce obowiązującej wersji z `getApproval`): zdanie „Od wersji M zmieniły się zmiany ze słownika. Po zatwierdzeniu pracownicy zobaczą nowe nazwy i godziny:” i lista pozycji w postaci „Rano 06:00–14:00 → Rano 07:00–15:00”. Bez różnic nie ma ani zdania, ani listy.
+
 #### 4. Strona edycji i formularz
 
 **File**: `src/pages/schedules/[id].astro`, `src/components/schedules/ScheduleForm.tsx`
 
 **Intent**: Zablokować datę w wersji i wskazać drogę do zmiany zatwierdzonego grafiku.
 
-**Contract**: zatwierdzony dostaje zdanie „Zmiany wprowadza się przez nową wersję, tworzoną na stronie zatwierdzonego grafiku.” (nadal zero pól). Szkic 2+: „Wersja N” przy nagłówku, pole daty `readOnly` z podpowiedzią „Data początkowa wersji jest stała: wersja dotyczy tych samych dni co poprzednia.”, bez ostrzeżenia o przesunięciu przypisań.
+**Contract**: zatwierdzony dostaje w osobnym akapicie zdanie „Zmiany wprowadza się przez nową wersję, tworzoną na stronie zatwierdzonego grafiku.” (dotychczasowy akapit bez zmian, nadal zero pól). Szkic 2+: „Wersja N” przy nagłówku, pole daty `readOnly` z podpowiedzią „Data początkowa wersji jest stała: wersja dotyczy tych samych dni co poprzednia.”, bez ostrzeżenia o przesunięciu przypisań.
 
 #### 5. Potwierdzenie zatwierdzenia
 
@@ -274,7 +290,7 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 
 **Intent**: Dopasować asercje listy i sprawdzić strony serii.
 
-**Contract**: `listsApiSchedule`, `listsApprovedSchedule` i pozostałe odczyty komórek po indeksie z ośmioma komórkami. Nowe kroki na fiksturze wersji: wiersze listy (numer, „Zastąpiony”, „Podgląd”, etykieta dostępności), cztery stany panelu z tabeli wyżej (i brak przycisku tworzenia poza stanem „bez szkicu”), pole daty tylko do odczytu w edycji szkicu wersji.
+**Contract**: `listsApiSchedule`, `listsApprovedSchedule` i pozostałe odczyty komórek po indeksie z ośmioma komórkami. Nowe kroki na fiksturze wersji: wiersze listy (numer, „Zastąpiony”, „Podgląd”, etykieta dostępności), cztery stany panelu z tabeli wyżej (i brak przycisku tworzenia poza stanem „bez szkicu”), link do poprzedniej wersji na obowiązującej 2+, pole daty tylko do odczytu w edycji szkicu wersji. Na szkicu C najpierw brak zdania o zmianach słownika, a po zmianie godzin zmiany C dokładna pozycja listy; potem szkic jest odrzucany. Ograniczenia istniejących asercji jak w „Critical Implementation Details” i `:5884-5888` dla zablokowanej strony edycji.
 
 ### Success Criteria:
 
@@ -326,7 +342,7 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 
 **Intent**: Sprawdzić obie karty w HTML na koncie pracownika.
 
-**Contract**: kroki na fiksturze wersji, po istniejących asercjach „Mój grafik” (które nie mogą zobaczyć nowych grafików): dokładne teksty karty usuniętej i zmienionej, brak w HTML nazwy zmiany występującej tylko w zastąpionej wersji i brak dopisku o wspólnych dniach przy karcie usuniętej.
+**Contract**: kroki na fiksturze wersji, po istniejących asercjach „Mój grafik” (które nie mogą zobaczyć nowych grafików): dokładne teksty karty usuniętej (R) i zmienionej (C); R i X mają tę samą datę początkową, więc karty rozróżnia się po treści i żadna nie ma dopisku o wspólnych dniach; nazwa zmiany występującej tylko w wersji 1 grafiku R nie pojawia się w HTML.
 
 #### 4. Dokumentacja
 
@@ -360,7 +376,7 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 
 ### Unit Tests:
 
-- `describeVersions` i klasyfikacja błędów obu funkcji.
+- `describeVersions`, `changedShifts` i klasyfikacja błędów obu funkcji.
 - `classifySaveFailure` z `PT422`.
 - `buildMyWeeks`: karta usunięta, flaga zmiany, nakładanie tylko między tygodniami z udziałem pracownika.
 - Mapowanie dwóch nowych kolumn w `src/lib/my-schedule.ts`; nowa ścieżka w `access`.
@@ -377,7 +393,7 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 
 ## Performance Considerations
 
-- Worker ma już p99 czasu CPU powyżej limitu 10 ms (`context/deployment/deploy-plan.md:204-209`). Wycinek dodaje jeden odczyt (I/O) na stronie obsadzania i jedną małą wyspę, bez nowych obliczeń.
+- Worker ma już p99 czasu CPU powyżej limitu 10 ms (`context/deployment/deploy-plan.md:204-209`). Wycinek dodaje na stronie obsadzania odczyt wersji serii, a w szkicu wersji także odczyt migawki obowiązującej wersji (I/O), jedną małą wyspę i porównanie kilku zmian słownika, bez nowych obliczeń reguł.
 - `my_schedule` korzysta z istniejącego indeksu `schedule_employees (employee_id)` i nowej unikalności `(series_id, version)`; to samo dotyczy `superseded` w widoku listy.
 - Każda wersja to osobny wiersz listy, więc limit 100 wypełnia się szybciej.
 
@@ -412,6 +428,7 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 - [ ] 1.4 Przegląd SQL: kontrola roli jako pierwsza instrukcja obu funkcji, granty `execute`, `my_schedule` nie oddaje cudzych danych
 - [ ] 1.5 Dwa równoległe wywołania `create_schedule_version` (dwa połączenia): drugie czeka i dostaje `PT409`
 - [ ] 1.6 Lista grafików na lokalnych danych autora wygląda po migracji jak przed nią
+- [ ] 1.7 Zatwierdzanie i odrzucanie tego samego szkicu na dwóch połączeniach: odrzucenie czeka i dostaje `PT423`
 
 ### Phase 2: Logika i trasy planisty
 
