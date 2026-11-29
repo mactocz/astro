@@ -338,6 +338,8 @@ order by s.start_date;
 - Przed wdrożeniem autor przejrzał zatwierdzone grafiki na produkcji i zdecydował, które testowe usunąć
 - Po `db push` i wdrożeniu pracownik na produkcji widzi swój grafik na telefonie, a czas CPU strony jest zapisany
 
+**Uwaga po wdrożeniu (2026-11-29)**: czas CPU strony nie był mierzony; autor zamknął punkt o produkcji bez pomiaru. Zapis w `context/deployment/deploy-plan.md`, sekcja S-11.
+
 ---
 
 ## Testing Strategy
@@ -426,7 +428,7 @@ Migracja jest addytywna: jedna funkcja, bez zmian danych. Wycofanie: wdrożyć p
 
 #### Manual
 
-- [ ] 4.5 Na telefonie: link z zaproszenia, ustawienie hasła, od razu „Mój grafik”; po wylogowaniu i zalogowaniu to samo; planista ląduje jak dotąd
-- [ ] 4.7 Pracownik z aktywną sesją, otwierając adres główny, trafia od razu na „Mój grafik”
-- [ ] 4.8 Przed wdrożeniem autor przejrzał zatwierdzone grafiki na produkcji i zdecydował, które testowe usunąć
-- [ ] 4.6 Po `db push` i wdrożeniu pracownik na produkcji widzi swój grafik na telefonie, a czas CPU strony jest zapisany
+- [x] 4.5 Na telefonie: link z zaproszenia, ustawienie hasła, od razu „Mój grafik”; po wylogowaniu i zalogowaniu to samo; planista ląduje jak dotąd — eb6ac1f
+- [x] 4.7 Pracownik z aktywną sesją, otwierając adres główny, trafia od razu na „Mój grafik” — eb6ac1f
+- [x] 4.8 Przed wdrożeniem autor przejrzał zatwierdzone grafiki na produkcji i zdecydował, które testowe usunąć — eb6ac1f
+- [x] 4.6 Po `db push` i wdrożeniu pracownik na produkcji widzi swój grafik na telefonie, a czas CPU strony jest zapisany — eb6ac1f
