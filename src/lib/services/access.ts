@@ -5,6 +5,9 @@ export type AccessDecision = { allowed: true } | { allowed: false; reason: Acces
 
 type OpenLayer = "public" | "any-role";
 
+/** The employee's own schedule (S-11), the page made for the employee role. */
+export const EMPLOYEE_HOME = "/my-schedule";
+
 // Single source of truth for who may open which path. Every path not listed here is planner-only (default deny), so a
 // new route stays closed until it is added on purpose. An object literal makes a duplicate key a compile error.
 const OPEN_PATHS: Readonly<Record<string, OpenLayer>> = {
@@ -17,6 +20,8 @@ const OPEN_PATHS: Readonly<Record<string, OpenLayer>> = {
   "/api/auth/set-password": "public",
   "/access-denied": "public",
   "/dashboard": "any-role",
+  // Open to the planner too: the page only tells them that it is the employee's, and reads nothing for them.
+  [EMPLOYEE_HOME]: "any-role",
 };
 
 // A Map, not property access on the object, so an inherited key such as __proto__ can never match.

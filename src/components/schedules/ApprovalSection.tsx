@@ -75,7 +75,8 @@ export function ApprovalSection({ approval, basis, assignments, violations, fail
         <div className="mt-2 space-y-3 rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm text-amber-100/90">
           <p role="alert" className="flex items-start gap-2 font-medium">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            Zatwierdzenie jest ostateczne: grafik zostanie zablokowany do edycji i nie można tego cofnąć.
+            Zatwierdzenie jest ostateczne: grafik zostanie zablokowany do edycji i nie można tego cofnąć. Pracownicy z
+            kontem zobaczą swoje zmiany z tego grafiku.
           </p>
           {warnings.length === 0 ? (
             <p>Grafik nie ma ostrzeżeń.</p>

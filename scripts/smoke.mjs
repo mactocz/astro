@@ -37,8 +37,10 @@
 // an approved schedule, what the assignment page shows of the generator (the section "Generowanie" with its two buttons
 // and the mark of a generated entry on a draft, none of it once approved), that the function my_schedule gives an employee
 // only their own shifts of the approved schedules they are on the roster of, gives a planner, an account without a role
-// and an anonymous caller nothing, and is the one way in (the schedule tables stay closed to the employee), and that
-// public registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own
+// and an anonymous caller nothing, and is the one way in (the schedule tables stay closed to the employee), that the page
+// /my-schedule shows an employee exactly those weeks, down to the text of every day, in both views and nothing of anybody
+// else, tells an account with no linked row and the planner why it shows none, and stays closed to an account without a
+// role and an anonymous visitor, and that public registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own
 // accounts, employee, shift and schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and
 // the app under test must read the same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation
 // route reads it from there. Values come from `supabase status -o env`.
@@ -6798,10 +6800,142 @@ const myScheduleDatabaseSteps = [
   ]),
 ];
 
+// The employee's page (/my-schedule) over the same fixture, read from the HTML the server renders: a card (a section with
+// data-schedule-start) for each week, down to the text of every day.
+const MY_PLANNER_MESSAGE = "To jest strona pracownika. Grafiki znajdziesz w panelu planisty.";
+const MY_NOT_LINKED_MESSAGE = "Twoje konto nie jest powiązane z pracownikiem. Skontaktuj się z planistą.";
+const MY_OVERLAP_NOTE =
+  "Te dni obejmuje też inny zatwierdzony grafik (w całości lub w części). Jeśli się różnią, zapytaj planistę, który obowiązuje.";
+const MY_WEEKDAYS = ["niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."];
+
+// "02.11", "pon. 02.11" and the period of a schedule of the fixture as the app writes it, from YYYY-MM-DD dates: an en
+// dash, and the year on both ends only when the week crosses New Year.
+const myDayAndMonth = (date) => `${date.slice(8, 10)}.${date.slice(5, 7)}`;
+const myDayLabel = (date) => `${MY_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]} ${myDayAndMonth(date)}`;
+const myPeriod = (key) => {
+  const start = myStartDate(key);
+  const end = daysFromMyToday(mySchedules[key].start + 6);
+  const startYear = start.slice(0, 4) === end.slice(0, 4) ? "" : `.${start.slice(0, 4)}`;
+  return `${myDayAndMonth(start)}${startYear}–${myDayAndMonth(end)}.${end.slice(0, 4)}`;
+};
+// The day and time of an approval in Poland, dd.mm.rrrr, GG:MM.
+const myApprovedAt = (key) => {
+  const { day, month, year, hour, minute } = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Warsaw",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(myApprovalTimes[key]))
+      .map(({ type, value }) => [type, value]),
+  );
+  return `${day}.${month}.${year}, ${hour}:${minute}`;
+};
+
+// A card as the page has it. `texts` are the paragraphs around the list of days: the approval, the note of an overlap when
+// there is one and the sum. A day is its date, its label and its paragraphs, one for each shift.
+const myCardsOf = (html) =>
+  elementsOf(html, "section")
+    .filter((section) => section.includes("data-schedule-start="))
+    .map((section) => ({
+      start: attributeOf(tagsOf(section, "section")[0], "data-schedule-start"),
+      heading: textsOf(section, "h2"),
+      texts: textsOf(section.replace(/<ul\b[\s\S]*<\/ul>/, ""), "p"),
+      days: elementsOf(section, "li").map((day) => [
+        attributeOf(tagsOf(day, "li")[0], "data-day"),
+        textsOf(day, "span")[0],
+        textsOf(day, "p"),
+      ]),
+    }));
+// What the card of a schedule must hold; `shifts` gives the texts of the shifts by day offset. Built when the step runs,
+// because the approval time is only known then.
+const myCard = (key, { shifts, total, overlaps }) => ({
+  start: myStartDate(key),
+  heading: [myPeriod(key)],
+  texts: [`Zatwierdzony ${myApprovedAt(key)}`, ...(overlaps ? [MY_OVERLAP_NOTE] : []), `Razem: ${total}`],
+  days: Array.from({ length: 7 }, (_unused, offset) => {
+    const date = daysFromMyToday(mySchedules[key].start + offset);
+    return [date, myDayLabel(date), shifts[offset] ?? ["brak zmiany"]];
+  }),
+});
+// a and b cover the same days, so both carry the note.
+const myCardA = () =>
+  myCard("a", {
+    shifts: {
+      0: [`${myShifts.day.name} 06:00–14:00`],
+      2: [`${myShifts.night.name} 22:00–06:00 następnego dnia`],
+    },
+    total: "16 h",
+    overlaps: true,
+  });
+const myCardB = () =>
+  myCard("b", { shifts: { 1: [`${myShifts.late.name} 14:00–22:00`] }, total: "8 h", overlaps: true });
+const myCardC = () => myCard("c", { shifts: {}, total: "0 min", overlaps: false });
+const myCardE = () =>
+  myCard("e", { shifts: { 0: [`${myShifts.past.name} 08:00–16:00`] }, total: "8 h", overlaps: false });
+
+// What must not reach the employee's page: somebody else's shift or name, the draft, the live name of a shift edited since
+// its approval, the labels, the periods of d and f, and an island (its props would carry whatever it was given). The names
+// of shifts and people share the prefix Smoke-<runId>, so each text is looked for in full.
+const myForbiddenTexts = () => [
+  myShifts.other.name,
+  myShifts.draft.name,
+  `Smoke-${runId}-mine-edited`,
+  noRoleEmployee.last_name,
+  ...Object.keys(mySchedules).map(myScheduleLabel),
+  myPeriod("d"),
+  myPeriod("f"),
+  "astro-island",
+];
+// The whole page of an employee: exactly these cards in this order, and the one link, to the other view.
+const showsMyWeeks = (cards, link) => (html) =>
+  sameList(textsOf(html, "h1"), ["Mój grafik"]) &&
+  html.includes("Zatwierdzony grafik tygodniowy.") &&
+  sameList(myCardsOf(html), cards()) &&
+  sameList(
+    linksOf(html).map(({ href, text }) => [href, text]),
+    [link],
+  ) &&
+  myForbiddenTexts().every((text) => !html.includes(text));
+const employeeVisitsMySchedule = (path, describe, cards, link) => [
+  `${employee.label}: GET ${path} shows ${describe}`,
+  () => request(employee, path),
+  {
+    status: 200,
+    cacheControl: "no-store",
+    bodyCheck: showsMyWeeks(cards, link),
+    describe,
+    excerpt: (html) => JSON.stringify(myCardsOf(html), null, 1),
+  },
+];
+// A page with a message in place of the schedule: no card, and nothing read into an island.
+const showsMyMessage = (message) => (html) =>
+  html.includes(message) && !html.includes("data-schedule-start") && !html.includes("astro-island");
+
+const mySchedulePageSteps = [
+  signIn(employee),
+  employeeVisitsMySchedule(
+    "/my-schedule",
+    "the weeks of b, a and c, with their own shifts only",
+    () => [myCardB(), myCardA(), myCardC()],
+    ["/my-schedule?past=1", "Pokaż wcześniejsze"],
+  ),
+  employeeVisitsMySchedule("/my-schedule?past=1", "the week of e alone", () => [myCardE()], [
+    "/my-schedule",
+    "Wróć do bieżących",
+  ]),
+  signOut(employee),
+];
+
 const steps = [
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/", 200),
   visit(anonymous, "/dashboard", 401),
+  visit(anonymous, "/my-schedule", 401),
   visit(anonymous, "/planner", 401),
   visit(anonymous, "/employees", 401),
   visit(anonymous, "/employees/new", 401),
@@ -6856,6 +6990,7 @@ const steps = [
   // Signed in without a role: every gated page is forbidden. This is the first sign-in against the app under test.
   signIn(noRole, "aplikacja pod testem nie używa SUPABASE_URL (sprawdź .env i .dev.vars)"),
   visit(noRole, "/dashboard", 403),
+  visit(noRole, "/my-schedule", 403),
   visit(noRole, "/planner", 403),
   visit(noRole, "/schedules", 403),
   visit(noRole, "/schedules/new", 403),
@@ -6889,6 +7024,15 @@ const steps = [
   ],
   signIn(employee),
   visit(employee, "/dashboard", 200),
+  // No row is linked to the account yet (the account steps do that further down), so the page says so.
+  visitChecked(
+    employee,
+    "/my-schedule",
+    200,
+    showsMyMessage(MY_NOT_LINKED_MESSAGE),
+    "that the account is linked to no employee, with no week",
+    "no-store",
+  ),
   visit(employee, "/planner", 403),
   visit(employee, "/planner/", 403),
   visit(employee, "/%70lanner", 403),
@@ -6954,6 +7098,14 @@ const steps = [
   // planner is signed in; the list comes after the create step, because it has to show the new employee.
   signIn(planner),
   visit(planner, "/dashboard", 200),
+  visitChecked(
+    planner,
+    "/my-schedule",
+    200,
+    (html) => showsMyMessage(MY_PLANNER_MESSAGE)(html) && linksOf(html).some((link) => link.href === "/planner"),
+    "that it is the employee's page, with a link to /planner and no week",
+    "no-store",
+  ),
   visit(planner, "/planner", 200, "Pracownicy"),
   visit(planner, "/planner", 200, "Zmiany"),
   visit(planner, "/planner", 200, "Grafiki"),
@@ -9596,6 +9748,7 @@ const steps = [
   ...generationRouteSteps,
   // After every assertion about the order of the schedule list: these schedules start around the day of the run.
   ...myScheduleDatabaseSteps,
+  ...mySchedulePageSteps,
 
   // Always last: removes every account and row this and earlier runs left behind (the tables have no delete grant for the
   // API, so only the service-role key can), which keeps the next run from ending in a 409 and the app's lists as they

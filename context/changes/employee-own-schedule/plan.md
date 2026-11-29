@@ -395,25 +395,25 @@ Migracja jest addytywna: jedna funkcja, bez zmian danych. Wycofanie: wdrożyć p
 
 #### Automated
 
-- [x] 2.1 `npm test` przechodzi, w tym nowe testy usługi i odczytu
-- [x] 2.2 `npm run lint` przechodzi
-- [x] 2.3 `npx astro check` przechodzi
+- [x] 2.1 `npm test` przechodzi, w tym nowe testy usługi i odczytu — 6a92d35
+- [x] 2.2 `npm run lint` przechodzi — 6a92d35
+- [x] 2.3 `npx astro check` przechodzi — 6a92d35
 
 ### Phase 3: Strona „Mój grafik”
 
 #### Automated
 
-- [ ] 3.1 `npm test` przechodzi, w tym nowe przypadki dostępu
-- [ ] 3.2 `npm run lint` i `npx astro check` przechodzą
-- [ ] 3.3 `npm run build` przechodzi
-- [ ] 3.4 `npm run smoke` przechodzi z krokami strony
+- [x] 3.1 `npm test` przechodzi, w tym nowe przypadki dostępu
+- [x] 3.2 `npm run lint` i `npx astro check` przechodzą
+- [x] 3.3 `npm run build` przechodzi
+- [x] 3.4 `npm run smoke` przechodzi z krokami strony
 
 #### Manual
 
-- [ ] 3.5 Przy szerokości 360 px strona jest czytelna: bez poziomego przewijania, długie nazwy się łamią, dni i godziny widać od razu
-- [ ] 3.6 Na zaproszonym w aplikacji koncie pracownika (lokalnie) widać tylko jego zmiany z zatwierdzonych grafików, a drugie konto widzi swoje
-- [ ] 3.7 Planista na `/my-schedule` widzi komunikat o stronie pracownika
-- [ ] 3.8 Potwierdzenie zatwierdzenia mówi, że pracownicy z kontem zobaczą swoje zmiany
+- [x] 3.5 Przy szerokości 360 px strona jest czytelna: bez poziomego przewijania, długie nazwy się łamią, dni i godziny widać od razu
+- [x] 3.6 Na zaproszonym w aplikacji koncie pracownika (lokalnie) widać tylko jego zmiany z zatwierdzonych grafików, a drugie konto widzi swoje
+- [x] 3.7 Planista na `/my-schedule` widzi komunikat o stronie pracownika
+- [x] 3.8 Potwierdzenie zatwierdzenia mówi, że pracownicy z kontem zobaczą swoje zmiany
 
 ### Phase 4: Logowanie, dokumentacja i wdrożenie
 

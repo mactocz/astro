@@ -1,5 +1,6 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import { EMPLOYEE_HOME } from "@/lib/services/access";
 import type { Role } from "@/types";
 
 const { user, role } = Astro.locals;
@@ -25,6 +26,13 @@ const roleLabel = role ? ROLE_LABELS[role] : "brak roli";
         <p class="mt-4">
           <a href="/planner" class="text-purple-300 hover:underline">
             Panel planisty
+          </a>
+        </p>
+      )}
+      {role === "employee" && (
+        <p class="mt-4">
+          <a href={EMPLOYEE_HOME} class="text-purple-300 hover:underline">
+            Mój grafik
           </a>
         </p>
       )}
