@@ -6936,6 +6936,36 @@ const mySchedulePageSteps = [
   signOut(employee),
 ];
 
+// What a linked employee sees before they are on any roster (the account steps have linked the row by then): the way to
+// the page from /dashboard and the two empty views. Run before the fixture above is built.
+const myEmptyScheduleSteps = [
+  signIn(employee),
+  visitChecked(
+    employee,
+    "/dashboard",
+    200,
+    (html) => linksOf(html).some((link) => link.href === "/my-schedule" && link.text === "Mój grafik"),
+    'the link "Mój grafik" to /my-schedule',
+  ),
+  visitChecked(
+    employee,
+    "/my-schedule",
+    200,
+    showsMyMessage("Nie masz bieżących ani przyszłych zatwierdzonych grafików."),
+    "that there is no current week",
+    "no-store",
+  ),
+  visitChecked(
+    employee,
+    "/my-schedule?past=1",
+    200,
+    showsMyMessage("Nie masz wcześniejszych zatwierdzonych grafików z ostatnich 12 miesięcy."),
+    "that there is no earlier week",
+    "no-store",
+  ),
+  signOut(employee),
+];
+
 const steps = [
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/", 200),
@@ -9766,6 +9796,7 @@ const steps = [
   ...approvalDatabaseSteps,
   ...approvalRouteSteps,
   ...generationRouteSteps,
+  ...myEmptyScheduleSteps,
   // After every assertion about the order of the schedule list: these schedules start around the day of the run.
   ...myScheduleDatabaseSteps,
   ...mySchedulePageSteps,

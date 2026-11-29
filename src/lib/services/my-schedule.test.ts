@@ -223,6 +223,18 @@ describe("buildMyWeeks", () => {
       });
     });
 
+    // a and c share no day, yet each shares some with b; d starts the day after c ends.
+    it("marks every schedule of a chain, also those that share no day with each other, and not the one after it", () => {
+      const rows = [
+        emptyRow("c", "2026-11-10"),
+        emptyRow("a", "2026-11-02"),
+        emptyRow("d", "2026-11-17"),
+        emptyRow("b", "2026-11-06"),
+      ];
+
+      expect(overlapping(rows)).toStrictEqual({ a: true, b: true, c: true, d: false });
+    });
+
     it("does not mark neighbouring weeks, also when a night shift runs from one into the other", () => {
       expect(overlapping([shiftRow("a", "2026-11-23", 6, NIGHT), emptyRow("b", "2026-11-30")])).toStrictEqual({
         a: false,

@@ -84,10 +84,15 @@ function toShift(hours: ShiftHours | null): MyScheduleShift {
     : { name: hours.name, times: formatShiftTimes(hours), endsNextDay: endsNextDay(hours) };
 }
 
-// Two periods of seven days share a day when each starts no later than the other ends. Only the seven days count: the
-// morning after a night shift on the last day does not make a week overlap the next one.
-function periodsOverlap(a: string, b: string): boolean {
-  return a <= periodEnd(b) && b <= periodEnd(a);
+// For the start dates of the weeks, earliest first: which of them share a day with another one. Every period is seven days
+// long, so a week that shares a day with any other shares one with a neighbour in this order, and only neighbours are
+// compared. That matters: the past view reads a year of weeks, and comparing each with each costs more CPU than a request
+// has. Only the seven days count: the morning after a night shift on the last day does not make a week overlap the next.
+function overlapFlags(starts: readonly string[]): boolean[] {
+  const sharesWithNext = starts.map(
+    (start, index) => index + 1 < starts.length && starts[index + 1] <= periodEnd(start),
+  );
+  return starts.map((_start, index) => sharesWithNext[index] || (index > 0 && sharesWithNext[index - 1]));
 }
 
 // The week of one schedule, from its rows (at least one), but for the overlap, which takes the other schedules.
@@ -129,15 +134,11 @@ export function buildMyWeeks(rows: readonly MyScheduleRow[]): MyScheduleWeek[] {
       bySchedule.set(row.scheduleId, [row]);
     }
   }
-  const weeks = Array.from(bySchedule.values(), toWeek);
-  return weeks
-    .map((week) => ({
-      ...week,
-      overlaps: weeks.some(
-        (other) => other.scheduleId !== week.scheduleId && periodsOverlap(week.startDate, other.startDate),
-      ),
-    }))
-    .sort((a, b) => compareText(a.startDate, b.startDate) || compareText(a.scheduleId, b.scheduleId));
+  const weeks = Array.from(bySchedule.values(), toWeek).sort(
+    (a, b) => compareText(a.startDate, b.startDate) || compareText(a.scheduleId, b.scheduleId),
+  );
+  const overlaps = overlapFlags(weeks.map(({ startDate }) => startDate));
+  return weeks.map((week, index) => ({ ...week, overlaps: overlaps[index] }));
 }
 
 /**

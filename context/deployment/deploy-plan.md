@@ -319,8 +319,18 @@ Wdrożenie pokazuje pracownikom z kontem także grafiki zatwierdzone wcześniej,
 
    - Zatwierdzonego grafiku aplikacja nie usunie, a osoba zaproszona później też go zobaczy, więc przejrzeć trzeba
      wszystkie, nie tylko te z kontami.
-   - O usunięciu testowych decyduje autor: `delete from public.schedules where id = '<id>'` w SQL Editor. To
-     **nieodwracalne**; kaskada usuwa obsadę, skład, przypisania, rekord zatwierdzenia i migawki.
+   - O usunięciu testowych decyduje autor. To **nieodwracalne**; kaskada usuwa obsadę, skład, przypisania, rekord
+     zatwierdzenia i migawki. Dlatego dla każdego grafiku w SQL Editor najpierw sam podgląd:
+
+     ```sql
+     select id, start_date, label from public.schedules where id = '<id>';
+     ```
+
+     a dopiero po sprawdzeniu, w osobnym uruchomieniu:
+
+     ```sql
+     delete from public.schedules where id = '<id>' returning id, start_date, label;
+     ```
    - Wynik przeglądu wpisać niżej.
 2. **[U]** Migracja: `npx supabase db push` (`20261128120000_my_schedule.sql`: tylko funkcja `public.my_schedule`, bez
    zmian danych, nowych polityk i grantów na tabelach). **Przed** wdrożeniem kodu, inaczej pracownik po zalogowaniu
@@ -331,14 +341,15 @@ Wdrożenie pokazuje pracownikom z kontem także grafiki zatwierdzone wcześniej,
    - widać tylko własne zmiany z zatwierdzonych grafików;
    - z aktywną sesją adres główny prowadzi na „Mój grafik”;
    - planista ląduje jak dotąd;
-   - w logach wynik `ok`, bez `exceededCpu`; czas CPU strony `/my-schedule` wpisać niżej.
+   - w logach wynik `ok`, bez `exceededCpu`; czas CPU stron `/my-schedule` i `/my-schedule?past=1` (ta druga czyta
+     rok historii) wpisać niżej.
 
 ### Wynik (do uzupełnienia po wdrożeniu)
 
 - Przegląd zatwierdzonych grafików (data, ile ich było, które usunięto):
 - Migracja i wersja Workera:
 - Sprawdzenie na koncie pracownika:
-- Czas CPU strony `/my-schedule` z `wrangler tail`:
+- Czas CPU stron `/my-schedule` i `/my-schedule?past=1` z `wrangler tail`:
 
 ### Wycofanie
 
