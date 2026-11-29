@@ -419,10 +419,10 @@ Migracja jest addytywna: jedna funkcja, bez zmian danych. Wycofanie: wdrożyć p
 
 #### Automated
 
-- [x] 4.1 `npm test` przechodzi, w tym przypadki `homePath`
-- [x] 4.2 `npm run lint` i `npx astro check` przechodzą
-- [x] 4.3 `npm run build` przechodzi
-- [x] 4.4 `npm run smoke` przechodzi z nowymi celami przekierowań
+- [x] 4.1 `npm test` przechodzi, w tym przypadki `homePath` — 13ad424
+- [x] 4.2 `npm run lint` i `npx astro check` przechodzą — 13ad424
+- [x] 4.3 `npm run build` przechodzi — 13ad424
+- [x] 4.4 `npm run smoke` przechodzi z nowymi celami przekierowań — 13ad424
 
 #### Manual
 
