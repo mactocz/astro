@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { jsonResponse, readJsonBody } from "@/lib/json-response";
+import { homePath, parseRole } from "@/lib/services/access";
 import { classifyVerifyFailure, parseSetPasswordLink } from "@/lib/services/invitation";
 import { validatePassword } from "@/lib/services/password";
 
@@ -51,7 +52,7 @@ export const POST: APIRoute = async (context) => {
     return jsonResponse(failure === "rate_limited" ? 429 : 503, { error: "try_again" });
   }
 
-  const { error: updateError } = await supabase.auth.updateUser({ password });
+  const { data: updated, error: updateError } = await supabase.auth.updateUser({ password });
   if (updateError) {
     // A reset with the password the account already has: nothing is lost, that password still works.
     if (updateError.code === "same_password") {
@@ -62,7 +63,9 @@ export const POST: APIRoute = async (context) => {
   }
 
   await markAccountActive(supabase);
-  return jsonResponse(200, { ok: true });
+  // Where the form goes next, by the role of the account whose password was just set. Not by context.locals.role: that is
+  // the session the request came with, which may be another account signed in on the same browser.
+  return jsonResponse(200, { ok: true, home: homePath(parseRole(updated.user.app_metadata.role), "/dashboard") });
 };
 
 // The password is saved, so the account is active: the employee list reads that from employees.activated_at, which only

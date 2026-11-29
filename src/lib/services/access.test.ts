@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideAccess, EMPLOYEE_HOME, parseRole, type AccessDecision } from "@/lib/services/access";
+import { decideAccess, EMPLOYEE_HOME, homePath, parseRole, type AccessDecision } from "@/lib/services/access";
 import { expectDeterministic } from "@/lib/testing/determinism";
 import type { Role } from "@/types";
 
@@ -227,6 +227,24 @@ describe("the employee's home", () => {
   it("is the schedule page, which an employee may open", () => {
     expect(EMPLOYEE_HOME).toBe("/my-schedule");
     expect(access(EMPLOYEE_HOME, "employee")).toStrictEqual(allowed);
+  });
+});
+
+describe("homePath", () => {
+  // The two fallbacks the app has: after a sign-in and after a password is set.
+  const fallbacks = ["/", "/dashboard"];
+
+  it.each(fallbacks)("sends an employee to their schedule instead of %s", (fallback) => {
+    expect(homePath("employee", fallback)).toBe(EMPLOYEE_HOME);
+  });
+
+  it.each<[string, Role | null]>([
+    ["the planner", "planner"],
+    ["an account without a role", null],
+  ])("leaves %s at the fallback", (_label, role) => {
+    for (const fallback of fallbacks) {
+      expect(homePath(role, fallback)).toBe(fallback);
+    }
   });
 });
 

@@ -48,6 +48,14 @@ export function parseRole(value: unknown): Role | null {
   return value === "planner" || value === "employee" ? value : null;
 }
 
+/**
+ * Where a user of this role is sent: the employee to their schedule, everyone else to `fallback`, the target the caller
+ * had before the employee got a page of their own.
+ */
+export function homePath(role: Role | null, fallback: string): string {
+  return role === "employee" ? EMPLOYEE_HOME : fallback;
+}
+
 /** Decides whether a request may open `pathname`. A role is only considered for signed-in users. */
 export function decideAccess(input: { pathname: string; signedIn: boolean; role: Role | null }): AccessDecision {
   const layer = findOpenLayer(input.pathname);

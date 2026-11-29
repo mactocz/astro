@@ -1,6 +1,15 @@
 ---
 import Welcome from "@/components/Welcome.astro";
 import Layout from "@/layouts/Layout.astro";
+import { EMPLOYEE_HOME } from "@/lib/services/access";
+
+// An employee who comes back with a session still open has nothing to do on the start page: straight to their schedule.
+// Set on the response and not `return Astro.redirect()`: a return in the frontmatter crashes the lint rule
+// no-misused-promises, which looks for a function around it.
+if (Astro.locals.role === "employee") {
+  Astro.response.status = 302;
+  Astro.response.headers.set("Location", EMPLOYEE_HOME);
+}
 ---
 
 <Layout>

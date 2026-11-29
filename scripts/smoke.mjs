@@ -40,7 +40,9 @@
 // and an anonymous caller nothing, and is the one way in (the schedule tables stay closed to the employee), that the page
 // /my-schedule shows an employee exactly those weeks, down to the text of every day, in both views and nothing of anybody
 // else, tells an account with no linked row and the planner why it shows none, and stays closed to an account without a
-// role and an anonymous visitor, and that public registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own
+// role and an anonymous visitor, that an employee is sent to that page (by the sign-in, by the answer of the set-password
+// route and by the start page, with a link to it on the page of a denial) while everyone else goes where they did before,
+// and that public registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own
 // accounts, employee, shift and schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and
 // the app under test must read the same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation
 // route reads it from there. Values come from `supabase status -o env`.
@@ -148,7 +150,7 @@ async function createAccount(label, role, email = `smoke-${label}-${runId}@examp
   }
   // The id links the account to an employee row in the account steps.
   const { id } = await response.json();
-  return { label, email, id, jar: new Map() };
+  return { label, email, id, role, jar: new Map() };
 }
 
 // Admin API calls with the service-role key; `path` continues after /auth/v1/admin/. `json` is sent as the body.
@@ -360,10 +362,12 @@ const visit = (actor, path, status, bodyIncludes, cacheControl) => [
   { status, bodyIncludes, cacheControl },
 ];
 
+// The employee lands on their schedule, everyone else on the start page. The role is the one of app_metadata that the
+// account was created with, so a role forged through user_metadata moves nobody.
 const signIn = (actor, hint) => [
   `${actor.label}: signin accepts correct password`,
   () => request(actor, "/api/auth/signin", { method: "POST", form: { email: actor.email, password } }),
-  { status: 302, location: "/" },
+  { status: 302, location: actor.role === "employee" ? "/my-schedule" : "/" },
   hint,
 ];
 
@@ -2153,11 +2157,12 @@ const postSetPassword = (actor, name, body, expected) => [
   () => request(actor, "/api/auth/set-password", { method: "POST", json: body() }),
   { contentType: "application/json", ...expected },
 ];
+// The invited account has the role employee, so the answer sends the form to the employee's schedule.
 const setsPassword = {
   status: 200,
   setsCookie: "auth-token",
-  check: hasOk,
-  describe: "ok: true, with a session cookie",
+  check: (body) => hasOk(body) && body.home === "/my-schedule",
+  describe: "ok: true and home /my-schedule, with a session cookie",
 };
 const refusesLink = { status: 400, check: isError("invalid_link"), describe: "the error invalid_link" };
 
@@ -7023,6 +7028,12 @@ const steps = [
     { status: 302, locationPrefix: "/auth/signin?error=" },
   ],
   signIn(employee),
+  // With the session still open the start page sends the employee on to their schedule.
+  [
+    `${employee.label}: GET / goes to /my-schedule`,
+    () => request(employee, "/"),
+    { status: 302, location: "/my-schedule" },
+  ],
   visit(employee, "/dashboard", 200),
   // No row is linked to the account yet (the account steps do that further down), so the page says so.
   visitChecked(
@@ -7033,11 +7044,19 @@ const steps = [
     "that the account is linked to no employee, with no week",
     "no-store",
   ),
-  visit(employee, "/planner", 403),
+  // The denial offers the employee the way back to their own page.
+  visitChecked(
+    employee,
+    "/planner",
+    403,
+    (html) => linksOf(html).some((link) => link.href === "/my-schedule" && link.text === "Mój grafik"),
+    'the denial with the link "Mój grafik" to /my-schedule',
+  ),
   visit(employee, "/planner/", 403),
   visit(employee, "/%70lanner", 403),
   // The local preview server reads "//planner" as a protocol-relative URL and serves "/", so only the content is asserted:
-  // whatever the status (403 where the path reaches the gate, 200 with the home page here), the planner page never shows.
+  // whatever the status (403 where the path reaches the gate, here the 302 of "/" for an employee), the planner page never
+  // shows.
   [
     `${employee.label}: GET //planner never serves the planner page`,
     () => request(employee, "//planner"),
@@ -7097,6 +7116,7 @@ const steps = [
   // Planner: everything the gate lets through. The API and page steps use the session cookie, so they run while the
   // planner is signed in; the list comes after the create step, because it has to show the new employee.
   signIn(planner),
+  visit(planner, "/", 200),
   visit(planner, "/dashboard", 200),
   visitChecked(
     planner,
@@ -8374,7 +8394,7 @@ const steps = [
         method: "POST",
         form: { email: inviteeInput.email, password: inviteeNewPassword },
       }),
-    { status: 302, location: "/" },
+    { status: 302, location: "/my-schedule" },
   ],
   [
     `${inviteeLogin.label}: signin rejects the old password`,

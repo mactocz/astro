@@ -261,7 +261,8 @@ katalogu repozytorium, z dostępem do hostowanego projektu Supabase i do konta C
    (S-11 i dalsze).
 5. **[U]** `npm run build`, potem `npx wrangler deploy`.
 6. **[U]** Test zaproszenia na prawdziwym adresie: zaprosić z listy pracowników pracownika z adresem, do którego użytkownik
-   ma dostęp, odebrać mail, otworzyć link z `/auth/set-password`, ustawić hasło, zalogować się i wejść na `/dashboard`;
+   ma dostęp, odebrać mail, otworzyć link z `/auth/set-password`, ustawić hasło i zalogować się (od S-11 pracownik
+   trafia po jednym i drugim na `/my-schedule`; wcześniej wchodził na `/dashboard`);
    ponowne zaproszenie przed ustawieniem hasła wysyła nowy link, a pierwszy przestaje działać. Podczas zaproszenia
    `npx wrangler tail --format pretty`: wynik `ok`, brak `exceededCpu` (czas oczekiwania na Auth i bazę nie liczy się do
    limitu CPU; wyzwalacz powrotu do planu Paid jak w "Decyzja o planie konta"). **Nie uruchamiać `npm run smoke` na
@@ -291,3 +292,55 @@ katalogu repozytorium, z dostępem do hostowanego projektu Supabase i do konta C
   podstawie `employees.activated_at`, który ustawia funkcja `mark_account_active` wołana po udanym ustawieniu hasła.
   Błąd tej funkcji jest tylko logowany (konto działa, ale lista nadal pokazuje "Zaproszony"), a konto potwierdzone
   inną drogą niż nasza strona nie zostanie oznaczone.
+
+## Mój grafik pracownika (S-11)
+
+Kroki wdrożenia widoku pracownika (`/my-schedule`), w tej kolejności. Legenda jak wyżej. Wykonuje je autor; agent
+niczego na produkcji nie czyta ani nie zmienia. **Nie uruchamiać `npm run smoke` na produkcji.**
+
+Wdrożenie pokazuje pracownikom z kontem także grafiki zatwierdzone wcześniej, w tym testowe, dlatego najpierw przegląd.
+
+### Checklista
+
+1. **[U]** Przegląd zatwierdzonych grafików, przed `db push` i wdrożeniem. Zapytanie tylko do odczytu w SQL Editor
+   projektu w chmurze:
+
+   ```sql
+   select s.id, s.start_date, s.label, a.approved_at,
+          count(*) as roster, count(e.user_id) as with_account
+   from public.schedules as s
+   join public.schedule_approvals as a on a.schedule_id = s.id
+   join public.schedule_employees as r on r.schedule_id = s.id
+   join public.employees as e on e.id = r.employee_id
+   where s.status = 'approved'
+   group by s.id, a.approved_at
+   order by s.start_date;
+   ```
+
+   - Zatwierdzonego grafiku aplikacja nie usunie, a osoba zaproszona później też go zobaczy, więc przejrzeć trzeba
+     wszystkie, nie tylko te z kontami.
+   - O usunięciu testowych decyduje autor: `delete from public.schedules where id = '<id>'` w SQL Editor. To
+     **nieodwracalne**; kaskada usuwa obsadę, skład, przypisania, rekord zatwierdzenia i migawki.
+   - Wynik przeglądu wpisać niżej.
+2. **[U]** Migracja: `npx supabase db push` (`20261128120000_my_schedule.sql`: tylko funkcja `public.my_schedule`, bez
+   zmian danych, nowych polityk i grantów na tabelach). **Przed** wdrożeniem kodu, inaczej pracownik po zalogowaniu
+   trafi na błąd.
+3. **[U]** `npm run build`, potem `npx wrangler deploy`.
+4. **[U]** Sprawdzenie na telefonie na prawdziwym koncie pracownika, przy włączonym `npx wrangler tail --format pretty`:
+   - link z zaproszenia, ustawienie hasła i od razu „Mój grafik”; po wylogowaniu i zalogowaniu to samo;
+   - widać tylko własne zmiany z zatwierdzonych grafików;
+   - z aktywną sesją adres główny prowadzi na „Mój grafik”;
+   - planista ląduje jak dotąd;
+   - w logach wynik `ok`, bez `exceededCpu`; czas CPU strony `/my-schedule` wpisać niżej.
+
+### Wynik (do uzupełnienia po wdrożeniu)
+
+- Przegląd zatwierdzonych grafików (data, ile ich było, które usunięto):
+- Migracja i wersja Workera:
+- Sprawdzenie na koncie pracownika:
+- Czas CPU strony `/my-schedule` z `wrangler tail`:
+
+### Wycofanie
+
+`npx wrangler rollback` (cofa kod, nie schemat). Funkcja może zostać w bazie, bo bez aplikacji oddaje pracownikowi
+tylko jego dane, albo zostać usunięta nową migracją.

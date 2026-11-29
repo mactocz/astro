@@ -1,5 +1,6 @@
 ---
 import Layout from "@/layouts/Layout.astro";
+import { EMPLOYEE_HOME } from "@/lib/services/access";
 import type { Role } from "@/types";
 
 const { user, role } = Astro.locals;
@@ -24,6 +25,13 @@ const roleLabel = role ? ROLE_LABELS[role] : "brak roli";
             Zalogowano jako <span class="font-semibold text-white">{user.email}</span>
           </p>
           <p class="mt-2 text-sm text-blue-100/50">Rola: {roleLabel}. Ta strona nie jest dostępna dla Twojej roli.</p>
+          {role === "employee" && (
+            <p class="mt-4">
+              <a href={EMPLOYEE_HOME} class="text-purple-300 hover:underline">
+                Mój grafik
+              </a>
+            </p>
+          )}
           <form method="POST" action="/api/auth/signout" class="mt-6">
             <button
               type="submit"

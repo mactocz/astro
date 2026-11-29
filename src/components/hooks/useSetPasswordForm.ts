@@ -1,4 +1,5 @@
 import { useState, type SubmitEvent } from "react";
+import { EMPLOYEE_HOME } from "@/lib/services/access";
 import type { SetPasswordLinkType } from "@/lib/services/invitation";
 import { checkPassword, validatePassword } from "@/lib/services/password";
 
@@ -33,6 +34,7 @@ function validate(values: SetPasswordValues): SetPasswordFieldErrors | null {
 }
 
 interface SetPasswordAnswer {
+  home?: unknown;
   error?: unknown;
   message?: unknown;
   errors?: { password?: unknown } | null;
@@ -75,9 +77,12 @@ export function useSetPasswordForm({ tokenHash, type }: { tokenHash: string; typ
         body: JSON.stringify({ tokenHash, type, password: values.password }),
       });
       if (response.status === 200) {
+        // The employee goes straight to their schedule. The address is never taken from the answer: whatever else it
+        // says, or if it cannot be read, the form goes to the dashboard.
+        const saved = await readAnswer(response);
         // Stays pending until the page is gone, so the spent token cannot be sent twice. `replace` keeps the page, and
         // the token in its address, out of the history.
-        window.location.replace("/dashboard");
+        window.location.replace(saved?.home === EMPLOYEE_HOME ? EMPLOYEE_HOME : "/dashboard");
         return;
       }
       const answer = await readAnswer(response);
