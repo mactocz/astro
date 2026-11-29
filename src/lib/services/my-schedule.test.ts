@@ -1,0 +1,370 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildMyWeeks,
+  formatApprovedAt,
+  myScheduleSince,
+  selectWeeks,
+  warsawDate,
+  type MyScheduleView,
+} from "@/lib/services/my-schedule";
+import { expectDeterministic, seededShuffle } from "@/lib/testing/determinism";
+import { localDateMethodsCalledBy } from "@/lib/testing/local-time";
+import type { MyScheduleRow, MyScheduleWeek } from "@/types";
+
+// A Sunday.
+const TODAY = "2026-11-29";
+const APPROVED = "2026-11-01T10:00:00+00:00";
+const SEEDS = [1, 2, 3, 4, 5, 6];
+
+interface Hours {
+  name: string;
+  startMinute: number;
+  endMinute: number;
+}
+
+const MORNING: Hours = { name: "Rano", startMinute: 360, endMinute: 840 };
+const EVENING: Hours = { name: "Wieczór", startMinute: 840, endMinute: 1320 };
+const NIGHT: Hours = { name: "Noc", startMinute: 1320, endMinute: 420 };
+
+// A row with one shift of the employee; `null` hours stand for a shift the approval has no copy of.
+function shiftRow(
+  scheduleId: string,
+  startDate: string,
+  dayOffset: number,
+  hours: Hours | null = MORNING,
+  approvedAt: string = APPROVED,
+): MyScheduleRow {
+  return {
+    scheduleId,
+    startDate,
+    approvedAt,
+    dayOffset,
+    shiftName: hours?.name ?? null,
+    startMinute: hours?.startMinute ?? null,
+    endMinute: hours?.endMinute ?? null,
+  };
+}
+
+// The one row of a schedule in which the employee has no shift.
+function emptyRow(scheduleId: string, startDate: string, approvedAt: string = APPROVED): MyScheduleRow {
+  return { ...shiftRow(scheduleId, startDate, 0, null, approvedAt), dayOffset: null };
+}
+
+function onlyWeek(rows: readonly MyScheduleRow[]): MyScheduleWeek {
+  const weeks = buildMyWeeks(rows);
+  expect(weeks).toHaveLength(1);
+  return weeks[0];
+}
+
+const ids = (weeks: readonly MyScheduleWeek[]): string[] => weeks.map(({ scheduleId }) => scheduleId);
+
+const listed = (rows: readonly MyScheduleRow[], view: MyScheduleView): string[] =>
+  ids(selectWeeks(buildMyWeeks(rows), TODAY, view));
+
+const overlapping = (rows: readonly MyScheduleRow[]): Record<string, boolean> =>
+  Object.fromEntries(buildMyWeeks(rows).map(({ scheduleId, overlaps }) => [scheduleId, overlaps]));
+
+describe("warsawDate", () => {
+  it.each<{ label: string; instant: string; date: string }>([
+    { label: "just before midnight in winter (UTC+1)", instant: "2026-01-14T22:59:59Z", date: "2026-01-14" },
+    { label: "midnight in winter", instant: "2026-01-14T23:00:00Z", date: "2026-01-15" },
+    { label: "just before midnight in summer (UTC+2)", instant: "2026-07-14T21:59:59Z", date: "2026-07-14" },
+    { label: "midnight in summer", instant: "2026-07-14T22:00:00Z", date: "2026-07-15" },
+    { label: "the new year, still the old one in UTC", instant: "2026-12-31T23:30:00Z", date: "2027-01-01" },
+  ])("gives the day in Poland: $label", ({ instant, date }) => {
+    expect(warsawDate(new Date(instant))).toBe(date);
+  });
+});
+
+describe("formatApprovedAt", () => {
+  it.each<{ label: string; approvedAt: string; text: string }>([
+    { label: "midnight in winter", approvedAt: "2026-01-14T23:00:00+00:00", text: "15.01.2026, 00:00" },
+    { label: "just after midnight in winter", approvedAt: "2026-01-14T23:05:00+00:00", text: "15.01.2026, 00:05" },
+    { label: "just after midnight in summer", approvedAt: "2026-07-14T22:05:00+00:00", text: "15.07.2026, 00:05" },
+    {
+      label: "a time with microseconds, as the database writes it",
+      approvedAt: "2026-11-28T20:11:52.504729+00:00",
+      text: "28.11.2026, 21:11",
+    },
+  ])("writes the day and time in Poland: $label", ({ approvedAt, text }) => {
+    expect(formatApprovedAt(approvedAt)).toBe(text);
+  });
+});
+
+describe("myScheduleSince", () => {
+  it("reads 14 days back for the current view and 372 for the past one", () => {
+    expect(myScheduleSince(TODAY, "current")).toBe("2026-11-15");
+    expect(myScheduleSince(TODAY, "past")).toBe("2025-11-22");
+  });
+
+  it("counts calendar days across a new year and a change of the clocks", () => {
+    expect(myScheduleSince("2027-01-05", "current")).toBe("2026-12-22");
+    expect(myScheduleSince("2026-04-05", "current")).toBe("2026-03-22");
+  });
+});
+
+describe("buildMyWeeks", () => {
+  it("gives no week for no rows", () => {
+    expect(buildMyWeeks([])).toStrictEqual([]);
+  });
+
+  it("gives the seven days from the start date, whatever day of the week that is", () => {
+    const week = onlyWeek([shiftRow("a", "2026-11-11", 1)]);
+
+    expect(week.days.map(({ date, label }) => `${date} ${label}`)).toStrictEqual([
+      "2026-11-11 śr. 11.11",
+      "2026-11-12 czw. 12.11",
+      "2026-11-13 pt. 13.11",
+      "2026-11-14 sob. 14.11",
+      "2026-11-15 niedz. 15.11",
+      "2026-11-16 pon. 16.11",
+      "2026-11-17 wt. 17.11",
+    ]);
+    expect(week.days.map(({ shifts }) => shifts.length)).toStrictEqual([0, 1, 0, 0, 0, 0, 0]);
+  });
+
+  it("keeps a schedule without any shift of the employee as an empty week", () => {
+    const week = onlyWeek([emptyRow("a", "2026-11-23")]);
+
+    expect(week).toStrictEqual({
+      scheduleId: "a",
+      startDate: "2026-11-23",
+      approvedAt: APPROVED,
+      lastDate: "2026-11-29",
+      overlaps: false,
+      totalMinutes: 0,
+      days: week.days,
+    });
+    expect(week.days).toHaveLength(7);
+    expect(week.days.flatMap(({ shifts }) => shifts)).toStrictEqual([]);
+  });
+
+  it("lists the shifts of one day by start, then end, then name, and adds them all up", () => {
+    const week = onlyWeek([
+      shiftRow("a", "2026-11-23", 0, EVENING),
+      shiftRow("a", "2026-11-23", 0, { name: "B", startMinute: 360, endMinute: 840 }),
+      shiftRow("a", "2026-11-23", 0, { name: "A", startMinute: 360, endMinute: 840 }),
+      shiftRow("a", "2026-11-23", 0, { name: "Z", startMinute: 360, endMinute: 600 }),
+    ]);
+
+    expect(week.days[0].shifts).toStrictEqual([
+      { name: "Z", times: "06:00–10:00", endsNextDay: false },
+      { name: "A", times: "06:00–14:00", endsNextDay: false },
+      { name: "B", times: "06:00–14:00", endsNextDay: false },
+      { name: "Wieczór", times: "14:00–22:00", endsNextDay: false },
+    ]);
+    expect(week.totalMinutes).toBe(240 + 480 + 480 + 480);
+  });
+
+  it("moves the last day by one for a night shift on the last day, and counts that shift in full", () => {
+    const week = onlyWeek([shiftRow("a", "2026-11-23", 0, MORNING), shiftRow("a", "2026-11-23", 6, NIGHT)]);
+
+    expect(week.lastDate).toBe("2026-11-30");
+    expect(week.totalMinutes).toBe(480 + 540);
+    expect(week.days[6].shifts).toStrictEqual([{ name: "Noc", times: "22:00–07:00", endsNextDay: true }]);
+  });
+
+  it.each<{ label: string; rows: MyScheduleRow[] }>([
+    { label: "a night shift on an earlier day", rows: [shiftRow("a", "2026-11-23", 5, NIGHT)] },
+    { label: "a day shift on the last day", rows: [shiftRow("a", "2026-11-23", 6, EVENING)] },
+  ])("ends the week on its seventh day with $label", ({ rows }) => {
+    expect(onlyWeek(rows).lastDate).toBe("2026-11-29");
+  });
+
+  it("takes the latest start date the database accepts, with a night shift on its last day", () => {
+    const week = onlyWeek([shiftRow("a", "2099-12-31", 6, NIGHT)]);
+
+    expect(week.days[6].date).toBe("2100-01-06");
+    expect(week.lastDate).toBe("2100-01-07");
+  });
+
+  it("shows a shift the approval has no copy of as unavailable, after the others, outside the sum and the last day", () => {
+    const week = onlyWeek([shiftRow("a", "2026-11-23", 6, null), shiftRow("a", "2026-11-23", 6, EVENING)]);
+
+    expect(week.days[6].shifts).toStrictEqual([
+      { name: "Wieczór", times: "14:00–22:00", endsNextDay: false },
+      { name: "(niedostępne)", times: "", endsNextDay: false },
+    ]);
+    expect(week.totalMinutes).toBe(480);
+    expect(week.lastDate).toBe("2026-11-29");
+  });
+
+  it("keeps the schedules apart, each with its own days, sum and approval", () => {
+    const weeks = buildMyWeeks([
+      shiftRow("b", "2026-11-30", 1, NIGHT, "2026-11-02T10:00:00+00:00"),
+      shiftRow("a", "2026-11-23", 0, MORNING),
+    ]);
+
+    expect(
+      weeks.map(({ scheduleId, startDate, approvedAt, totalMinutes }) => [
+        scheduleId,
+        startDate,
+        approvedAt,
+        totalMinutes,
+      ]),
+    ).toStrictEqual([
+      ["a", "2026-11-23", APPROVED, 480],
+      ["b", "2026-11-30", "2026-11-02T10:00:00+00:00", 540],
+    ]);
+  });
+
+  describe("overlaps", () => {
+    it("marks both schedules of the same seven days", () => {
+      expect(overlapping([emptyRow("a", "2026-11-23"), emptyRow("b", "2026-11-23")])).toStrictEqual({
+        a: true,
+        b: true,
+      });
+    });
+
+    it("marks both schedules that share one day", () => {
+      expect(overlapping([emptyRow("a", "2026-11-23"), emptyRow("b", "2026-11-29")])).toStrictEqual({
+        a: true,
+        b: true,
+      });
+    });
+
+    // a and c share no day, yet each shares some with b; d starts the day after c ends.
+    it("marks every schedule of a chain, also those that share no day with each other, and not the one after it", () => {
+      const rows = [
+        emptyRow("c", "2026-11-10"),
+        emptyRow("a", "2026-11-02"),
+        emptyRow("d", "2026-11-17"),
+        emptyRow("b", "2026-11-06"),
+      ];
+
+      expect(overlapping(rows)).toStrictEqual({ a: true, b: true, c: true, d: false });
+    });
+
+    it("does not mark neighbouring weeks, also when a night shift runs from one into the other", () => {
+      expect(overlapping([shiftRow("a", "2026-11-23", 6, NIGHT), emptyRow("b", "2026-11-30")])).toStrictEqual({
+        a: false,
+        b: false,
+      });
+    });
+
+    it("does not mark a schedule for its own several shifts", () => {
+      expect(overlapping([shiftRow("a", "2026-11-23", 0), shiftRow("a", "2026-11-23", 1)])).toStrictEqual({
+        a: false,
+      });
+    });
+
+    it("counts a schedule that the view does not list", () => {
+      // "old" ended two days before today, so only "now" is current; they share the 27th.
+      const rows = [emptyRow("old", "2026-11-21"), emptyRow("now", "2026-11-27")];
+
+      const shown = selectWeeks(buildMyWeeks(rows), TODAY, "current");
+
+      expect(shown.map(({ scheduleId, overlaps }) => [scheduleId, overlaps])).toStrictEqual([["now", true]]);
+    });
+  });
+
+  it("does not depend on the order of the rows and leaves them as they were", () => {
+    const rows = [
+      shiftRow("a", "2026-11-23", 0, MORNING),
+      shiftRow("a", "2026-11-23", 0, EVENING),
+      shiftRow("a", "2026-11-23", 0, null),
+      shiftRow("a", "2026-11-23", 6, NIGHT),
+      shiftRow("b", "2026-11-23", 2, NIGHT),
+      shiftRow("c", "2026-11-30", 3, MORNING),
+      emptyRow("d", "2026-12-14"),
+    ];
+    const before = structuredClone(rows);
+
+    const weeks = expectDeterministic(buildMyWeeks, rows, {
+      variants: SEEDS.map((seed) => seededShuffle(rows, seed)),
+    });
+
+    expect(ids(weeks)).toStrictEqual(["a", "b", "c", "d"]);
+    expect(rows).toStrictEqual(before);
+  });
+});
+
+describe("selectWeeks", () => {
+  it("keeps a week current on its last day and past from the day after", () => {
+    const rows = [emptyRow("ends-today", "2026-11-23"), emptyRow("ended-yesterday", "2026-11-22")];
+
+    expect(listed(rows, "current")).toStrictEqual(["ends-today"]);
+    expect(listed(rows, "past")).toStrictEqual(["ended-yesterday"]);
+  });
+
+  it("keeps a week current on the day its last night shift ends", () => {
+    const rows = [shiftRow("a", "2026-11-22", 6, NIGHT)];
+
+    expect(listed(rows, "current")).toStrictEqual(["a"]);
+    expect(listed(rows, "past")).toStrictEqual([]);
+  });
+
+  it("lists a past week that starts 365 days before today, and not one that starts a day earlier", () => {
+    const rows = [emptyRow("at-limit", "2025-11-29"), emptyRow("too-old", "2025-11-28")];
+
+    expect(listed(rows, "past")).toStrictEqual(["at-limit"]);
+    expect(listed(rows, "current")).toStrictEqual([]);
+  });
+
+  it("lists the current weeks from the earliest start and the past weeks from the latest", () => {
+    const rows = [
+      emptyRow("later", "2026-12-14"),
+      emptyRow("now", "2026-11-23"),
+      emptyRow("next", "2026-11-30"),
+      emptyRow("long-ago", "2026-10-05"),
+      emptyRow("last", "2026-11-16"),
+    ];
+
+    expect(listed(rows, "current")).toStrictEqual(["now", "next", "later"]);
+    expect(listed(rows, "past")).toStrictEqual(["last", "long-ago"]);
+  });
+
+  it.each<{ view: MyScheduleView; startDate: string }>([
+    { view: "current", startDate: "2026-11-30" },
+    { view: "past", startDate: "2026-11-16" },
+  ])("puts the later approval of the same period first in the $view view, then goes by id", ({ view, startDate }) => {
+    const rows = [
+      emptyRow("a-earlier", startDate, "2026-11-01T10:00:00+00:00"),
+      // Later than the next one by half a second, which the database writes with a fraction.
+      emptyRow("z-latest", startDate, "2026-11-02T10:00:00.5+00:00"),
+      emptyRow("c-tie", startDate, "2026-11-02T10:00:00+00:00"),
+      emptyRow("b-tie", startDate, "2026-11-02T10:00:00+00:00"),
+    ];
+
+    expect(listed(rows, view)).toStrictEqual(["z-latest", "b-tie", "c-tie", "a-earlier"]);
+  });
+
+  it.each<MyScheduleView>(["current", "past"])(
+    "does not depend on the order of the weeks and leaves them as they were (%s)",
+    (view) => {
+      const weeks = buildMyWeeks([
+        emptyRow("a", "2026-11-16"),
+        emptyRow("b", "2026-11-16"),
+        emptyRow("c", "2026-11-09", "2026-11-02T10:00:00+00:00"),
+        emptyRow("d", "2026-11-30"),
+        emptyRow("e", "2026-11-30"),
+        emptyRow("f", "2026-12-07"),
+      ]);
+      const before = structuredClone(weeks);
+
+      const selected = expectDeterministic(
+        (input: readonly MyScheduleWeek[]) => selectWeeks(input, TODAY, view),
+        weeks,
+        { variants: SEEDS.map((seed) => seededShuffle(weeks, seed)) },
+      );
+
+      expect(ids(selected)).toStrictEqual(view === "current" ? ["d", "e", "f"] : ["a", "b", "c"]);
+      expect(weeks).toStrictEqual(before);
+    },
+  );
+});
+
+describe("my-schedule", () => {
+  it("never reads the local time zone", () => {
+    const called = localDateMethodsCalledBy(() => {
+      const weeks = buildMyWeeks([shiftRow("a", "2026-11-23", 6, NIGHT), emptyRow("b", "2026-11-23")]);
+      selectWeeks(weeks, TODAY, "current");
+      selectWeeks(weeks, TODAY, "past");
+      myScheduleSince(TODAY, "past");
+      warsawDate(new Date(Date.UTC(2026, 10, 28, 23, 30)));
+      formatApprovedAt(APPROVED);
+    });
+
+    expect(called).toStrictEqual([]);
+  });
+});

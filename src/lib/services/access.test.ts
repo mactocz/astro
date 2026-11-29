@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideAccess, parseRole, type AccessDecision } from "@/lib/services/access";
+import { decideAccess, EMPLOYEE_HOME, homePath, parseRole, type AccessDecision } from "@/lib/services/access";
 import { expectDeterministic } from "@/lib/testing/determinism";
 import type { Role } from "@/types";
 
@@ -47,7 +47,7 @@ const layers: Record<string, { paths: string[]; outcomes: Record<ActorName, Acce
     outcomes: { anonymous: allowed, "signed in without a role": allowed, employee: allowed, planner: allowed },
   },
   "any-role": {
-    paths: ["/dashboard"],
+    paths: ["/dashboard", "/my-schedule"],
     outcomes: {
       anonymous: unauthenticated,
       "signed in without a role": forbidden,
@@ -82,7 +82,7 @@ describe("decideAccess layer matrix", () => {
   });
 
   it("gives the same result on repeated calls", () => {
-    for (const pathname of ["/", "/dashboard", "/employees", "/dashboard/x"]) {
+    for (const pathname of ["/", "/dashboard", EMPLOYEE_HOME, "/employees", "/dashboard/x"]) {
       for (const actor of actorNames) {
         expectDeterministic(decideAccess, { pathname, ...actors[actor] });
       }
@@ -98,6 +98,7 @@ describe("decideAccess trailing slash", () => {
     "/api/auth/set-password",
     "/access-denied",
     "/dashboard",
+    "/my-schedule",
     "/employees",
     "/absences",
     "/api/absences",
@@ -208,6 +209,9 @@ describe("decideAccess default deny", () => {
     "/absences/0b5e2d6e-7c1a-4f8e-9a53-2d1f6c3b8e90",
     "/api/absences",
     "/api/absences/0b5e2d6e-7c1a-4f8e-9a53-2d1f6c3b8e90",
+    // Only the exact path of the employee's schedule is open, not its neighbours.
+    "/my-schedules",
+    "/my-schedule/x",
     "/favicon.ico",
     "/robots.txt",
     "/_image",
@@ -216,6 +220,31 @@ describe("decideAccess default deny", () => {
     "/some/unlisted/page",
   ])("%s is planner-only", (pathname) => {
     expectPlannerOnly(pathname);
+  });
+});
+
+describe("the employee's home", () => {
+  it("is the schedule page, which an employee may open", () => {
+    expect(EMPLOYEE_HOME).toBe("/my-schedule");
+    expect(access(EMPLOYEE_HOME, "employee")).toStrictEqual(allowed);
+  });
+});
+
+describe("homePath", () => {
+  // The two fallbacks the app has: after a sign-in and after a password is set.
+  const fallbacks = ["/", "/dashboard"];
+
+  it.each(fallbacks)("sends an employee to their schedule instead of %s", (fallback) => {
+    expect(homePath("employee", fallback)).toBe(EMPLOYEE_HOME);
+  });
+
+  it.each<[string, Role | null]>([
+    ["the planner", "planner"],
+    ["an account without a role", null],
+  ])("leaves %s at the fallback", (_label, role) => {
+    for (const fallback of fallbacks) {
+      expect(homePath(role, fallback)).toBe(fallback);
+    }
   });
 });
 

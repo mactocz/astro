@@ -1,6 +1,6 @@
 import { defineMiddleware } from "astro:middleware";
 import { createClient } from "@/lib/supabase";
-import { decideAccess, parseRole } from "@/lib/services/access";
+import { decideAccess, EMPLOYEE_HOME, parseRole } from "@/lib/services/access";
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const supabase = createClient(context.request.headers, context.cookies);
@@ -24,6 +24,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     role: context.locals.role,
   });
   if (decision.allowed) {
+    // An employee who comes back with a session still open has nothing to do on the start page: straight to their
+    // schedule, before anything of that page is rendered. Astro still adds the cookies of a refreshed session.
+    if (context.url.pathname === "/" && context.locals.role === "employee") {
+      return context.redirect(EMPLOYEE_HOME);
+    }
     return next();
   }
 

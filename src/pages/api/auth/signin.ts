@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { homePath, parseRole } from "@/lib/services/access";
 import { createClient } from "@/lib/supabase";
 
 export const POST: APIRoute = async (context) => {
@@ -10,11 +11,13 @@ export const POST: APIRoute = async (context) => {
   if (!supabase) {
     return context.redirect(`/auth/signin?error=${encodeURIComponent("Supabase is not configured")}`);
   }
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
     return context.redirect(`/auth/signin?error=${encodeURIComponent(error.message)}`);
   }
 
-  return context.redirect("/");
+  // The role of the account that has just signed in: the locals still describe the session this request came with. As in
+  // the middleware, only app_metadata may grant a role.
+  return context.redirect(homePath(parseRole(data.user.app_metadata.role), "/"));
 };

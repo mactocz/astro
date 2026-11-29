@@ -314,6 +314,62 @@ export interface WorkloadRow {
   differenceMinutes: number;
 }
 
+/**
+ * One row of the function `my_schedule` (S-11): one of the caller's own assignments in an approved schedule. A schedule
+ * without any is one row with the last four fields null; an assignment to a shift the approval has no copy of has its
+ * `dayOffset` and a null name and hours.
+ */
+export interface MyScheduleRow {
+  scheduleId: string;
+  /** The first day of the schedule as `YYYY-MM-DD`. */
+  startDate: string;
+  /** ISO timestamp set by the database. */
+  approvedAt: string;
+  /** Days after the start date, 0 to 6. */
+  dayOffset: number | null;
+  /** The name of the shift as it was when the schedule was approved. */
+  shiftName: string | null;
+  /** Minutes after midnight (0 to 1439), as in `ShiftInput`, also as approved. */
+  startMinute: number | null;
+  /** Minutes after midnight (0 to 1439), as in `ShiftInput`; an end earlier than the start means the next day. */
+  endMinute: number | null;
+}
+
+/** A shift of the employee as their own schedule shows it. */
+export interface MyScheduleShift {
+  name: string;
+  /** Start and end, e.g. "22:00–06:00"; empty for a shift with no known hours. */
+  times: string;
+  endsNextDay: boolean;
+}
+
+/** One day of a week of the employee's own schedule, with no shift when they are free. */
+export interface MyScheduleDay {
+  /** The calendar date as `YYYY-MM-DD`. */
+  date: string;
+  /** Weekday and day with month, e.g. "śr. 11.11". */
+  label: string;
+  /** By start, end and name. */
+  shifts: MyScheduleShift[];
+}
+
+/** One approved schedule as the employee sees it: their own shifts only. */
+export interface MyScheduleWeek {
+  scheduleId: string;
+  /** The first day of the schedule as `YYYY-MM-DD`. */
+  startDate: string;
+  /** ISO timestamp of the approval. */
+  approvedAt: string;
+  /** The last day of the week, or the day after it when a shift of the employee on the last day ends then. */
+  lastDate: string;
+  /** True when another approved schedule of the employee covers some of the same seven days. */
+  overlaps: boolean;
+  /** The full lengths of the employee's shifts in this schedule, those with no known hours left out. */
+  totalMinutes: number;
+  /** Always seven, from `startDate`. */
+  days: MyScheduleDay[];
+}
+
 /** The state of the Auth account behind an employee: no account, one that never confirmed its invitation, or an active one. */
 export type InviteAccountState = "none" | "pending" | "active";
 

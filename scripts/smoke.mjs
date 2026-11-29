@@ -35,11 +35,17 @@
 // that the routes of a generated proposal keep to the role gate, store it with the source generated only for a page that
 // is up to date (all of it or nothing, an entry made by hand staying manual), remove only the generated entries and refuse
 // an approved schedule, what the assignment page shows of the generator (the section "Generowanie" with its two buttons
-// and the mark of a generated entry on a draft, none of it once approved), and that public registration stays closed. Zero
-// dependencies on purpose. It creates real accounts and removes its own accounts, employee, shift and schedule rows
-// with the service-role key, so it only runs against a LOCAL Supabase, and the app under test must read the same stack
-// (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation route reads it from there. Values come from
-// `supabase status -o env`.
+// and the mark of a generated entry on a draft, none of it once approved), that the function my_schedule gives an employee
+// only their own shifts of the approved schedules they are on the roster of, gives a planner, an account without a role
+// and an anonymous caller nothing, and is the one way in (the schedule tables stay closed to the employee), that the page
+// /my-schedule shows an employee exactly those weeks, down to the text of every day, in both views and nothing of anybody
+// else, tells an account with no linked row and the planner why it shows none, and stays closed to an account without a
+// role and an anonymous visitor, that an employee is sent to that page (by the sign-in, by the answer of the set-password
+// route and by the start page, with a link to it on the page of a denial) while everyone else goes where they did before,
+// and that public registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own
+// accounts, employee, shift and schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and
+// the app under test must read the same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation
+// route reads it from there. Values come from `supabase status -o env`.
 // Run against a live server:
 //   BASE_URL=http://localhost:4321 SUPABASE_URL=<API_URL> SUPABASE_KEY=<ANON_KEY> SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> \
 //     node scripts/smoke.mjs
@@ -144,7 +150,7 @@ async function createAccount(label, role, email = `smoke-${label}-${runId}@examp
   }
   // The id links the account to an employee row in the account steps.
   const { id } = await response.json();
-  return { label, email, id, jar: new Map() };
+  return { label, email, id, role, jar: new Map() };
 }
 
 // Admin API calls with the service-role key; `path` continues after /auth/v1/admin/. `json` is sent as the body.
@@ -356,10 +362,12 @@ const visit = (actor, path, status, bodyIncludes, cacheControl) => [
   { status, bodyIncludes, cacheControl },
 ];
 
+// The employee lands on their schedule, everyone else on the start page. The role is the one of app_metadata that the
+// account was created with, so a role forged through user_metadata moves nobody.
 const signIn = (actor, hint) => [
   `${actor.label}: signin accepts correct password`,
   () => request(actor, "/api/auth/signin", { method: "POST", form: { email: actor.email, password } }),
-  { status: 302, location: "/" },
+  { status: 302, location: actor.role === "employee" ? "/my-schedule" : "/" },
   hint,
 ];
 
@@ -2149,11 +2157,12 @@ const postSetPassword = (actor, name, body, expected) => [
   () => request(actor, "/api/auth/set-password", { method: "POST", json: body() }),
   { contentType: "application/json", ...expected },
 ];
+// The invited account has the role employee, so the answer sends the form to the employee's schedule.
 const setsPassword = {
   status: 200,
   setsCookie: "auth-token",
-  check: hasOk,
-  describe: "ok: true, with a session cookie",
+  check: (body) => hasOk(body) && body.home === "/my-schedule",
+  describe: "ok: true and home /my-schedule, with a session cookie",
 };
 const refusesLink = { status: 400, check: isError("invalid_link"), describe: "the error invalid_link" };
 
@@ -6535,10 +6544,433 @@ const generationRouteSteps = [
   signOut(planner),
 ];
 
+// An employee's own schedule (S-11): the function my_schedule, on a fixture of its own that is meant for the steps of the
+// employee's page as well. The planner builds six schedules around the day of the run (the other schedules of this script
+// have fixed dates) with two rows of the account steps: `own`, linked to the employee account, and `other`, linked to the
+// account without a role, the only one who works the shift `other`. The schedules, by their key:
+//   a  started two days ago, approved: `own` works on day 0 and the night of day 2, the other person on day 0
+//   b  the same days, approved after a: `own` works one shift
+//   c  starts in two weeks, approved: `own` is on the roster without a shift, the other person has one
+//   d  starts in three weeks, a draft: `own` works one shift
+//   e  started four weeks ago, approved: `own` works one shift
+//   f  starts in four weeks, approved: `own` is not on the roster
+// No label or shift name is a part of another one, so a page can be searched for each of them.
+
+// The day of the run in Europe/Warsaw, the "today" of the employee's page, as YYYY-MM-DD.
+const myTodayParts = Object.fromEntries(
+  new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(new Date())
+    .map(({ type, value }) => [type, value]),
+);
+const myToday = `${myTodayParts.year}-${myTodayParts.month}-${myTodayParts.day}`;
+// `days` after that day, or before it when negative.
+const daysFromMyToday = (days) => {
+  const date = new Date(`${myToday}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+const myShifts = {
+  day: { name: `Smoke-${runId}-mine-day`, start_minute: 360, end_minute: 840 },
+  night: { name: `Smoke-${runId}-mine-night`, start_minute: 1320, end_minute: 360 },
+  other: { name: `Smoke-${runId}-mine-other`, start_minute: 600, end_minute: 1080 },
+  late: { name: `Smoke-${runId}-mine-late`, start_minute: 840, end_minute: 1320 },
+  draft: { name: `Smoke-${runId}-mine-draft`, start_minute: 420, end_minute: 900 },
+  past: { name: `Smoke-${runId}-mine-past`, start_minute: 480, end_minute: 960 },
+};
+const myShiftIds = {};
+// The names are the live ones (an account step has renamed the first row), because approve_schedule compares them; the
+// second row is a copy of the first, so both have its FTE.
+const myPeople = {
+  own: { id: () => ownEmployeeId, name: `${ownEmployee.last_name} Smoke-Renamed` },
+  other: { id: () => noRoleEmployeeId, name: `${noRoleEmployee.last_name} ${noRoleEmployee.first_name}` },
+};
+const myFte = { numerator: ownEmployee.fte_numerator, denominator: ownEmployee.fte_denominator };
+// `start` counts days from today; an assignment is [shift, day offset, person].
+const mySchedules = {
+  a: {
+    start: -2,
+    roster: ["own", "other"],
+    assignments: [
+      ["day", 0, "own"],
+      ["night", 2, "own"],
+      ["other", 0, "other"],
+    ],
+    approved: true,
+  },
+  b: { start: -2, roster: ["own"], assignments: [["late", 1, "own"]], approved: true },
+  c: { start: 14, roster: ["own", "other"], assignments: [["other", 0, "other"]], approved: true },
+  d: { start: 21, roster: ["own"], assignments: [["draft", 0, "own"]], approved: false },
+  e: { start: -28, roster: ["own"], assignments: [["past", 0, "own"]], approved: true },
+  f: { start: 28, roster: ["other"], assignments: [["other", 0, "other"]], approved: true },
+};
+const myScheduleIds = {};
+const myApprovalTimes = {};
+const myScheduleLabel = (key) => `Smoke-${runId}-my-${key}`;
+const myStartDate = (key) => daysFromMyToday(mySchedules[key].start);
+
+// Every assignment of the fixture is in a cell of its own, which needs one person.
+const myState = (key) => ({
+  startDate: myStartDate(key),
+  label: myScheduleLabel(key),
+  staffing: mySchedules[key].assignments.map(([shift, dayOffset]) => ({
+    shiftId: myShiftIds[shift],
+    dayOffset,
+    requiredCount: 1,
+  })),
+  employeeIds: mySchedules[key].roster.map((who) => myPeople[who].id()),
+});
+const myAssignments = (key) =>
+  mySchedules[key].assignments.map(([shift, dayOffset, who]) => ({
+    shiftId: myShiftIds[shift],
+    dayOffset,
+    employeeId: myPeople[who].id(),
+  }));
+// The arguments of approve_schedule for one schedule of the fixture (approveArgs above has fixed ids and a fixed date). No
+// findings are handed over and no absence belongs to it (those of the two rows are in 2090). my_schedule does not read the
+// hours of the record, so zeros do.
+const myApprovalArgs = (key) => {
+  const { startDate, staffing, employeeIds } = myState(key);
+  return {
+    p_schedule_id: myScheduleIds[key],
+    p_inputs: {
+      startDate,
+      staffing,
+      employeeIds,
+      assignments: myAssignments(key),
+      // The shifts of the staffing, each once.
+      shifts: [...new Set(mySchedules[key].assignments.map(([shift]) => shift))].map((shift) => ({
+        id: myShiftIds[shift],
+        name: myShifts[shift].name,
+        startMinute: myShifts[shift].start_minute,
+        endMinute: myShifts[shift].end_minute,
+      })),
+      employees: mySchedules[key].roster.map((who) => ({
+        id: myPeople[who].id(),
+        name: myPeople[who].name,
+        fte: myFte,
+      })),
+      absences: [],
+    },
+    p_violations: [],
+    p_confirmed_keys: [],
+    p_workload: employeeIds.map((employeeId) => ({ employeeId, workedMinutes: 0, normMinutes: 0 })),
+  };
+};
+
+const plannerBuildsMySchedule = (key) => [
+  [
+    `${planner.label}: rpc save_schedule creates schedule ${key} of the own-schedule steps`,
+    async () => {
+      const result = await rpc("save_schedule", await accessToken(planner), saveScheduleArgs(myState(key)));
+      myScheduleIds[key] = parseJson(result.body);
+      return result;
+    },
+    { status: 200, check: isUuidText, describe: "the id of the new schedule" },
+  ],
+  [
+    `${planner.label}: schedule_assignments insert of the assignments of schedule ${key}`,
+    async () =>
+      assignmentsTable("POST", {
+        token: await accessToken(planner),
+        body: myAssignments(key).map(({ shiftId, dayOffset, employeeId }) => ({
+          schedule_id: myScheduleIds[key],
+          shift_id: shiftId,
+          day_offset: dayOffset,
+          employee_id: employeeId,
+        })),
+      }),
+    { status: 201 },
+  ],
+  ...(mySchedules[key].approved
+    ? [
+        [
+          `${planner.label}: rpc approve_schedule approves schedule ${key} of the own-schedule steps`,
+          async () => {
+            const result = await rpc("approve_schedule", await accessToken(planner), myApprovalArgs(key));
+            myApprovalTimes[key] = parseJson(result.body);
+            return result;
+          },
+          {
+            status: 200,
+            check: (time) => typeof time === "string" && !Number.isNaN(Date.parse(time)),
+            describe: "the time of the approval",
+          },
+        ],
+      ]
+    : []),
+];
+
+// What my_schedule gives for some schedules of the fixture: a row for each shift of `own`, or one row with nulls for a
+// schedule where that person has none. The rows come in no promised order, and approved_at is compared as an instant.
+const MY_SCHEDULE_COLUMNS = [
+  "schedule_id",
+  "start_date",
+  "approved_at",
+  "day_offset",
+  "shift_name",
+  "start_minute",
+  "end_minute",
+];
+const myRowKey = (row) =>
+  JSON.stringify(
+    MY_SCHEDULE_COLUMNS.map((column) => (column === "approved_at" ? Date.parse(row[column]) : row[column])),
+  );
+const myExpectedRows = (key) => {
+  const header = { schedule_id: myScheduleIds[key], start_date: myStartDate(key), approved_at: myApprovalTimes[key] };
+  const own = mySchedules[key].assignments.filter(([, , who]) => who === "own");
+  return own.length === 0
+    ? [{ ...header, day_offset: null, shift_name: null, start_minute: null, end_minute: null }]
+    : own.map(([shift, dayOffset]) => ({
+        ...header,
+        day_offset: dayOffset,
+        shift_name: myShifts[shift].name,
+        start_minute: myShifts[shift].start_minute,
+        end_minute: myShifts[shift].end_minute,
+      }));
+};
+const isMyRows = (keys) => (rows) =>
+  Array.isArray(rows) &&
+  rows.every((row) => sameItems(Object.keys(row), MY_SCHEDULE_COLUMNS)) &&
+  sameItems(rows.map(myRowKey), keys.flatMap(myExpectedRows).map(myRowKey));
+// p_since has no default, so every call names it: without it PostgREST finds no function (404) instead of refusing.
+const employeeReadsMySchedule = (what, since, keys) => [
+  `${employee.label}: rpc my_schedule ${what}`,
+  async () => rpc("my_schedule", await accessToken(employee), { p_since: since() }),
+  { status: 200, check: isMyRows(keys), describe: `exactly the rows of the schedules ${keys.join(", ")}` },
+];
+// Longer ago than any schedule of the fixture, so that whatever leaks shows.
+const myWidestSince = () => daysFromMyToday(-372);
+
+const myScheduleDatabaseSteps = [
+  ...Object.entries(myShifts).map(([key, shift]) =>
+    plannerInsertsShiftRow(`the ${key} shift of the own-schedule steps`, shift, (id) => (myShiftIds[key] = id)),
+  ),
+  // One after the other in the order of the keys, so b is approved after a.
+  ...Object.keys(mySchedules).flatMap(plannerBuildsMySchedule),
+
+  // The employee: the approved schedules from p_since on that they are on the roster of, with their own shifts only.
+  employeeReadsMySchedule("from two weeks ago gives schedules a, b and c", () => daysFromMyToday(-14), ["a", "b", "c"]),
+  // e starts on the very day given, which still counts. The draft d and the schedule f, without them, stay out.
+  employeeReadsMySchedule("from the first day of e gives e as well", () => myStartDate("e"), ["a", "b", "c", "e"]),
+
+  // The name and the hours are those of the approval: an edit of the dictionary afterwards changes nothing here.
+  [
+    `${planner.label}: shifts update renames and moves the day shift of the own-schedule steps`,
+    async () =>
+      shiftsTable("PATCH", {
+        token: await accessToken(planner),
+        query: `?id=eq.${myShiftIds.day}`,
+        body: { name: `Smoke-${runId}-mine-edited`, start_minute: 420, end_minute: 900 },
+        prefer: asksForChangedRows,
+      }),
+    {
+      status: 200,
+      check: (rows) => rows.length === 1 && rows[0].start_minute === 420,
+      describe: "the one changed shift",
+    },
+  ],
+  employeeReadsMySchedule("after that edit still gives the approved names and hours", () => daysFromMyToday(-14), [
+    "a",
+    "b",
+    "c",
+  ]),
+
+  // Nobody else gets a row: not the planner, and not the account without a role although its row is on rosters.
+  ...[planner, noRole].map((actor) => [
+    `${actor.label}: rpc my_schedule returns an empty list`,
+    async () => rpc("my_schedule", await accessToken(actor), { p_since: myWidestSince() }),
+    { status: 200, check: isEmptyList, describe: "an empty list" },
+  ]),
+  [
+    `${anonymous.label}: rpc my_schedule is rejected`,
+    () => rpc("my_schedule", undefined, { p_since: myWidestSince() }),
+    anonymousFunctionDenied("my_schedule"),
+  ],
+
+  // The function is the only way in: now that the employee is on rosters, the tables still show them nothing.
+  ...[
+    "schedules",
+    "schedule_staffing",
+    "schedule_employees",
+    "schedule_assignments",
+    "schedule_summaries",
+    "shifts",
+    "absences",
+    ...APPROVAL_TABLES,
+  ].map((table) => [
+    `${employee.label}: ${table} read returns an empty list although it is on rosters`,
+    async () => restTable(table, "GET", { token: await accessToken(employee) }),
+    { status: 200, check: isEmptyList, describe: "an empty list" },
+  ]),
+];
+
+// The employee's page (/my-schedule) over the same fixture, read from the HTML the server renders: a card (a section with
+// data-schedule-start) for each week, down to the text of every day.
+const MY_PLANNER_MESSAGE = "To jest strona pracownika. Grafiki znajdziesz w panelu planisty.";
+const MY_NOT_LINKED_MESSAGE = "Twoje konto nie jest powiązane z pracownikiem. Skontaktuj się z planistą.";
+const MY_OVERLAP_NOTE =
+  "Te dni obejmuje też inny zatwierdzony grafik (w całości lub w części). Jeśli się różnią, zapytaj planistę, który obowiązuje.";
+const MY_WEEKDAYS = ["niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."];
+
+// "02.11", "pon. 02.11" and the period of a schedule of the fixture as the app writes it, from YYYY-MM-DD dates: an en
+// dash, and the year on both ends only when the week crosses New Year.
+const myDayAndMonth = (date) => `${date.slice(8, 10)}.${date.slice(5, 7)}`;
+const myDayLabel = (date) => `${MY_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]} ${myDayAndMonth(date)}`;
+const myPeriod = (key) => {
+  const start = myStartDate(key);
+  const end = daysFromMyToday(mySchedules[key].start + 6);
+  const startYear = start.slice(0, 4) === end.slice(0, 4) ? "" : `.${start.slice(0, 4)}`;
+  return `${myDayAndMonth(start)}${startYear}–${myDayAndMonth(end)}.${end.slice(0, 4)}`;
+};
+// The day and time of an approval in Poland, dd.mm.rrrr, GG:MM.
+const myApprovedAt = (key) => {
+  const { day, month, year, hour, minute } = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Warsaw",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(myApprovalTimes[key]))
+      .map(({ type, value }) => [type, value]),
+  );
+  return `${day}.${month}.${year}, ${hour}:${minute}`;
+};
+
+// A card as the page has it. `texts` are the paragraphs around the list of days: the approval, the note of an overlap when
+// there is one and the sum. A day is its date, its label and its paragraphs, one for each shift.
+const myCardsOf = (html) =>
+  elementsOf(html, "section")
+    .filter((section) => section.includes("data-schedule-start="))
+    .map((section) => ({
+      start: attributeOf(tagsOf(section, "section")[0], "data-schedule-start"),
+      heading: textsOf(section, "h2"),
+      texts: textsOf(section.replace(/<ul\b[\s\S]*<\/ul>/, ""), "p"),
+      days: elementsOf(section, "li").map((day) => [
+        attributeOf(tagsOf(day, "li")[0], "data-day"),
+        textsOf(day, "span")[0],
+        textsOf(day, "p"),
+      ]),
+    }));
+// What the card of a schedule must hold; `shifts` gives the texts of the shifts by day offset. Built when the step runs,
+// because the approval time is only known then.
+const myCard = (key, { shifts, total, overlaps }) => ({
+  start: myStartDate(key),
+  heading: [myPeriod(key)],
+  texts: [`Zatwierdzony ${myApprovedAt(key)}`, ...(overlaps ? [MY_OVERLAP_NOTE] : []), `Razem: ${total}`],
+  days: Array.from({ length: 7 }, (_unused, offset) => {
+    const date = daysFromMyToday(mySchedules[key].start + offset);
+    return [date, myDayLabel(date), shifts[offset] ?? ["brak zmiany"]];
+  }),
+});
+// a and b cover the same days, so both carry the note.
+const myCardA = () =>
+  myCard("a", {
+    shifts: {
+      0: [`${myShifts.day.name} 06:00–14:00`],
+      2: [`${myShifts.night.name} 22:00–06:00 następnego dnia`],
+    },
+    total: "16 h",
+    overlaps: true,
+  });
+const myCardB = () =>
+  myCard("b", { shifts: { 1: [`${myShifts.late.name} 14:00–22:00`] }, total: "8 h", overlaps: true });
+const myCardC = () => myCard("c", { shifts: {}, total: "0 min", overlaps: false });
+const myCardE = () =>
+  myCard("e", { shifts: { 0: [`${myShifts.past.name} 08:00–16:00`] }, total: "8 h", overlaps: false });
+
+// What must not reach the employee's page: somebody else's shift or name, the draft, the live name of a shift edited since
+// its approval, the labels, the periods of d and f, and an island (its props would carry whatever it was given). The names
+// of shifts and people share the prefix Smoke-<runId>, so each text is looked for in full.
+const myForbiddenTexts = () => [
+  myShifts.other.name,
+  myShifts.draft.name,
+  `Smoke-${runId}-mine-edited`,
+  noRoleEmployee.last_name,
+  ...Object.keys(mySchedules).map(myScheduleLabel),
+  myPeriod("d"),
+  myPeriod("f"),
+  "astro-island",
+];
+// The whole page of an employee: exactly these cards in this order, and the one link, to the other view.
+const showsMyWeeks = (cards, link) => (html) =>
+  sameList(textsOf(html, "h1"), ["Mój grafik"]) &&
+  html.includes("Zatwierdzony grafik tygodniowy.") &&
+  sameList(myCardsOf(html), cards()) &&
+  sameList(
+    linksOf(html).map(({ href, text }) => [href, text]),
+    [link],
+  ) &&
+  myForbiddenTexts().every((text) => !html.includes(text));
+const employeeVisitsMySchedule = (path, describe, cards, link) => [
+  `${employee.label}: GET ${path} shows ${describe}`,
+  () => request(employee, path),
+  {
+    status: 200,
+    cacheControl: "no-store",
+    bodyCheck: showsMyWeeks(cards, link),
+    describe,
+    excerpt: (html) => JSON.stringify(myCardsOf(html), null, 1),
+  },
+];
+// A page with a message in place of the schedule: no card, and nothing read into an island.
+const showsMyMessage = (message) => (html) =>
+  html.includes(message) && !html.includes("data-schedule-start") && !html.includes("astro-island");
+
+const mySchedulePageSteps = [
+  signIn(employee),
+  employeeVisitsMySchedule(
+    "/my-schedule",
+    "the weeks of b, a and c, with their own shifts only",
+    () => [myCardB(), myCardA(), myCardC()],
+    ["/my-schedule?past=1", "Pokaż wcześniejsze"],
+  ),
+  employeeVisitsMySchedule("/my-schedule?past=1", "the week of e alone", () => [myCardE()], [
+    "/my-schedule",
+    "Wróć do bieżących",
+  ]),
+  signOut(employee),
+];
+
+// What a linked employee sees before they are on any roster (the account steps have linked the row by then): the way to
+// the page from /dashboard and the two empty views. Run before the fixture above is built.
+const myEmptyScheduleSteps = [
+  signIn(employee),
+  visitChecked(
+    employee,
+    "/dashboard",
+    200,
+    (html) => linksOf(html).some((link) => link.href === "/my-schedule" && link.text === "Mój grafik"),
+    'the link "Mój grafik" to /my-schedule',
+  ),
+  visitChecked(
+    employee,
+    "/my-schedule",
+    200,
+    showsMyMessage("Nie masz bieżących ani przyszłych zatwierdzonych grafików."),
+    "that there is no current week",
+    "no-store",
+  ),
+  visitChecked(
+    employee,
+    "/my-schedule?past=1",
+    200,
+    showsMyMessage("Nie masz wcześniejszych zatwierdzonych grafików z ostatnich 12 miesięcy."),
+    "that there is no earlier week",
+    "no-store",
+  ),
+  signOut(employee),
+];
+
 const steps = [
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/", 200),
   visit(anonymous, "/dashboard", 401),
+  visit(anonymous, "/my-schedule", 401),
   visit(anonymous, "/planner", 401),
   visit(anonymous, "/employees", 401),
   visit(anonymous, "/employees/new", 401),
@@ -6593,6 +7025,7 @@ const steps = [
   // Signed in without a role: every gated page is forbidden. This is the first sign-in against the app under test.
   signIn(noRole, "aplikacja pod testem nie używa SUPABASE_URL (sprawdź .env i .dev.vars)"),
   visit(noRole, "/dashboard", 403),
+  visit(noRole, "/my-schedule", 403),
   visit(noRole, "/planner", 403),
   visit(noRole, "/schedules", 403),
   visit(noRole, "/schedules/new", 403),
@@ -6625,12 +7058,35 @@ const steps = [
     { status: 302, locationPrefix: "/auth/signin?error=" },
   ],
   signIn(employee),
+  // With the session still open the start page sends the employee on to their schedule.
+  [
+    `${employee.label}: GET / goes to /my-schedule`,
+    () => request(employee, "/"),
+    { status: 302, location: "/my-schedule" },
+  ],
   visit(employee, "/dashboard", 200),
-  visit(employee, "/planner", 403),
+  // No row is linked to the account yet (the account steps do that further down), so the page says so.
+  visitChecked(
+    employee,
+    "/my-schedule",
+    200,
+    showsMyMessage(MY_NOT_LINKED_MESSAGE),
+    "that the account is linked to no employee, with no week",
+    "no-store",
+  ),
+  // The denial offers the employee the way back to their own page.
+  visitChecked(
+    employee,
+    "/planner",
+    403,
+    (html) => linksOf(html).some((link) => link.href === "/my-schedule" && link.text === "Mój grafik"),
+    'the denial with the link "Mój grafik" to /my-schedule',
+  ),
   visit(employee, "/planner/", 403),
   visit(employee, "/%70lanner", 403),
   // The local preview server reads "//planner" as a protocol-relative URL and serves "/", so only the content is asserted:
-  // whatever the status (403 where the path reaches the gate, 200 with the home page here), the planner page never shows.
+  // whatever the status (403 where the path reaches the gate, here the 302 of "/" for an employee), the planner page never
+  // shows.
   [
     `${employee.label}: GET //planner never serves the planner page`,
     () => request(employee, "//planner"),
@@ -6690,7 +7146,16 @@ const steps = [
   // Planner: everything the gate lets through. The API and page steps use the session cookie, so they run while the
   // planner is signed in; the list comes after the create step, because it has to show the new employee.
   signIn(planner),
+  visit(planner, "/", 200),
   visit(planner, "/dashboard", 200),
+  visitChecked(
+    planner,
+    "/my-schedule",
+    200,
+    (html) => showsMyMessage(MY_PLANNER_MESSAGE)(html) && linksOf(html).some((link) => link.href === "/planner"),
+    "that it is the employee's page, with a link to /planner and no week",
+    "no-store",
+  ),
   visit(planner, "/planner", 200, "Pracownicy"),
   visit(planner, "/planner", 200, "Zmiany"),
   visit(planner, "/planner", 200, "Grafiki"),
@@ -7959,7 +8424,7 @@ const steps = [
         method: "POST",
         form: { email: inviteeInput.email, password: inviteeNewPassword },
       }),
-    { status: 302, location: "/" },
+    { status: 302, location: "/my-schedule" },
   ],
   [
     `${inviteeLogin.label}: signin rejects the old password`,
@@ -9331,6 +9796,10 @@ const steps = [
   ...approvalDatabaseSteps,
   ...approvalRouteSteps,
   ...generationRouteSteps,
+  ...myEmptyScheduleSteps,
+  // After every assertion about the order of the schedule list: these schedules start around the day of the run.
+  ...myScheduleDatabaseSteps,
+  ...mySchedulePageSteps,
 
   // Always last: removes every account and row this and earlier runs left behind (the tables have no delete grant for the
   // API, so only the service-role key can), which keeps the next run from ending in a 409 and the app's lists as they
