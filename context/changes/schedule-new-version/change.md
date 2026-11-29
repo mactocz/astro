@@ -1,7 +1,7 @@
 ---
 change_id: schedule-new-version
 title: Schedule new version
-status: new
+status: planned
 created: 2026-11-29
 updated: 2026-11-29
 archived_at: null
