@@ -383,13 +383,13 @@ Migracja jest addytywna: jedna funkcja, bez zmian danych. Wycofanie: wdrożyć p
 
 #### Automated
 
-- [ ] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
-- [ ] 1.2 `npm run smoke` przechodzi z nowymi krokami funkcji (lokalny stack i preview)
-- [ ] 1.3 `npm run lint` przechodzi
+- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
+- [x] 1.2 `npm run smoke` przechodzi z nowymi krokami funkcji (lokalny stack i preview)
+- [x] 1.3 `npm run lint` przechodzi
 
 #### Manual
 
-- [ ] 1.4 Przegląd SQL: filtr po `auth.uid()`, roli `employee` i statusie `approved`; z `schedule_approvals` tylko `approved_at`
+- [x] 1.4 Przegląd SQL: filtr po `auth.uid()`, roli `employee` i statusie `approved`; z `schedule_approvals` tylko `approved_at`
 
 ### Phase 2: Logika widoku
 
