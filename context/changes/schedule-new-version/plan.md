@@ -117,7 +117,7 @@ public.my_schedule(p_since date) returns table (
 | Grafik | Początek | Stan po krokach bazy | Do czego |
 | --- | --- | --- | --- |
 | R | dziś + 42 | wersja 1 zatwierdzona z `own` i `other` (jeden wpis `generated`, jedna zmiana tylko w tej wersji), wersja 2 zatwierdzona bez `own` | karta „usunięty”, „Zastąpiony”, obowiązująca 2+ bez szkicu |
-| X | dziś + 42 | niezależny zatwierdzony z `own` | widoczny obok R, żadna z kart bez dopisku o wspólnych dniach nie dostaje go przez usunięty tydzień |
+| X | dziś + 42 | niezależny zatwierdzony z `own` | widoczny obok R; ani karta R, ani karta X nie ma dopisku o wspólnych dniach |
 | C | dziś + 56 | wersje 1 i 2 zatwierdzone z `own`, własna zmiana słownika | karta „zmieniony”; na nim kroki tras i stron tworzą i odrzucają szkice |
 | D | dziś + 70 | oryginalny szkic | odmowy utworzenia i odrzucenia |
 
