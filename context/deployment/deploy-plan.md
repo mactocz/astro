@@ -413,12 +413,17 @@ nie: nowy kod bez migracji kończy strony grafików błędem („Mój grafik” 
    returning id, start_date, label, version;
    ```
 
-### Wynik (do uzupełnienia po wdrożeniu)
+### Wynik (wdrożone 2026-11-30)
 
-- Kroki produkcyjne S-11 domknięte (data):
-- Migracja i wersja Workera:
-- Sprawdzenie na telefonie (osoba w nowej wersji, osoba usunięta, szkic wersji):
-- Czas CPU i wyniki z `wrangler tail`:
+- Kroki produkcyjne S-11 domknięte (data): potwierdzone przez autora przy kroku 4.7 (2026-11-30); daty przeglądu, liczby
+  grafików i usuniętych nie zapisano.
+- Migracja i wersja Workera: PR #23 scalony 2026-11-30 (`ae50fcc`), `db push` i wdrożenie wykonane przez autora; wersji
+  Workera nie zapisano.
+- Sprawdzenie na telefonie (osoba w nowej wersji, osoba usunięta, szkic wersji): przepływ działa na produkcji, także
+  widok pracownika na telefonie (potwierdzenie autora, krok 4.8).
+- Czas CPU i wyniki z `wrangler tail`: p50 7,2 ms, p99 33,46 ms, bez `exceededCpu`. Wartości podane przez autora; nie
+  zapisano, których tras dotyczą ani liczby żądań. p99 nadal przekracza limit 10 ms planu Workers Free ponad
+  trzykrotnie; bez `exceededCpu` decyzja z 2026-11-28 (zostajemy na tym planie bez zmian) pozostaje.
 
 ### Wycofanie
 
