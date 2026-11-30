@@ -458,14 +458,14 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 
 #### Automated
 
-- [x] 4.1 `npm test` przechodzi, w tym przypadki karty bez zmian i dopisku o wspólnych dniach
-- [x] 4.2 `npm run lint` i `npx astro check` przechodzą
-- [x] 4.3 `npm run build` przechodzi
-- [x] 4.4 `npm run smoke` przechodzi z krokami „Mój grafik” dla wersji
+- [x] 4.1 `npm test` przechodzi, w tym przypadki karty bez zmian i dopisku o wspólnych dniach — ee3b417
+- [x] 4.2 `npm run lint` i `npx astro check` przechodzą — ee3b417
+- [x] 4.3 `npm run build` przechodzi — ee3b417
+- [x] 4.4 `npm run smoke` przechodzi z krokami „Mój grafik” dla wersji — ee3b417
 
 #### Manual
 
-- [x] 4.5 Na telefonie: po zatwierdzeniu nowej wersji pracownik widzi tylko ją, z napisem o zmianie
-- [x] 4.6 Pracownik usunięty z nowej wersji widzi kartę „nie obejmuje Cię”; szkic wersji niczego mu nie zmienia
+- [x] 4.5 Na telefonie: po zatwierdzeniu nowej wersji pracownik widzi tylko ją, z napisem o zmianie — ee3b417
+- [x] 4.6 Pracownik usunięty z nowej wersji widzi kartę „nie obejmuje Cię”; szkic wersji niczego mu nie zmienia — ee3b417
 - [ ] 4.7 Przed wdrożeniem domknięte kroki produkcyjne S-11 (przegląd zatwierdzonych grafików)
 - [ ] 4.8 Po `db push` i wdrożeniu przepływ działa na produkcji, a w `wrangler tail` nie ma `exceededCpu`
