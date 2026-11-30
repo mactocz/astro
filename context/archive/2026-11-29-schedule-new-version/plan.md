@@ -476,5 +476,5 @@ Zmiany spoza „Changes Required”, przyjęte (`reviews/impl-review.md`):
 
 - [x] 4.5 Na telefonie: po zatwierdzeniu nowej wersji pracownik widzi tylko ją, z napisem o zmianie — ee3b417
 - [x] 4.6 Pracownik usunięty z nowej wersji widzi kartę „nie obejmuje Cię”; szkic wersji niczego mu nie zmienia — ee3b417
-- [ ] 4.7 Przed wdrożeniem domknięte kroki produkcyjne S-11 (przegląd zatwierdzonych grafików)
-- [ ] 4.8 Po `db push` i wdrożeniu przepływ działa na produkcji, a w `wrangler tail` nie ma `exceededCpu`
+- [x] 4.7 Przed wdrożeniem domknięte kroki produkcyjne S-11 (przegląd zatwierdzonych grafików) — ae50fcc
+- [x] 4.8 Po `db push` i wdrożeniu przepływ działa na produkcji, a w `wrangler tail` nie ma `exceededCpu` — ae50fcc
