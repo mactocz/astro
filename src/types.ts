@@ -70,6 +70,18 @@ export interface Schedule extends ScheduleInput {
   status: ScheduleStatus;
   /** ISO timestamp of the approval, or null for a draft. */
   approvedAt: string | null;
+  /** The series that the versions of one schedule share (S-12); a schedule made on its own has a series of its own. */
+  seriesId: string;
+  /** The number of this version in its series: 1 for an original schedule, then 2, 3 and so on. */
+  version: number;
+}
+
+/** One version of a series (S-12), as much of it as deciding which one holds and what may be done needs. */
+export interface ScheduleVersion {
+  id: string;
+  /** 1 for an original schedule, then 2, 3 and so on. */
+  version: number;
+  status: ScheduleStatus;
 }
 
 /** One row of the schedule list. */
@@ -85,6 +97,10 @@ export interface ScheduleSummary {
   status: ScheduleStatus;
   /** ISO timestamp of the approval, or null for a draft. */
   approvedAt: string | null;
+  /** The number of the version in its series, 1 for an original schedule (S-12). */
+  version: number;
+  /** True for an approved version when its series has an approved one with a higher number. */
+  superseded: boolean;
 }
 
 export type ScheduleField = "startDate" | "label" | "staffing" | "employeeIds";

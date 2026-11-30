@@ -419,24 +419,24 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 
 #### Automated
 
-- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
-- [x] 1.2 `npm run smoke` przechodzi z nowymi krokami bazy (wersje, `my_schedule`, widok listy)
-- [x] 1.3 `npm test` i `npm run lint` przechodzą
+- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local` — 261c700
+- [x] 1.2 `npm run smoke` przechodzi z nowymi krokami bazy (wersje, `my_schedule`, widok listy) — 261c700
+- [x] 1.3 `npm test` i `npm run lint` przechodzą — 261c700
 
 #### Manual
 
-- [x] 1.4 Przegląd SQL: kontrola roli jako pierwsza instrukcja obu funkcji, granty `execute`, `my_schedule` nie oddaje cudzych danych
-- [x] 1.5 Dwa równoległe wywołania `create_schedule_version` (dwa połączenia): drugie czeka i dostaje `PT409`
-- [x] 1.6 Lista grafików na lokalnych danych autora wygląda po migracji jak przed nią
-- [x] 1.7 Zatwierdzanie i odrzucanie tego samego szkicu na dwóch połączeniach: odrzucenie czeka i dostaje `PT423`
+- [x] 1.4 Przegląd SQL: kontrola roli jako pierwsza instrukcja obu funkcji, granty `execute`, `my_schedule` nie oddaje cudzych danych — 261c700
+- [x] 1.5 Dwa równoległe wywołania `create_schedule_version` (dwa połączenia): drugie czeka i dostaje `PT409` — 261c700
+- [x] 1.6 Lista grafików na lokalnych danych autora wygląda po migracji jak przed nią — 261c700
+- [x] 1.7 Zatwierdzanie i odrzucanie tego samego szkicu na dwóch połączeniach: odrzucenie czeka i dostaje `PT423` — 261c700
 
 ### Phase 2: Logika i trasy planisty
 
 #### Automated
 
-- [ ] 2.1 `npm test` przechodzi, w tym `schedule-version`, `classifySaveFailure` i `access`
-- [ ] 2.2 `npm run lint` i `npx astro check` przechodzą
-- [ ] 2.3 `npm run smoke` przechodzi z krokami nowych tras
+- [x] 2.1 `npm test` przechodzi, w tym `schedule-version`, `classifySaveFailure` i `access`
+- [x] 2.2 `npm run lint` i `npx astro check` przechodzą
+- [x] 2.3 `npm run smoke` przechodzi z krokami nowych tras
 
 ### Phase 3: Strony planisty
 

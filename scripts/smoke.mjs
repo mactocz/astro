@@ -46,7 +46,9 @@
 // approved one with the sources of its assignments and at most one draft in a series, and dropped only by the function
 // discard_schedule_version while it is a draft, that no session writes the series or the number of a version and its start
 // date stays, that my_schedule gives each series from its current version only (one row without a shift for a person it no
-// longer has on its roster) while the list view marks the older ones as superseded, and that public registration stays
+// longer has on its roster) while the list view marks the older ones as superseded, that the routes which make and
+// discard a version keep to the role gate and their status codes (asking again for a draft names the one there is) and the
+// save of the draft of a version refuses another start date, and that public registration stays
 // closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts, employee, shift and
 // schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and the app under test must read the
 // same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation route reads it from there. Values
@@ -7458,6 +7460,154 @@ const versionDatabaseSteps = [
   ]),
 ];
 
+// The app routes of the versions (POST /api/schedules/<id>/versions, DELETE /api/schedules/<id> and the save of a draft of
+// a version through PUT), over the same fixture, which they leave as they found it: the draft they make on C (kept as
+// verIds.C3, with the content of C2) is discarded. The planner and the employee are signed in when they run (see `steps`).
+const VER_PERIOD_LOCKED = "Data początkowa wersji jest stała.";
+const verVersionsRoute = (key) => () => `/api/schedules/${verIds[key]}/versions`;
+const verScheduleRoute = (key) => () => `/api/schedules/${verIds[key]}`;
+// `url` and `json` are functions, as the ids are only known once earlier steps have run. A call without `json` has no body
+// and no content type; the Origin that `request` always sends is what gets such a POST or DELETE past the origin check.
+const versionRouteCall = (actor, method, what, url, expected, json) => [
+  `${actor.label}: ${method} ${what}`,
+  () => request(actor, url(), { method, json: json?.() }),
+  { contentType: "application/json", cacheControl: "no-store", ...expected },
+];
+
+const versionRouteSteps = [
+  // The role gate. A call let through would leave a draft, and the planner's call after these would not make one.
+  versionRouteCall(
+    anonymous,
+    "POST",
+    "/api/schedules/<id>/versions of C is refused",
+    verVersionsRoute("C2"),
+    answersRefusal(401, "unauthenticated"),
+  ),
+  versionRouteCall(
+    employee,
+    "POST",
+    "/api/schedules/<id>/versions of C is refused",
+    verVersionsRoute("C2"),
+    answersRefusal(403, "forbidden"),
+  ),
+  [
+    `${planner.label}: POST /api/schedules/<id>/versions makes a draft of C`,
+    async () => {
+      const result = await request(planner, verVersionsRoute("C2")(), { method: "POST" });
+      verIds.C3 = parseJson(result.body)?.id;
+      return result;
+    },
+    {
+      status: 201,
+      contentType: "application/json",
+      cacheControl: "no-store",
+      check: (body) => isUuidText(body.id) && body.id !== verIds.C2 && Object.keys(body).length === 1,
+      describe: "the id of the new draft and nothing else",
+    },
+  ],
+  versionRouteCall(planner, "POST", "/api/schedules/<id>/versions of C a second time", verVersionsRoute("C2"), {
+    status: 409,
+    check: (body) => body.error === "version_draft_exists" && body.id === verIds.C3 && Object.keys(body).length === 2,
+    describe: "version_draft_exists with the id of the draft already made",
+  }),
+  versionRouteCall(
+    planner,
+    "POST",
+    "/api/schedules/<id>/versions of the original draft D is refused",
+    verVersionsRoute("D1"),
+    answersRefusal(409, "schedule_changed"),
+  ),
+  ...[unknownScheduleId, "not-a-uuid"].map((id) =>
+    versionRouteCall(
+      planner,
+      "POST",
+      `/api/schedules/${id}/versions is not found`,
+      () => `/api/schedules/${id}/versions`,
+      answersRefusal(404, "not_found"),
+    ),
+  ),
+
+  // The save of the draft of a version: its start date stays, and with that date the save goes through.
+  versionRouteCall(
+    planner,
+    "PUT",
+    "/api/schedules/<id> moving the start date of the draft of C is refused",
+    verScheduleRoute("C3"),
+    {
+      status: 422,
+      check: (body) => body.errors.startDate === VER_PERIOD_LOCKED && Object.keys(body.errors).length === 1,
+      describe: `the error of the start date alone: ${VER_PERIOD_LOCKED}`,
+    },
+    () => ({ ...verState("C2"), startDate: daysFromMyToday(verStarts.C + 1) }),
+  ),
+  versionRouteCall(
+    planner,
+    "PUT",
+    "/api/schedules/<id> saves the draft of C with its start date",
+    verScheduleRoute("C3"),
+    { status: 200, check: (body) => body.id === verIds.C3, describe: "the id of the draft" },
+    () => verState("C2"),
+  ),
+  ...plannerReadsVersion("of the draft of C after the route saves", "C3", "C2"),
+
+  // Only a draft that is a new version is discarded, and only by the planner; a second time there is nothing to find.
+  versionRouteCall(
+    anonymous,
+    "DELETE",
+    "/api/schedules/<id> of the draft of C is refused",
+    verScheduleRoute("C3"),
+    answersRefusal(401, "unauthenticated"),
+  ),
+  versionRouteCall(
+    employee,
+    "DELETE",
+    "/api/schedules/<id> of the draft of C is refused",
+    verScheduleRoute("C3"),
+    answersRefusal(403, "forbidden"),
+  ),
+  versionRouteCall(
+    planner,
+    "DELETE",
+    "/api/schedules/<id> of the original draft D is refused",
+    verScheduleRoute("D1"),
+    answersRefusal(409, "not_a_version"),
+  ),
+  versionRouteCall(
+    planner,
+    "DELETE",
+    "/api/schedules/<id> of the approved version 2 of C is refused",
+    verScheduleRoute("C2"),
+    answersRefusal(409, "schedule_approved"),
+  ),
+  versionRouteCall(planner, "DELETE", "/api/schedules/<id> discards the draft of C", verScheduleRoute("C3"), {
+    status: 200,
+    check: (body) => body.ok === true && Object.keys(body).length === 1,
+    describe: "ok: true and nothing else",
+  }),
+  versionRouteCall(
+    planner,
+    "DELETE",
+    "/api/schedules/<id> of the discarded draft is not found",
+    verScheduleRoute("C3"),
+    answersRefusal(404, "not_found"),
+  ),
+  versionRouteCall(
+    planner,
+    "DELETE",
+    "/api/schedules/not-a-uuid is not found",
+    () => "/api/schedules/not-a-uuid",
+    answersRefusal(404, "not_found"),
+  ),
+  plannerReadsVersionHeaders("shows the fixture of the version steps as the route steps found it", [
+    ["R1", "approved"],
+    ["R2", "approved"],
+    ["X1", "approved"],
+    ["C1", "approved"],
+    ["C2", "approved"],
+    ["D1", "draft"],
+  ]),
+];
+
 const steps = [
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/", 200),
@@ -10294,6 +10444,13 @@ const steps = [
   ...mySchedulePageSteps,
   // After the assertions about the pages of the employee, which must not see these schedules.
   ...versionDatabaseSteps,
+  // One session of the planner and one of the employee for every step of the version fixture that goes through the app,
+  // because few sign-ins are left within the rate limit of the local Auth: such steps belong between these two pairs.
+  signIn(planner),
+  signIn(employee),
+  ...versionRouteSteps,
+  signOut(employee),
+  signOut(planner),
 
   // Always last: removes every account and row this and earlier runs left behind (the tables have no delete grant for the
   // API, so only the service-role key can), which keeps the next run from ending in a 409 and the app's lists as they

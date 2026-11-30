@@ -3,7 +3,7 @@ change_id: schedule-new-version
 title: Schedule new version
 status: implementing
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 archived_at: null
 ---
 

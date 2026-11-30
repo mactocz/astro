@@ -1,7 +1,12 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { isUuid, logDatabaseError } from "@/lib/postgrest";
 import { classifySaveFailure, compareCells, compareText, sortSchedules } from "@/lib/services/schedule";
-import type { Schedule, ScheduleInput, ScheduleStatus, ScheduleSummary } from "@/types";
+import {
+  classifyDiscardFailure,
+  classifyVersionFailure,
+  type DiscardFailureKind,
+} from "@/lib/services/schedule-version";
+import type { Schedule, ScheduleInput, ScheduleStatus, ScheduleSummary, ScheduleVersion } from "@/types";
 
 // The only module that knows the table and column names of a schedule. Every function runs on the client it is given,
 // i.e. on the signed-in user's session, so row-level security decides what is visible and writable. The list reads the
@@ -9,10 +14,13 @@ import type { Schedule, ScheduleInput, ScheduleStatus, ScheduleSummary } from "@
 // schedule with the number of its employees and the sum of its required counts already worked out by the database. It is
 // read newest first and cut at SCHEDULE_LIST_LIMIT rows, so a long list never reaches the response limit of PostgREST,
 // which would drop rows without a word.
-const LIST_SELECT = "id, start_date, label, created_at, employee_count, total_required, status, approved_at";
+const LIST_SELECT =
+  "id, start_date, label, created_at, employee_count, total_required, status, approved_at, version, superseded";
 // An approval is one row at most (its key is the schedule), so PostgREST embeds it as an object, or null for a draft.
 const DETAIL_SELECT =
-  "id, start_date, label, created_at, status, schedule_approvals(approved_at), schedule_staffing(shift_id, day_offset, required_count), schedule_employees(employee_id)";
+  "id, start_date, label, created_at, status, series_id, version, schedule_approvals(approved_at), schedule_staffing(shift_id, day_offset, required_count), schedule_employees(employee_id)";
+// The columns have the names of the fields of ScheduleVersion.
+const VERSION_SELECT = "id, version, status";
 
 /** The most schedules the list shows; older ones are left out and the page says so. */
 export const SCHEDULE_LIST_LIMIT = 100;
@@ -26,6 +34,8 @@ interface ScheduleSummaryRow {
   total_required: number;
   status: ScheduleStatus;
   approved_at: string | null;
+  version: number;
+  superseded: boolean;
 }
 
 interface ScheduleRow {
@@ -34,12 +44,14 @@ interface ScheduleRow {
   label: string | null;
   created_at: string;
   status: ScheduleStatus;
+  series_id: string;
+  version: number;
   schedule_approvals: { approved_at: string } | null;
   schedule_staffing: { shift_id: string; day_offset: number; required_count: number }[];
   schedule_employees: { employee_id: string }[];
 }
 
-type SaveFailure = "not_found" | "unknown_reference" | "schedule_approved" | "failed";
+type SaveFailure = "not_found" | "unknown_reference" | "schedule_approved" | "period_locked" | "failed";
 // removal_unconfirmed carries the number of assignments the save would have removed, so it is a variant of its own.
 interface RemovalUnconfirmed {
   ok: false;
@@ -47,6 +59,12 @@ interface RemovalUnconfirmed {
   removed: number;
 }
 export type SaveScheduleResult = { ok: true; id: string } | { ok: false; error: SaveFailure } | RemovalUnconfirmed;
+// version_draft_exists carries the id of the draft the series already has, so it is a variant of its own.
+export type CreateScheduleVersionResult =
+  | { ok: true; id: string }
+  | { ok: false; error: "not_found" | "schedule_changed" | "failed" }
+  | { ok: false; error: "version_draft_exists"; id: string };
+export type DiscardScheduleVersionResult = { ok: true } | { ok: false; error: DiscardFailureKind };
 
 function toSummaries(data: unknown): ScheduleSummary[] {
   return (data as ScheduleSummaryRow[]).map((row) => ({
@@ -58,6 +76,8 @@ function toSummaries(data: unknown): ScheduleSummary[] {
     totalRequired: row.total_required,
     status: row.status,
     approvedAt: row.approved_at,
+    version: row.version,
+    superseded: row.superseded,
   }));
 }
 
@@ -69,6 +89,8 @@ function toSchedules(data: unknown): Schedule[] {
     createdAt: row.created_at,
     status: row.status,
     approvedAt: row.schedule_approvals?.approved_at ?? null,
+    seriesId: row.series_id,
+    version: row.version,
     staffing: row.schedule_staffing
       .map((cell) => ({ shiftId: cell.shift_id, dayOffset: cell.day_offset, requiredCount: cell.required_count }))
       .sort(compareCells),
@@ -94,6 +116,8 @@ function saveFailure(error: PostgrestError): { ok: false; error: SaveFailure } |
       return { ok: false, error: "removal_unconfirmed", removed: failure.removed };
     case "schedule_approved":
       return { ok: false, error: "schedule_approved" };
+    case "period_locked":
+      return { ok: false, error: "period_locked" };
     case "failed":
       logDatabaseError("schedules", "save", error);
       return { ok: false, error: "failed" };
@@ -162,7 +186,8 @@ export async function isScheduleApproved(supabase: SupabaseClient, id: string): 
  * schedule is visible with this id (missing, or hidden by RLS); `unknown_reference` when a shift or an employee of the
  * input does not exist; `removal_unconfirmed`, with the number of assignments concerned, when the save would remove a cell
  * or a person that has assignments and `confirmRemoval` is not true (it is meant for the second attempt, after the planner
- * was told that number); `schedule_approved` when the schedule is approved and so locked. Either way nothing is stored.
+ * was told that number); `schedule_approved` when the schedule is approved and so locked; `period_locked` when the input
+ * moves the start date of a version 2 and up. Either way nothing is stored.
  */
 export async function saveSchedule(
   supabase: SupabaseClient,
@@ -188,4 +213,70 @@ export async function saveSchedule(
   // A function that returns a single uuid answers with a JSON string.
   const savedId: unknown = response.data;
   return typeof savedId === "string" ? { ok: true, id: savedId } : { ok: false, error: "failed" };
+}
+
+/**
+ * The versions of a series that the session sees, by number; an empty list for an id that is not a UUID (no query is
+ * made). Throws when the database fails.
+ */
+export async function listScheduleVersions(supabase: SupabaseClient, seriesId: string): Promise<ScheduleVersion[]> {
+  if (!isUuid(seriesId)) {
+    return [];
+  }
+  const response = await supabase.from("schedules").select(VERSION_SELECT).eq("series_id", seriesId).order("version");
+  if (response.error) {
+    throw readFailure("versions", response.error);
+  }
+  return response.data;
+}
+
+/**
+ * Makes the next version of a schedule through `create_schedule_version`: a draft copy of it, whose id comes back.
+ * `not_found` when there is no such schedule; `schedule_changed` when it is not the current version of its series (a draft
+ * is not one either); `version_draft_exists`, with the id of that draft, when the series has a draft already. Either way
+ * nothing is stored.
+ */
+export async function createScheduleVersion(
+  supabase: SupabaseClient,
+  id: string,
+): Promise<CreateScheduleVersionResult> {
+  if (!isUuid(id)) {
+    return { ok: false, error: "not_found" };
+  }
+  const response = await supabase.rpc("create_schedule_version", { p_schedule_id: id });
+  if (response.error) {
+    const failure = classifyVersionFailure(response.error.code, response.error.details);
+    if (failure.kind === "version_draft_exists") {
+      return { ok: false, error: failure.kind, id: failure.id };
+    }
+    if (failure.kind === "failed") {
+      logDatabaseError("schedules", "create version", response.error);
+    }
+    return { ok: false, error: failure.kind };
+  }
+  const draftId: unknown = response.data;
+  return typeof draftId === "string" ? { ok: true, id: draftId } : { ok: false, error: "failed" };
+}
+
+/**
+ * Drops the draft of a new version with everything it holds through `discard_schedule_version`. `not_found` when there is
+ * no such schedule (any more); `schedule_approved` when it is approved; `not_a_version` for the first version of a series,
+ * which stays. Either way nothing is removed.
+ */
+export async function discardScheduleVersion(
+  supabase: SupabaseClient,
+  id: string,
+): Promise<DiscardScheduleVersionResult> {
+  if (!isUuid(id)) {
+    return { ok: false, error: "not_found" };
+  }
+  const response = await supabase.rpc("discard_schedule_version", { p_schedule_id: id });
+  if (!response.error) {
+    return { ok: true };
+  }
+  const { kind } = classifyDiscardFailure(response.error.code);
+  if (kind === "failed") {
+    logDatabaseError("schedules", "discard version", response.error);
+  }
+  return { ok: false, error: kind };
 }
