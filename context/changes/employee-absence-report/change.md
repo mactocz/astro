@@ -1,7 +1,7 @@
 ---
 change_id: employee-absence-report
 title: Employee absence report
-status: planned
+status: plan_reviewed
 created: 2026-11-30
 updated: 2026-11-30
 archived_at: null

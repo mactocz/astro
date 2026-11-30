@@ -16,7 +16,7 @@ To pierwszy zapis do bazy tokenem pracownika, więc szczelność w samej bazie (
 - `src/lib/services/access.ts:11-44` dopasowuje ścieżki dokładnie i nie ma poziomu tylko dla pracownika.
 - `AbsenceForm` i `useAbsenceForm` są związane z planistą (wybór osoby, urlop, `/api/absences`).
 - Zatwierdzony grafik nie czyta nieobecności; wpis dodany po zatwierdzeniu nigdzie przy nim nie widnieje.
-- Smoke zakłada, że pracownik nie widzi i nie zapisuje nieobecności (`scripts/smoke.mjs:1598-1649`), że wiersz ma siedem kolumn (`:1494`) i że „Mój grafik” ma dokładnie jeden link i żadnej wyspy React.
+- Smoke zakłada, że pracownik nie widzi i nie zapisuje nieobecności (`scripts/smoke.mjs:1598-1649` oraz pusta lista z `absences` w krokach S-11, `:6819-6833`), że wiersz ma siedem kolumn (`:1494`) i że „Mój grafik” ma dokładnie jeden link i żadnej wyspy React.
 
 ## Desired End State
 
@@ -36,7 +36,7 @@ Weryfikacja: `npm test`, `npm run lint`, `npx astro check`, `npm run build`, `np
 - `approve_schedule` blokuje `absences` przed zapisami, więc zgłoszenie pracownika w tym momencie chwilę poczeka.
 - Wzorzec „409, pokaż, potwierdź” istnieje w `src/pages/api/schedules/[id].ts:9-14,50-52` i `src/components/hooks/useScheduleForm.ts:224-251`; dwustopniowe usuwanie w `src/components/absences/DeleteAbsenceButton.tsx`.
 - „Dziś” w Polsce liczy `warsawDate` (`src/lib/services/my-schedule.ts:43-47`); ten sam serwis ustala, że tydzień z nocną zmianą w ostatnim dniu trwa o dzień dłużej (`:112-116`).
-- Do kolizji z zatwierdzonym grafikiem są gotowe: `shiftInterval` (`src/lib/services/work-hours.ts:41-47`), `absenceInterval` i `rangesOverlap` (`src/lib/services/absence.ts:176-193`), kolumna `superseded` widoku `schedule_summaries` i godziny zmian z `schedule_approval_shifts`.
+- Do kolizji z zatwierdzonym grafikiem są gotowe: `shiftInterval` (`src/lib/services/work-hours.ts:41-47`), `absenceInterval` i `rangesOverlap` (`src/lib/services/absence.ts:176-193`) oraz odczyty w modułach-właścicielach: `listSchedules` ze `status` i `superseded` (`src/lib/schedules.ts:132-150`), `listAssignments` (`src/lib/assignments.ts:86`) i `getApprovalShifts` z godzinami z zatwierdzenia (`src/lib/approvals.ts:88`).
 
 ## What We're NOT Doing
 
@@ -67,6 +67,13 @@ Faza 4 stoi osobno i można ją pominąć, jeśli zabraknie czasu (twardy termin
 - **„Dziś”** to dzień w Europe/Warsaw po obu stronach: `warsawDate` w aplikacji i `(now() at time zone 'Europe/Warsaw')::date` w bazie.
 - **Kolejność wdrożenia**: `npx supabase db push` przed `npx wrangler deploy`. Po Fazie 1 aplikacja czyta `reported_by`, więc bez migracji strony nieobecności i obsadzania zawiodą.
 - **Środowisko lokalne**: worktree nie ma `node_modules` (`npm ci`) ani `.dev.vars`. `.dev.vars` powstaje z `npx supabase status -o env`, nigdy z wartości hostowanych z głównego checkoutu. Migrację nakłada `npx supabase migration up --local`; `db reset` tylko po zgodzie autora (w lokalnej bazie są dane testowe).
+- **Smoke: kolejność i daty** (nowe wiersze pracownika zmieniają to, co widzą istniejące kroki):
+  - kroki, które zapisują nieobecności jako pracownik lub na jego wierszu (Fazy 1–3), idą po `versionEmployeePageSteps`, w tej samej parze sesji (`scripts/smoke.mjs:10781-10787`); wcześniejsze fikstury zatwierdzają przez RPC z `absences: []` (wpis blisko dziś dałby `PT412`), a asercje czytają dokładne zbiory wierszy;
+  - daty są dalekie (np. 2091); przypadki „dziś” i „wczoraj” od razu sprząta klucz service-role, w tym samym bloku;
+  - po teście limitu jego wiersze są usuwane przed następną grupą (inaczej dalej `PT429`);
+  - krok S-11 „pracownik czyta puste `absences`” (`:6819-6833`) oczekuje wyłącznie własnych wierszy;
+  - `409 not_linked` (trasa i strona) da się sprawdzić tylko przed powiązaniem konta (sesja `:8034-8117`);
+  - odpowiedzi 503 i 500 zostają poza smoke (nie da się ich wywołać).
 
 ## Phase 1: Baza i model
 
@@ -120,8 +127,8 @@ Tabela `absences` wie, kto wpisał, a pracownik dostaje w bazie dokładnie te pr
 **Contract**:
 
 - Osiem kolumn wiersza (`ABSENCE_COLUMNS`) i osiem kluczy DTO (`ABSENCE_JSON_KEYS` z `reportedBy`), razem z tekstami „seven columns”.
-- Kroki „pracownik czyta pustą listę” zastąpione: widzi wyłącznie wiersze własnego wiersza `employees`. Konta bez roli i anonimowe bez zmian.
-- Nowe kroki pracownika (daty liczone od dnia uruchomienia): dodaje `sick_leave` i `other` od dziś (wiersz ma `reported_by = employee`, `status = approved`); odmowa dla `vacation`, dla daty początku wczoraj i dla cudzego `employee_id`; 42501 przy próbie zapisu `status` i `reported_by`; `update` nie zmienia żadnego wiersza; usuwa własne przyszłe zgłoszenie; nie usuwa wpisu planisty ani własnego zgłoszenia zaczętego wczoraj (wstawionego kluczem service-role).
+- Kroki „pracownik czyta pustą listę” (`:1598-1649` i `:6819-6833`) zastąpione: widzi wyłącznie wiersze własnego wiersza `employees`. Konta bez roli i anonimowe bez zmian.
+- Nowe kroki pracownika (kolejność i daty według „Smoke: kolejność i daty”): dodaje `sick_leave` i `other` od dziś (wiersz ma `reported_by = employee`, `status = approved`); odmowa dla `vacation`, dla daty początku wczoraj i dla cudzego `employee_id`; 42501 przy próbie zapisu `status` i `reported_by`; `update` nie zmienia żadnego wiersza; usuwa własne przyszłe zgłoszenie; nie usuwa wpisu planisty ani własnego zgłoszenia zaczętego wczoraj (wstawionego kluczem service-role).
 - Limit: jedenaste zgłoszenie daje 429 / `PT429`, także we wstawce wielu wierszy.
 - Przejęcie: po zmianie dat przez planistę `reported_by = planner` i pracownik nie usuwa wiersza; zapis bez zmiany zostawia `employee`.
 - Wstawki kluczem service-role nadal przechodzą i dają `reported_by = planner`, gdy kolumny nie podano.
@@ -177,7 +184,7 @@ Pracownik ma stronę „Moje nieobecności” z formularzem, listą i usuwaniem 
 **Contract**:
 
 - `listAbsencesPage` przyjmuje opcjonalne `employeeId` (filtr obok RLS).
-- `createAbsence` rozróżnia `limit_reached` (`PT429`) i `refused` (42501); trasa planisty traktuje je jak dotychczasowe `failed`.
+- `createAbsence` rozróżnia tylko `limit_reached` (`PT429`); każda inna odmowa zostaje `failed` i trafia do logu jak dotąd; trasa planisty traktuje `limit_reached` jak `failed`.
 - `removeOwnAbsence(supabase, id)` → `ok`, gdy wiersz usunięto albo sesja go nie widzi (już go nie ma lub jest cudzy); `not_removable`, gdy po próbie nadal go widzi; `failed` przy błędzie.
 - Nakładanie czyta się istniejącym `listAbsencesOverlapping` i filtruje po osobie.
 
@@ -231,7 +238,7 @@ Pracownik ma stronę „Moje nieobecności” z formularzem, listą i usuwaniem 
 
 **Intent**: Sprawdzić trasę i stronę na istniejącej sesji pracownika (limit logowań jest bliski, nie dodawać nowych).
 
-**Contract**: `/my-schedule` z widocznymi tygodniami ma teraz dwa linki; POST/DELETE pracownika ze wszystkimi odpowiedziami z kontraktu (w tym 409 z listą, potwierdzenie, 429, 409 `not_removable`, wymuszony `employeeId` w ciele ignorowany); 403 dla planisty i konta bez roli, 401 anonimowo; HTML strony: dokładne karty, przyciski tylko przy usuwalnych, komunikaty planisty i konta niepowiązanego, brak cudzych danych i adresów e-mail.
+**Contract**: `/my-schedule` z widocznymi tygodniami ma teraz dwa linki; POST/DELETE pracownika z odpowiedziami z kontraktu poza 503 i 500 (w tym 409 z listą, potwierdzenie, 429, 409 `not_removable`, 409 `not_linked` przed powiązaniem konta, wymuszony `employeeId` w ciele ignorowany); 403 dla planisty i konta bez roli, 401 anonimowo; HTML strony: dokładne karty, przyciski tylko przy usuwalnych, komunikaty planisty i konta niepowiązanego, brak cudzych danych i adresów e-mail. Kolejność i daty według „Smoke: kolejność i daty”.
 
 ### Success Criteria:
 
@@ -318,13 +325,18 @@ Lista planisty wskazuje zatwierdzone nieobecności, które nakładają się na z
 - Przypisanie do zmiany spoza migawki jest pomijane.
 - Testy: dni bez zmiany (brak kolizji), noc wchodząca w pierwszy dzień nieobecności, zmiana kończąca się równo o północy, grafik zakończony wczoraj z nocą i bez, `requested`/`rejected`, dwa grafiki, niezależność od kolejności.
 
-#### 2. Odczyt
+#### 2. Odczyt istniejącymi funkcjami
 
-**File**: `src/lib/approved-schedules.ts` (nowy), `src/lib/approved-schedules.test.ts` (nowy)
+**File**: `src/pages/absences/index.astro`, `src/lib/services/approved-collisions.ts`
 
-**Intent**: Dostarczyć regule kompletne dane sesją planisty, możliwie małym zapytaniem.
+**Intent**: Dostarczyć regule kompletne dane sesją planisty bez nowego modułu danych, bo tabele mają już swoich właścicieli (`schedules.ts`, `assignments.ts`, `approvals.ts`).
 
-**Contract**: Zatwierdzone i niezastąpione grafiki z `schedule_summaries` (`status = 'approved'`, `superseded = false`) z `start_date` od `today − 7`; dla nich przypisania zawężone do tych grafików i osób z nieobecnościami oraz zmiany z `schedule_approval_shifts`. Bez grafików albo bez osób żadnych dalszych zapytań. Każdy odczyt sprawdza dokładną liczbę wierszy (`assertExactCount`) i odmawia przy 1000.
+**Contract**:
+
+- `listSchedules`, a z niego kandydaci: `status = approved`, `superseded = false`, `startDate >= today − 7` i dni od początku do siódmego po nim nakładające się na jakąś nieobecność `approved`. Wybór kandydatów jest czystą funkcją obok reguły kolizji, z testami.
+- Dla każdego kandydata `listAssignments(supabase, id)` i `getApprovalShifts(supabase, id)`; każdy z nich już sprawdza kompletność odpowiedzi. Bez kandydatów żadnych dalszych zapytań.
+- `today` to `warsawDate(new Date())`, nie dzisiejsza data UTC, której strona używa do widoku 12 miesięcy.
+- Kolizje są „niesprawdzone” (bez odczytów per grafik), gdy kandydatów jest więcej niż 15 (limit 50 podzapytań na żądanie) albo lista z `listSchedules` jest obcięta i jej najstarszy `startDate` nie jest wcześniejszy niż `today − 7`.
 
 #### 3. Lista planisty
 
@@ -332,7 +344,7 @@ Lista planisty wskazuje zatwierdzone nieobecności, które nakładają się na z
 
 **Intent**: Wskazanie przy wpisie z drogą do grafiku; nieudane sprawdzenie nie może wyglądać jak brak kolizji.
 
-**Contract**: W komórce dni i w karcie link „Koliduje z zatwierdzonym grafikiem <okres>” (`formatPeriod`) do `/schedules/<id>/assign`, po jednym na kolidujący grafik, z `aria-label` nazywającym osobę. Gdy odczyt zawiedzie, lista działa i ma uwagę „Nie udało się sprawdzić kolizji z zatwierdzonymi grafikami.”; błąd idzie do logu.
+**Contract**: W komórce dni i w karcie link „Koliduje z zatwierdzonym grafikiem <okres>” (`formatPeriod`) do `/schedules/<id>/assign`, po jednym na kolidujący grafik, z `aria-label` nazywającym osobę. Gdy odczyt zawiedzie albo kolizje są „niesprawdzone”, lista działa i ma uwagę „Nie udało się sprawdzić kolizji z zatwierdzonymi grafikami.”; błąd odczytu idzie do logu.
 
 #### 4. Smoke
 
@@ -340,7 +352,7 @@ Lista planisty wskazuje zatwierdzone nieobecności, które nakładają się na z
 
 **Intent**: Przypiąć, kiedy wskazanie jest, a kiedy go nie ma.
 
-**Contract**: Własne grafiki (`Smoke-<runId>-coll-*`, daty od dnia uruchomienia), budowane po wszystkich asercjach o kolejności listy grafików: wskazanie przy nieobecności na zmianie (wpis pracownika i wpis planisty), brak przy dniu bez zmiany, przy szkicu i po zastąpieniu wersją bez tej zmiany. Istniejące wiersze sprawdzane przez `showsListedAbsence` nie mogą zacząć kolidować.
+**Contract**: Własne grafiki (`Smoke-<runId>-coll-*`, daty od dnia uruchomienia) i własny pracownik, którego nie ma w żadnej innej fiksturze, budowane po wszystkich asercjach o kolejności listy grafików i po `versionEmployeePageSteps`. Kolejność: budowa, zatwierdzenie, dopiero potem nieobecności (wpis „pracownika” zapisuje klucz service-role z `reported_by = employee`). Asercje: wskazanie przy nieobecności na zmianie (wpis pracownika i wpis planisty), brak przy dniu bez zmiany, przy szkicu i po zastąpieniu wersją bez tej zmiany. Istniejące wiersze sprawdzane przez `showsListedAbsence` nie mogą zacząć kolidować.
 
 ### Success Criteria:
 
@@ -369,11 +381,16 @@ Zapisać nowe zasady i wydać zmianę na produkcję.
 
 #### 1. Dokumentacja
 
-**File**: `CLAUDE.md`
+**File**: `CLAUDE.md`, `README.md`, `context/foundation/roadmap.md`, `context/foundation/work-time-rules.md`
 
-**Intent**: Poprawić zdania, które przestają być prawdą („employee has no policy”, planner-only), i opisać zgłoszenia pracownika oraz nowe kroki smoke.
+**Intent**: Poprawić zdania, które przestają być prawdą („employee has no policy”, planner-only), opisać zgłoszenia pracownika oraz nowe kroki smoke i zapisać rozstrzygnięcie o wadze zgłoszenia.
 
-**Contract**: Akapity o nieobecnościach (`reported_by`, polityki, limit, przejęcie, trasa i strona, oznaczenia u planisty, kolizja, jeśli Faza 4 weszła) i opis `npm run smoke`.
+**Contract**:
+
+- `CLAUDE.md`: akapity o nieobecnościach (`reported_by`, polityki, limit, przejęcie, trasa i strona, oznaczenia u planisty, kolizja, jeśli Faza 4 weszła) i opis `npm run smoke`.
+- `README.md`: tabela tras (`/my-absences`, `/api/my-absences`), opis nieobecności (nie są już tylko dla planisty) i opis smoke.
+- `roadmap.md`: przy niewiadomej S-13 dopisek „rozstrzygnięte 2026-11-30: zgłoszenie pracownika liczy się jak zatwierdzone”.
+- `work-time-rules.md`, D7: obniżenie normy obejmuje także zgłoszenie pracownika bez akceptacji planisty.
 
 #### 2. Wdrożenie
 
@@ -404,9 +421,9 @@ Zapisać nowe zasady i wydać zmianę na produkcję.
 ### Unit Tests:
 
 - Reguły zgłoszenia (`own-absence.test.ts`): rodzaje, „dziś”, usuwalność, nakładanie.
-- Reguła kolizji (`approved-collisions.test.ts`): noce, północ, koniec grafiku, statusy.
+- Reguła kolizji (`approved-collisions.test.ts`): noce, północ, koniec grafiku, statusy, wybór grafików do sprawdzenia i progi „niesprawdzone”.
 - Dostęp (`access.test.ts`): dwie nowe ścieżki i nadal zamknięte `/api/absences*`.
-- Moduły danych: nowe warianty błędów, filtr po osobie, odmowa niekompletnego odczytu.
+- Moduły danych: nowy wariant błędu, filtr po osobie.
 
 ### Integration Tests:
 
@@ -422,7 +439,7 @@ Zapisać nowe zasady i wydać zmianę na produkcję.
 
 ## Performance Considerations
 
-`/absences` zyskuje do trzech zapytań (Faza 4), tylko gdy są zatwierdzone, trwające grafiki; reguła jest liniowa w liczbie przypisań osób z nieobecnościami. Plan Workers Free daje 10 ms CPU na żądanie, więc po wdrożeniu czas jest mierzony.
+`/absences` zyskuje w Fazie 4 do `1 + 2N` zapytań (N: zatwierdzone, trwające grafiki nakładające się na zatwierdzone nieobecności, najwyżej 15); reguła jest liniowa w liczbie przypisań. Plan Workers Free daje 10 ms CPU i 50 podzapytań na żądanie, więc po wdrożeniu czas jest mierzony.
 
 ## Migration Notes
 

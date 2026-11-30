@@ -38,7 +38,7 @@ Pracownik z telefonu otwiera „Moje nieobecności”, zgłasza L4 albo inną ni
 
 ## Architecture / Approach
 
-Baza trzyma granice (kto, jaki rodzaj, od kiedy, ile, czyje usunąć). Aplikacja dokłada ostrzeżenie o nakładaniu: `/api/my-absences` bierze osobę z sesji, a strona `/my-absences` renderuje listę na serwerze z małymi wyspami do formularza i usuwania. Kolizja z zatwierdzonym grafikiem to czysta funkcja na przypisaniach i godzinach z zatwierdzenia.
+Baza trzyma granice (kto, jaki rodzaj, od kiedy, ile, czyje usunąć). Aplikacja dokłada ostrzeżenie o nakładaniu: `/api/my-absences` bierze osobę z sesji, a strona `/my-absences` renderuje listę na serwerze z małymi wyspami do formularza i usuwania. Kolizja z zatwierdzonym grafikiem to czysta funkcja na przypisaniach i godzinach z zatwierdzenia, czytanych istniejącymi funkcjami osobno dla każdego grafiku (najwyżej 15, inaczej uwaga „nie udało się sprawdzić”).
 
 ## Phases at a Glance
 
