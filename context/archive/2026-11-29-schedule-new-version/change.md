@@ -1,10 +1,10 @@
 ---
 change_id: schedule-new-version
 title: Schedule new version
-status: impl_reviewed
+status: archived
 created: 2026-11-29
 updated: 2026-11-30
-archived_at: null
+archived_at: 2026-11-30T09:17:27Z
 ---
 
 ## Notes
