@@ -48,7 +48,10 @@
 // date stays, that my_schedule gives each series from its current version only (one row without a shift for a person it no
 // longer has on its roster) while the list view marks the older ones as superseded, that the routes which make and
 // discard a version keep to the role gate and their status codes (asking again for a draft names the one there is) and the
-// save of the draft of a version refuses another start date, and that public registration stays
+// save of the draft of a version refuses another start date, what the planner's pages show of the versions (the number and
+// the status in the list, the panel of the assignment page in each of its states with its one button where there is one,
+// the shifts of the dictionary changed since the current version, and the locked start date of the edit page of a draft of
+// a version), and that public registration stays
 // closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts, employee, shift and
 // schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and the app under test must read the
 // same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation route reads it from there. Values
@@ -1799,24 +1802,26 @@ const tableRowWith = (html, text) => html.split("</tr>").find((chunk) => chunk.i
 const cellsOf = (row) =>
   [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(([, cell]) => cell.replace(/<[^>]*>/g, "").trim());
 
-// The list row of the schedule: the period, the label, the number of people (2), the sum of the grid (5 + 1 + 2), the day
-// of creation and the two links of the actions cell (edit and assign), the edit one with an aria-label that names the
-// period and the label. The assign link has steps of its own (listsAssignLinkInRow and listsAssignLinkInCard).
+// The list row of the schedule: the period, the label, the number of the version (1, an original schedule), the number of
+// people (2), the sum of the grid (5 + 1 + 2), the day of creation, the status and the two links of the actions cell (edit
+// and assign), the edit one with an aria-label that names the period and the label. The assign link has steps of its own
+// (listsAssignLinkInRow and listsAssignLinkInCard).
 const listsApiSchedule = (html) => {
   const row = tableRowWith(html, apiScheduleLabel);
   if (row === undefined) return false;
   const state = changedApiSchedule();
   const cells = cellsOf(row);
   return (
-    cells.length === 7 &&
+    cells.length === 8 &&
     cells[0] === apiSchedulePeriod &&
     cells[1] === apiScheduleLabel &&
-    cells[2] === String(state.employeeIds.length) &&
-    cells[3] === String(state.staffing.reduce((sum, cell) => sum + cell.requiredCount, 0)) &&
-    /^\d{2}\.\d{2}\.\d{4}$/.test(cells[4]) &&
-    cells[5] === "Szkic" &&
+    cells[2] === "1" &&
+    cells[3] === String(state.employeeIds.length) &&
+    cells[4] === String(state.staffing.reduce((sum, cell) => sum + cell.requiredCount, 0)) &&
+    /^\d{2}\.\d{2}\.\d{4}$/.test(cells[5]) &&
+    cells[6] === "Szkic" &&
     // The links are separate elements: removing their tags may leave a space or nothing between the two words.
-    /^Edytuj\s*Obsadź$/.test(cells[6]) &&
+    /^Edytuj\s*Obsadź$/.test(cells[7]) &&
     row.includes(`href="/schedules/${apiScheduleId}"`) &&
     row.includes(`aria-label="Edytuj: ${apiSchedulePeriod}, ${apiScheduleLabel}"`)
   );
@@ -5884,9 +5889,10 @@ const listsApprovedSchedule = (html) => {
   const row = tableRowWith(html, approveRouteLabel);
   const cells = cellsOf(row);
   return (
-    cells.length === 7 &&
-    cells[5] === `Zatwierdzony ${approvalDayOf(approveRouteTime)}` &&
-    cells[6] === "Podgląd" &&
+    cells.length === 8 &&
+    cells[2] === "1" &&
+    cells[6] === `Zatwierdzony ${approvalDayOf(approveRouteTime)}` &&
+    cells[7] === "Podgląd" &&
     row.includes(`href="/schedules/${approveRouteScheduleId}/assign"`) &&
     row.includes(`aria-label="Podgląd: ${approveRoutePeriod}, ${approveRouteLabel}"`) &&
     !row.includes(`href="/schedules/${approveRouteScheduleId}"`)
@@ -5895,6 +5901,7 @@ const listsApprovedSchedule = (html) => {
 
 const showsLockedEditPage = (html) =>
   textsOf(html, "p").includes("Ten grafik jest zatwierdzony i nie można go edytować.") &&
+  textsOf(html, "p").includes("Zmiany wprowadza się przez nową wersję, tworzoną na stronie zatwierdzonego grafiku.") &&
   linksOf(html).some((link) => link.href === approveRouteAssignPage() && link.text === "Zobacz zatwierdzony grafik") &&
   hasApprovedNotice(html) &&
   inputsOf(html).length === 0;
@@ -6187,7 +6194,7 @@ const approvalRouteSteps = [
     "/schedules/<id> of the approved schedule has no form",
     () => `/schedules/${approveRouteScheduleId}`,
     showsLockedEditPage,
-    "the message and the link to the approved schedule",
+    "the message, the way through a new version and the link to the approved schedule",
   ),
   plannerWritesRoute(
     "/api/shifts/<id> renames and moves a shift of the approved schedule",
@@ -6838,12 +6845,14 @@ const MY_WEEKDAYS = ["niedz.", "pon.", "wt.", "śr.", "czw.", "pt.", "sob."];
 // dash, and the year on both ends only when the week crosses New Year.
 const myDayAndMonth = (date) => `${date.slice(8, 10)}.${date.slice(5, 7)}`;
 const myDayLabel = (date) => `${MY_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]} ${myDayAndMonth(date)}`;
-const myPeriod = (key) => {
-  const start = myStartDate(key);
-  const end = daysFromMyToday(mySchedules[key].start + 6);
+// The week that starts `days` after the day of the run.
+const periodFromMyToday = (days) => {
+  const start = daysFromMyToday(days);
+  const end = daysFromMyToday(days + 6);
   const startYear = start.slice(0, 4) === end.slice(0, 4) ? "" : `.${start.slice(0, 4)}`;
   return `${myDayAndMonth(start)}${startYear}–${myDayAndMonth(end)}.${end.slice(0, 4)}`;
 };
+const myPeriod = (key) => periodFromMyToday(mySchedules[key].start);
 // The day and time of an approval in Poland, dd.mm.rrrr, GG:MM.
 const myApprovedAt = (key) => {
   const { day, month, year, hour, minute } = Object.fromEntries(
@@ -7599,6 +7608,274 @@ const versionRouteSteps = [
     answersRefusal(404, "not_found"),
   ),
   plannerReadsVersionHeaders("shows the fixture of the version steps as the route steps found it", [
+    ["R1", "approved"],
+    ["R2", "approved"],
+    ["X1", "approved"],
+    ["C1", "approved"],
+    ["C2", "approved"],
+    ["D1", "draft"],
+  ]),
+];
+
+// The planner's pages of the versions (S-12), over the same fixture, which they leave as they found it: the draft they make
+// on C (kept as verIds.C3 again, version 3) is discarded and the hours of the shift they move are set back. The planner is
+// signed in when they run (see `steps`).
+const VER_BUTTONS = ["Utwórz nową wersję", "Odrzuć szkic wersji"];
+const VER_CREATE_TEXT =
+  "Powstanie szkic z kopią tego grafiku. Pracownicy widzą tę wersję, dopóki nie zatwierdzisz nowej.";
+const VER_FINDINGS_TEXT =
+  "Wskazania liczą się na bieżących zmianach, etatach i nieobecnościach, więc mogą się różnić od zatwierdzonej wersji.";
+const VER_CHANGES_TEXT =
+  "Od wersji 2 zmieniły się zmiany ze słownika. Po zatwierdzeniu pracownicy zobaczą nowe nazwy i godziny:";
+const VER_DATE_NOTE = "Data początkowa wersji jest stała: wersja dotyczy tych samych dni co poprzednia.";
+const verAssignPath = (key) => `/schedules/${verIds[key]}/assign`;
+
+// The row and the card of the list that lead to the version `key`. The versions of a schedule share the period and the label,
+// so they are found by the address of their assignment page.
+const verListEntryOf = (html, key) => {
+  const leadsThere = (part) => part.includes(`href="${verAssignPath(key)}"`);
+  const row = elementsOf(html, "tr").find(leadsThere);
+  const card = elementsOf(html, "li").find(leadsThere);
+  if (row === undefined || card === undefined) {
+    return undefined;
+  }
+  const cells = cellsOf(row);
+  const namedLinks = (part) => linksOf(part).map(({ text, label }) => [text, label]);
+  return {
+    cells: cells.length,
+    version: cells[2],
+    status: cells[6],
+    links: namedLinks(row),
+    card: textsOf(card, "p").filter((text) => text.startsWith("Wersja:") || text.startsWith("Status:")),
+    cardLinks: namedLinks(card),
+  };
+};
+// What both must say of version `version` of the schedule `schedule`: from version 2 on the names of the links end with it.
+const verListed = (schedule, version, status, linkTexts) => {
+  const suffix = version >= 2 ? `, wersja ${version}` : "";
+  const name = `${periodFromMyToday(verStarts[schedule])}, Smoke-${runId}-ver-${schedule}${suffix}`;
+  const links = linkTexts.map((text) => [text, `${text}: ${name}`]);
+  const card = [`Wersja: ${version}`, `Status: ${status}`];
+  return { cells: 8, version: String(version), status, links, card, cardLinks: links };
+};
+// `expected` gives [key, entry] pairs; it is a function because the days of the approvals are only known at run time.
+const visitVersionList = (what, expected) => [
+  `${planner.label}: GET /schedules ${what}`,
+  () => request(planner, "/schedules"),
+  {
+    status: 200,
+    cacheControl: "no-store",
+    bodyCheck: (html) =>
+      expected().every(([key, entry]) => JSON.stringify(verListEntryOf(html, key)) === JSON.stringify(entry)),
+    describe: "for each version its number, its status and its links by name, in the table row and in the card",
+    excerpt: (html) =>
+      JSON.stringify(
+        expected().map(([key]) => [key, verListEntryOf(html, key)]),
+        null,
+        1,
+      ),
+  },
+];
+const verApprovedStatus = (key) => `Zatwierdzony ${approvalDayOf(verApprovalTimes[key])}`;
+
+// The first island of a page brings its scripts and styles with it; they are cut out before the page is read as text.
+const withoutScripts = (html) => html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, "");
+// All an assignment page says about versions: the paragraph "Wersja N" (none for a series of one version), the section of
+// the versions (data-version-panel; null when there is none) and every button of a version anywhere on the page.
+const verPageOf = (html) => {
+  const page = withoutScripts(html);
+  const at = page.indexOf("data-version-panel");
+  const section = at === -1 ? undefined : page.slice(page.lastIndexOf("<section", at), page.indexOf("</section>", at));
+  return {
+    heading: textsOf(page, "p").filter((text) => /^Wersja \d+$/.test(text)),
+    panel:
+      section === undefined
+        ? null
+        : {
+            texts: textsOf(section, "p"),
+            changes: textsOf(section, "li"),
+            links: linksOf(section).map(({ text, href }) => [text, href]),
+            buttons: textsOf(section, "button"),
+          },
+    buttons: textsOf(page, "button").filter((text) => VER_BUTTONS.includes(text)),
+  };
+};
+// What it must be: `number` is that of the paragraph (null for none), `panel` the section (null for none) with at most one
+// button, which is then the only button of a version on the page.
+const verPage = (number, panel) => {
+  const buttons = panel?.button === undefined ? [] : [panel.button];
+  return {
+    heading: number === null ? [] : [`Wersja ${number}`],
+    panel:
+      panel === null ? null : { texts: panel.texts, changes: panel.changes ?? [], links: panel.links ?? [], buttons },
+    buttons,
+  };
+};
+const visitVersionPage = (what, key, expected, describe) => [
+  `${planner.label}: GET the assignment page of ${what}`,
+  () => request(planner, verAssignPath(key)),
+  {
+    status: 200,
+    cacheControl: "no-store",
+    bodyCheck: (html) => JSON.stringify(verPageOf(html)) === JSON.stringify(expected()),
+    describe,
+    excerpt: (html) => JSON.stringify(verPageOf(html), null, 1),
+  },
+];
+const verSees = (version, key) => [`Zobacz wersję ${version}`, verAssignPath(key)];
+// The panel of the draft of C: `changes` are the shifts of the dictionary that differ from those of version 2.
+const verDraftPage = (changes) =>
+  verPage(3, {
+    texts: [
+      "Szkic wersji 3. Pracownicy widzą wersję 2 do czasu zatwierdzenia.",
+      VER_FINDINGS_TEXT,
+      ...(changes.length > 0 ? [VER_CHANGES_TEXT] : []),
+    ],
+    changes,
+    links: [verSees(2, "C2")],
+    button: "Odrzuć szkic wersji",
+  });
+
+// The date field of the edit page: read only with its own line for the draft of a version, with the range for any other.
+const showsVersionDate = (schedule, locked, number) => (html) => {
+  const field = inputById(html, "startDate");
+  const paragraphs = textsOf(withoutScripts(html), "p");
+  return (
+    field !== undefined &&
+    attributeOf(field, "value") === daysFromMyToday(verStarts[schedule]) &&
+    hasAttribute(field, "readonly") === locked &&
+    paragraphs.includes(VER_DATE_NOTE) === locked &&
+    paragraphs.some((text) => text.startsWith("Dozwolone daty:")) === !locked &&
+    sameList(
+      paragraphs.filter((text) => /^Wersja \d+$/.test(text)),
+      number === null ? [] : [`Wersja ${number}`],
+    )
+  );
+};
+const visitVersionEditPage = (what, key, bodyCheck, describe) => [
+  `${planner.label}: GET the edit page of ${what}`,
+  () => request(planner, `/schedules/${verIds[key]}`),
+  { status: 200, cacheControl: "no-store", bodyCheck, describe },
+];
+
+// The evening shift is the one of C alone. `startTime` moves its start, 17:00 being the one of the fixture.
+const plannerMovesVersionShift = (what, startTime) =>
+  plannerWritesRoute(
+    `/api/shifts/<id> ${what}`,
+    "PUT",
+    () => `/api/shifts/${verShiftIds.evening}`,
+    () => ({ name: verShifts.evening.name, startTime, endTime: "23:00" }),
+    { status: 200 },
+  );
+const verShiftChange = () =>
+  `${verShifts.evening.name} ${shiftHours("17:00", "23:00")} → ${verShifts.evening.name} ${shiftHours("18:00", "23:00")}`;
+
+const versionPageSteps = [
+  visitVersionList("lists every version of the fixture, the older ones as superseded", () => [
+    ["R1", verListed("R", 1, "Zastąpiony", ["Podgląd"])],
+    ["R2", verListed("R", 2, verApprovedStatus("R2"), ["Podgląd"])],
+    ["X1", verListed("X", 1, verApprovedStatus("X1"), ["Podgląd"])],
+    ["C1", verListed("C", 1, "Zastąpiony", ["Podgląd"])],
+    ["C2", verListed("C", 2, verApprovedStatus("C2"), ["Podgląd"])],
+    ["D1", verListed("D", 1, "Szkic", ["Edytuj", "Obsadź"])],
+  ]),
+
+  // The states without a draft in the series.
+  visitVersionPage(
+    "the superseded version 1 of R",
+    "R1",
+    () =>
+      verPage(1, {
+        texts: ["Zastąpiony przez wersję 2. Pracownicy widzą tamtą wersję."],
+        links: [verSees(2, "R2")],
+      }),
+    "that version 2 has taken its place, with the link to it and no button",
+  ),
+  visitVersionPage(
+    "the current version 2 of R, which has no draft",
+    "R2",
+    () => verPage(2, { texts: [VER_CREATE_TEXT], links: [verSees(1, "R1")], button: "Utwórz nową wersję" }),
+    'the button "Utwórz nową wersję" and the link to the previous version',
+  ),
+  visitVersionPage(
+    "X, the only version of its series",
+    "X1",
+    () => verPage(null, { texts: [VER_CREATE_TEXT], button: "Utwórz nową wersję" }),
+    'the button "Utwórz nową wersję", no number of a version and no link to another',
+  ),
+  visitVersionPage("the original draft D", "D1", () => verPage(null, null), "nothing about versions"),
+  visitVersionEditPage(
+    "the original draft D leaves the start date open",
+    "D1",
+    showsVersionDate("D", false, null),
+    "a date field that can be edited, with the range and no number of a version",
+  ),
+
+  // With a draft of version 3 on C.
+  [
+    `${planner.label}: POST /api/schedules/<id>/versions makes a draft of C for the page steps`,
+    async () => {
+      const result = await request(planner, verVersionsRoute("C2")(), { method: "POST" });
+      verIds.C3 = parseJson(result.body)?.id;
+      return result;
+    },
+    { status: 201 },
+  ],
+  visitVersionList("names the draft of version 3 of C by its number", () => [
+    ["C3", verListed("C", 3, "Szkic", ["Edytuj", "Obsadź"])],
+    ["C2", verListed("C", 2, verApprovedStatus("C2"), ["Podgląd"])],
+  ]),
+  visitVersionPage(
+    "the current version 2 of C, which has a draft",
+    "C2",
+    () =>
+      verPage(2, {
+        texts: ["Trwa poprawka: szkic wersji 3. Pracownicy widzą tę wersję do czasu jego zatwierdzenia."],
+        links: [["Przejdź do szkicu wersji 3", verAssignPath("C3")], verSees(1, "C1")],
+      }),
+    "that a correction is under way, with the links to the draft and to the previous version and no button",
+  ),
+  visitVersionPage(
+    "the draft of version 3 of C",
+    "C3",
+    () => verDraftPage([]),
+    'the two texts of a draft, the link to version 2, the button "Odrzuć szkic wersji" and nothing about the dictionary',
+  ),
+  [
+    `${planner.label}: GET the assignment page of the draft of C keeps the grid and the approval of a draft`,
+    () => request(planner, verAssignPath("C3")),
+    {
+      status: 200,
+      bodyCheck: (html) =>
+        gridHeadersOf(html) !== undefined && approvalSectionOf(html) !== undefined && hasNoConfirmation(html),
+      describe: "one table of people before the coverage, the approval section and no confirmation",
+    },
+  ],
+  visitVersionEditPage(
+    "the draft of version 3 of C locks the start date",
+    "C3",
+    showsVersionDate("C", true, 3),
+    "a read-only date field with its line, and the number of the version",
+  ),
+
+  // A change of the dictionary since version 2 was approved is listed on the draft.
+  plannerMovesVersionShift("moves the start of the shift of C", "18:00"),
+  visitVersionPage(
+    "the draft of C after its shift was moved",
+    "C3",
+    () => verDraftPage([verShiftChange()]),
+    "the sentence about the dictionary and the one shift with its approved and its present hours",
+  ),
+  plannerMovesVersionShift("sets the start of the shift of C back", "17:00"),
+
+  versionRouteCall(
+    planner,
+    "DELETE",
+    "/api/schedules/<id> discards the draft of C after the page steps",
+    verScheduleRoute("C3"),
+    { status: 200, check: (body) => body.ok === true, describe: "ok: true" },
+  ),
+  plannerReadsVersionHeaders("shows the fixture of the version steps as the page steps leave it", [
     ["R1", "approved"],
     ["R2", "approved"],
     ["X1", "approved"],
@@ -8380,7 +8657,7 @@ const steps = [
     "/schedules",
     200,
     listsApiSchedule,
-    "the API schedule: period 15.11-21.11.2026, label, 2 people, total 8, a creation date, the edit link and an assign link",
+    "the API schedule: period 15.11-21.11.2026, label, version 1, 2 people, total 8, a creation date, the edit link and an assign link",
     "no-store",
   ),
   // The link "Obsadź" to the assignment page, in the table row and in the card of the narrow layout, each named by the
@@ -10449,6 +10726,7 @@ const steps = [
   signIn(planner),
   signIn(employee),
   ...versionRouteSteps,
+  ...versionPageSteps,
   signOut(employee),
   signOut(planner),
 

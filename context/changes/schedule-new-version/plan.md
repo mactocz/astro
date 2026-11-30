@@ -434,25 +434,25 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 
 #### Automated
 
-- [x] 2.1 `npm test` przechodzi, w tym `schedule-version`, `classifySaveFailure` i `access`
-- [x] 2.2 `npm run lint` i `npx astro check` przechodzą
-- [x] 2.3 `npm run smoke` przechodzi z krokami nowych tras
+- [x] 2.1 `npm test` przechodzi, w tym `schedule-version`, `classifySaveFailure` i `access` — 5e64138
+- [x] 2.2 `npm run lint` i `npx astro check` przechodzą — 5e64138
+- [x] 2.3 `npm run smoke` przechodzi z krokami nowych tras — 5e64138
 
 ### Phase 3: Strony planisty
 
 #### Automated
 
-- [ ] 3.1 `npm test`, `npm run lint` i `npx astro check` przechodzą
-- [ ] 3.2 `npm run build` przechodzi
-- [ ] 3.3 `npm run smoke` przechodzi z zaktualizowaną listą i krokami stron wersji
+- [x] 3.1 `npm test`, `npm run lint` i `npx astro check` przechodzą
+- [x] 3.2 `npm run build` przechodzi
+- [x] 3.3 `npm run smoke` przechodzi z zaktualizowaną listą i krokami stron wersji
 
 #### Manual
 
-- [ ] 3.4 Pełny przepływ w przeglądarce: nowa wersja z zatwierdzonego grafiku, poprawka, zatwierdzenie, status „Zastąpiony” na liście
-- [ ] 3.5 Odrzucenie szkicu wersji z potwierdzeniem; fokus na bezpiecznym przycisku
-- [ ] 3.6 Szybkie dwukrotne kliknięcie „Utwórz nową wersję” kończy się jednym szkicem
-- [ ] 3.7 Nieobecność dodana po zatwierdzeniu blokuje zatwierdzenie nowej wersji, a stara zostaje obowiązująca
-- [ ] 3.8 Lista i panel wersji są czytelne na wąskim ekranie
+- [x] 3.4 Pełny przepływ w przeglądarce: nowa wersja z zatwierdzonego grafiku, poprawka, zatwierdzenie, status „Zastąpiony” na liście
+- [x] 3.5 Odrzucenie szkicu wersji z potwierdzeniem; fokus na bezpiecznym przycisku
+- [x] 3.6 Szybkie dwukrotne kliknięcie „Utwórz nową wersję” kończy się jednym szkicem
+- [x] 3.7 Nieobecność dodana po zatwierdzeniu blokuje zatwierdzenie nowej wersji, a stara zostaje obowiązująca
+- [x] 3.8 Lista i panel wersji są czytelne na wąskim ekranie
 
 ### Phase 4: Widok pracownika, dokumentacja i wdrożenie
 

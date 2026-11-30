@@ -17,7 +17,13 @@ interface Props {
   failed: boolean;
   /** True while an assignment is being saved. */
   saving: boolean;
+  /** True for a version 2 and up (S-12), whose approval changes what the employees see. */
+  newVersion: boolean;
 }
+
+// Said in the confirmation of a new version. One string.
+const NEW_VERSION_NOTE =
+  "To nowa wersja: po zatwierdzeniu zastąpi poprzednią w widoku pracowników, a osoby usunięte ze składu zobaczą, że ich nie obejmuje.";
 
 // Why the schedule cannot be approved right now, or null when it can. The words are shown next to the disabled button.
 function blockedReason({
@@ -43,7 +49,7 @@ function blockedReason({
  * approving is final. It lists the current warnings, and confirming sends their keys; the server counts the rules again
  * from the database and refuses when they differ.
  */
-export function ApprovalSection({ approval, basis, assignments, violations, failed, saving }: Props) {
+export function ApprovalSection({ approval, basis, assignments, violations, failed, saving, newVersion }: Props) {
   const { open, pending, failure, ask, cancel, approve, reload } = approval;
   const reason = blockedReason({ violations, failed, saving, stale: failure?.reload === true });
   const warnings = violations.filter((violation) => violation.severity === "warning");
@@ -78,6 +84,7 @@ export function ApprovalSection({ approval, basis, assignments, violations, fail
             Zatwierdzenie jest ostateczne: grafik zostanie zablokowany do edycji i nie można tego cofnąć. Pracownicy z
             kontem zobaczą swoje zmiany z tego grafiku.
           </p>
+          {newVersion ? <p>{NEW_VERSION_NOTE}</p> : null}
           {warnings.length === 0 ? (
             <p>Grafik nie ma ostrzeżeń.</p>
           ) : (
