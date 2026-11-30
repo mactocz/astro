@@ -29,6 +29,8 @@ function row(overrides: Record<string, unknown> = {}) {
     shift_name: "Noc",
     start_minute: 1320,
     end_minute: 360,
+    changed: false,
+    on_roster: true,
     ...overrides,
   };
 }
@@ -56,6 +58,8 @@ describe("listMySchedule", () => {
         shiftName: "Noc",
         startMinute: 1320,
         endMinute: 360,
+        changed: false,
+        onRoster: true,
       },
       {
         scheduleId: SCHEDULE,
@@ -65,17 +69,37 @@ describe("listMySchedule", () => {
         shiftName: null,
         startMinute: null,
         endMinute: null,
+        changed: false,
+        onRoster: true,
       },
     ]);
   });
 
-  it("copies the seven columns only", async () => {
+  it("gives the two flags of a new version that leaves the employee out", async () => {
+    const { client } = fakeClient({ data: [row({ ...empty, changed: true, on_roster: false })], count: 1 });
+
+    const [mapped] = await listMySchedule(client, "2026-11-15");
+
+    expect([mapped.changed, mapped.onRoster]).toStrictEqual([true, false]);
+  });
+
+  it("copies the nine columns only", async () => {
     const { client } = fakeClient({ data: [row({ label: "secret" })], count: 1 });
 
     const [mapped] = await listMySchedule(client, "2026-11-15");
 
     expect(Object.keys(mapped).sort()).toStrictEqual(
-      ["approvedAt", "dayOffset", "endMinute", "scheduleId", "shiftName", "startDate", "startMinute"].sort(),
+      [
+        "approvedAt",
+        "changed",
+        "dayOffset",
+        "endMinute",
+        "onRoster",
+        "scheduleId",
+        "shiftName",
+        "startDate",
+        "startMinute",
+      ].sort(),
     );
   });
 

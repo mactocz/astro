@@ -42,12 +42,19 @@ function shiftRow(
     shiftName: hours?.name ?? null,
     startMinute: hours?.startMinute ?? null,
     endMinute: hours?.endMinute ?? null,
+    changed: false,
+    onRoster: true,
   };
 }
 
 // The one row of a schedule in which the employee has no shift.
 function emptyRow(scheduleId: string, startDate: string, approvedAt: string = APPROVED): MyScheduleRow {
   return { ...shiftRow(scheduleId, startDate, 0, null, approvedAt), dayOffset: null };
+}
+
+// The one row of a new version that no longer has the employee on its roster.
+function removedRow(scheduleId: string, startDate: string, approvedAt: string = APPROVED): MyScheduleRow {
+  return { ...emptyRow(scheduleId, startDate, approvedAt), changed: true, onRoster: false };
 }
 
 function onlyWeek(rows: readonly MyScheduleRow[]): MyScheduleWeek {
@@ -131,11 +138,30 @@ describe("buildMyWeeks", () => {
       startDate: "2026-11-23",
       approvedAt: APPROVED,
       lastDate: "2026-11-29",
+      changed: false,
+      removed: false,
       overlaps: false,
       totalMinutes: 0,
       days: week.days,
     });
     expect(week.days).toHaveLength(7);
+    expect(week.days.flatMap(({ shifts }) => shifts)).toStrictEqual([]);
+  });
+
+  it("marks the week of a new version as changed, with the shifts of that version", () => {
+    const week = onlyWeek([{ ...shiftRow("a", "2026-11-23", 0), changed: true }]);
+
+    expect([week.changed, week.removed]).toStrictEqual([true, false]);
+    expect(week.totalMinutes).toBe(480);
+    expect(week.days[0].shifts).toHaveLength(1);
+  });
+
+  it("gives a week whose new version leaves the employee out as removed, with nothing of theirs in it", () => {
+    const week = onlyWeek([removedRow("a", "2026-11-23")]);
+
+    expect([week.changed, week.removed, week.overlaps]).toStrictEqual([true, true, false]);
+    expect([week.startDate, week.approvedAt, week.lastDate]).toStrictEqual(["2026-11-23", APPROVED, "2026-11-29"]);
+    expect(week.totalMinutes).toBe(0);
     expect(week.days.flatMap(({ shifts }) => shifts)).toStrictEqual([]);
   });
 
@@ -248,6 +274,26 @@ describe("buildMyWeeks", () => {
       });
     });
 
+    it("neither marks a removed week nor another week of the same days because of it", () => {
+      expect(overlapping([removedRow("a", "2026-11-23"), emptyRow("b", "2026-11-23")])).toStrictEqual({
+        a: false,
+        b: false,
+      });
+    });
+
+    it("still marks the other weeks of the same days, a removed week among them or not", () => {
+      const rows = [removedRow("a", "2026-11-23"), emptyRow("b", "2026-11-23"), emptyRow("c", "2026-11-23")];
+
+      expect(overlapping(rows)).toStrictEqual({ a: false, b: true, c: true });
+    });
+
+    // a and c share the 8th; the removed b starts between them and is left out of the comparison of neighbours.
+    it("compares the weeks on both sides of a removed one with each other", () => {
+      const rows = [emptyRow("a", "2026-11-02"), removedRow("b", "2026-11-06"), emptyRow("c", "2026-11-08")];
+
+      expect(overlapping(rows)).toStrictEqual({ a: true, b: false, c: true });
+    });
+
     it("counts a schedule that the view does not list", () => {
       // "old" ended two days before today, so only "now" is current; they share the 27th.
       const rows = [emptyRow("old", "2026-11-21"), emptyRow("now", "2026-11-27")];
@@ -265,8 +311,9 @@ describe("buildMyWeeks", () => {
       shiftRow("a", "2026-11-23", 0, null),
       shiftRow("a", "2026-11-23", 6, NIGHT),
       shiftRow("b", "2026-11-23", 2, NIGHT),
-      shiftRow("c", "2026-11-30", 3, MORNING),
+      { ...shiftRow("c", "2026-11-30", 3, MORNING), changed: true },
       emptyRow("d", "2026-12-14"),
+      removedRow("e", "2026-11-30"),
     ];
     const before = structuredClone(rows);
 
@@ -274,7 +321,14 @@ describe("buildMyWeeks", () => {
       variants: SEEDS.map((seed) => seededShuffle(rows, seed)),
     });
 
-    expect(ids(weeks)).toStrictEqual(["a", "b", "c", "d"]);
+    expect(ids(weeks)).toStrictEqual(["a", "b", "c", "e", "d"]);
+    expect(weeks.map(({ changed, removed, overlaps }) => [changed, removed, overlaps])).toStrictEqual([
+      [false, false, true],
+      [false, false, true],
+      [true, false, false],
+      [true, true, false],
+      [false, false, false],
+    ]);
     expect(rows).toStrictEqual(before);
   });
 });

@@ -442,30 +442,30 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 
 #### Automated
 
-- [x] 3.1 `npm test`, `npm run lint` i `npx astro check` przechodzą
-- [x] 3.2 `npm run build` przechodzi
-- [x] 3.3 `npm run smoke` przechodzi z zaktualizowaną listą i krokami stron wersji
+- [x] 3.1 `npm test`, `npm run lint` i `npx astro check` przechodzą — 137a99c
+- [x] 3.2 `npm run build` przechodzi — 137a99c
+- [x] 3.3 `npm run smoke` przechodzi z zaktualizowaną listą i krokami stron wersji — 137a99c
 
 #### Manual
 
-- [x] 3.4 Pełny przepływ w przeglądarce: nowa wersja z zatwierdzonego grafiku, poprawka, zatwierdzenie, status „Zastąpiony” na liście
-- [x] 3.5 Odrzucenie szkicu wersji z potwierdzeniem; fokus na bezpiecznym przycisku
-- [x] 3.6 Szybkie dwukrotne kliknięcie „Utwórz nową wersję” kończy się jednym szkicem
-- [x] 3.7 Nieobecność dodana po zatwierdzeniu blokuje zatwierdzenie nowej wersji, a stara zostaje obowiązująca
-- [x] 3.8 Lista i panel wersji są czytelne na wąskim ekranie
+- [x] 3.4 Pełny przepływ w przeglądarce: nowa wersja z zatwierdzonego grafiku, poprawka, zatwierdzenie, status „Zastąpiony” na liście — 137a99c
+- [x] 3.5 Odrzucenie szkicu wersji z potwierdzeniem; fokus na bezpiecznym przycisku — 137a99c
+- [x] 3.6 Szybkie dwukrotne kliknięcie „Utwórz nową wersję” kończy się jednym szkicem — 137a99c
+- [x] 3.7 Nieobecność dodana po zatwierdzeniu blokuje zatwierdzenie nowej wersji, a stara zostaje obowiązująca — 137a99c
+- [x] 3.8 Lista i panel wersji są czytelne na wąskim ekranie — 137a99c
 
 ### Phase 4: Widok pracownika, dokumentacja i wdrożenie
 
 #### Automated
 
-- [ ] 4.1 `npm test` przechodzi, w tym przypadki karty bez zmian i dopisku o wspólnych dniach
-- [ ] 4.2 `npm run lint` i `npx astro check` przechodzą
-- [ ] 4.3 `npm run build` przechodzi
-- [ ] 4.4 `npm run smoke` przechodzi z krokami „Mój grafik” dla wersji
+- [x] 4.1 `npm test` przechodzi, w tym przypadki karty bez zmian i dopisku o wspólnych dniach
+- [x] 4.2 `npm run lint` i `npx astro check` przechodzą
+- [x] 4.3 `npm run build` przechodzi
+- [x] 4.4 `npm run smoke` przechodzi z krokami „Mój grafik” dla wersji
 
 #### Manual
 
-- [ ] 4.5 Na telefonie: po zatwierdzeniu nowej wersji pracownik widzi tylko ją, z napisem o zmianie
-- [ ] 4.6 Pracownik usunięty z nowej wersji widzi kartę „nie obejmuje Cię”; szkic wersji niczego mu nie zmienia
+- [x] 4.5 Na telefonie: po zatwierdzeniu nowej wersji pracownik widzi tylko ją, z napisem o zmianie
+- [x] 4.6 Pracownik usunięty z nowej wersji widzi kartę „nie obejmuje Cię”; szkic wersji niczego mu nie zmienia
 - [ ] 4.7 Przed wdrożeniem domknięte kroki produkcyjne S-11 (przegląd zatwierdzonych grafików)
 - [ ] 4.8 Po `db push` i wdrożeniu przepływ działa na produkcji, a w `wrangler tail` nie ma `exceededCpu`

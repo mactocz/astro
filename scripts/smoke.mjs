@@ -6853,8 +6853,8 @@ const periodFromMyToday = (days) => {
   return `${myDayAndMonth(start)}${startYear}–${myDayAndMonth(end)}.${end.slice(0, 4)}`;
 };
 const myPeriod = (key) => periodFromMyToday(mySchedules[key].start);
-// The day and time of an approval in Poland, dd.mm.rrrr, GG:MM.
-const myApprovedAt = (key) => {
+// The day and time of an approval in Poland, dd.mm.rrrr, GG:MM, from the time the database gave.
+const warsawDayAndTime = (time) => {
   const { day, month, year, hour, minute } = Object.fromEntries(
     new Intl.DateTimeFormat("en-GB", {
       timeZone: "Europe/Warsaw",
@@ -6865,14 +6865,15 @@ const myApprovedAt = (key) => {
       minute: "2-digit",
       hourCycle: "h23",
     })
-      .formatToParts(new Date(myApprovalTimes[key]))
+      .formatToParts(new Date(time))
       .map(({ type, value }) => [type, value]),
   );
   return `${day}.${month}.${year}, ${hour}:${minute}`;
 };
 
-// A card as the page has it. `texts` are the paragraphs around the list of days: the approval, the note of an overlap when
-// there is one and the sum. A day is its date, its label and its paragraphs, one for each shift.
+// A card as the page has it. `texts` are the paragraphs around the list of days: the approval, the notes there are (a new
+// version, an overlap) and the sum, or the note of a week the person was taken off, which has no days and no sum. A day is
+// its date, its label and its paragraphs, one for each shift.
 const myCardsOf = (html) =>
   elementsOf(html, "section")
     .filter((section) => section.includes("data-schedule-start="))
@@ -6886,16 +6887,23 @@ const myCardsOf = (html) =>
         textsOf(day, "p"),
       ]),
     }));
-// What the card of a schedule must hold; `shifts` gives the texts of the shifts by day offset. Built when the step runs,
-// because the approval time is only known then.
+// The seven days of the week that starts `start` days after the day of the run; `shifts` gives the texts of the shifts by
+// day offset.
+const myCardDays = (start, shifts) =>
+  Array.from({ length: 7 }, (_unused, offset) => {
+    const date = daysFromMyToday(start + offset);
+    return [date, myDayLabel(date), shifts[offset] ?? ["brak zmiany"]];
+  });
+// What the card of a schedule must hold. Built when the step runs, because the approval time is only known then.
 const myCard = (key, { shifts, total, overlaps }) => ({
   start: myStartDate(key),
   heading: [myPeriod(key)],
-  texts: [`Zatwierdzony ${myApprovedAt(key)}`, ...(overlaps ? [MY_OVERLAP_NOTE] : []), `Razem: ${total}`],
-  days: Array.from({ length: 7 }, (_unused, offset) => {
-    const date = daysFromMyToday(mySchedules[key].start + offset);
-    return [date, myDayLabel(date), shifts[offset] ?? ["brak zmiany"]];
-  }),
+  texts: [
+    `Zatwierdzony ${warsawDayAndTime(myApprovalTimes[key])}`,
+    ...(overlaps ? [MY_OVERLAP_NOTE] : []),
+    `Razem: ${total}`,
+  ],
+  days: myCardDays(mySchedules[key].start, shifts),
 });
 // a and b cover the same days, so both carry the note.
 const myCardA = () =>
@@ -6926,8 +6934,9 @@ const myForbiddenTexts = () => [
   myPeriod("f"),
   "astro-island",
 ];
-// The whole page of an employee: exactly these cards in this order, and the one link, to the other view.
-const showsMyWeeks = (cards, link) => (html) =>
+// The whole page of an employee: exactly these cards in this order, and the one link, to the other view. `alsoForbidden`
+// gives texts that must not appear besides those above.
+const showsMyWeeks = (cards, link, alsoForbidden) => (html) =>
   sameList(textsOf(html, "h1"), ["Mój grafik"]) &&
   html.includes("Zatwierdzony grafik tygodniowy.") &&
   sameList(myCardsOf(html), cards()) &&
@@ -6935,14 +6944,14 @@ const showsMyWeeks = (cards, link) => (html) =>
     linksOf(html).map(({ href, text }) => [href, text]),
     [link],
   ) &&
-  myForbiddenTexts().every((text) => !html.includes(text));
-const employeeVisitsMySchedule = (path, describe, cards, link) => [
+  [...myForbiddenTexts(), ...alsoForbidden()].every((text) => !html.includes(text));
+const employeeVisitsMySchedule = (path, describe, cards, link, alsoForbidden = () => []) => [
   `${employee.label}: GET ${path} shows ${describe}`,
   () => request(employee, path),
   {
     status: 200,
     cacheControl: "no-store",
-    bodyCheck: showsMyWeeks(cards, link),
+    bodyCheck: showsMyWeeks(cards, link, alsoForbidden),
     describe,
     excerpt: (html) => JSON.stringify(myCardsOf(html), null, 1),
   },
@@ -6996,9 +7005,10 @@ const myEmptyScheduleSteps = [
   signOut(employee),
 ];
 
-// Schedule versions (S-12) in the database, on a fixture of its own that is meant for the steps of the version routes and
-// pages as well, with the rows `own` and `other` of the own-schedule fixture above. Its weeks start after every week of
-// that fixture, so the p_since of the first of them leaves the other fixture out of my_schedule. The schedules:
+// Schedule versions (S-12) in the database, on a fixture of its own that the steps of the version routes and pages use as
+// well (the employee's own page last), with the rows `own` and `other` of the own-schedule fixture above. Its weeks start
+// after every week of that fixture, so the p_since of the first of them leaves the other fixture out of my_schedule. The
+// schedules:
 //   R  version 1 approved with `own` and `other` (one entry generated, the shift `first` in this version only), version 2
 //      approved without `own`
 //   X  on the same days as R, a schedule of its own, approved with `own`
@@ -7883,6 +7893,51 @@ const versionPageSteps = [
     ["C2", "approved"],
     ["D1", "draft"],
   ]),
+];
+
+// The employee's own page over the version fixture, in the state the steps above leave: R as a week they were taken off
+// (its current version 2 leaves them out), X as it was approved and C as a new version. R and X start on the same day, so
+// their cards are told apart by what they hold, and neither has the note about shared days. These steps come after every
+// other assertion about /my-schedule, which must not see these weeks.
+const MY_CHANGED_NOTE = "Grafik zmieniony: to nowa wersja tego tygodnia.";
+const MY_REMOVED_NOTE = "Grafik na te dni został zmieniony i nowa wersja Cię nie obejmuje.";
+
+// The start date, the period and the time of the approval of the card of the version `key`.
+const verCardStart = (key) => verStarts[verVersions[key].schedule];
+const verCardHead = (key) => ({ start: verStartDate(key), heading: [periodFromMyToday(verCardStart(key))] });
+const verCardApproved = (key) => `Zatwierdzony ${warsawDayAndTime(verApprovalTimes[key])}`;
+// A week the person was taken off: no list of days and no sum.
+const verRemovedCard = (key) => ({ ...verCardHead(key), texts: [verCardApproved(key), MY_REMOVED_NOTE], days: [] });
+const verCard = (key, { shifts, total, changed }) => ({
+  ...verCardHead(key),
+  texts: [verCardApproved(key), ...(changed ? [MY_CHANGED_NOTE] : []), `Razem: ${total}`],
+  days: myCardDays(verCardStart(key), shifts),
+});
+// What must not reach the page besides the texts of the own-schedule steps: the shift that only version 1 of R holds, the
+// labels and the period of the draft D.
+const verForbiddenTexts = () => [
+  verShifts.first.name,
+  ...Object.keys(verStarts).map((schedule) => `Smoke-${runId}-ver-${schedule}`),
+  periodFromMyToday(verStarts.D),
+];
+
+const versionEmployeePageSteps = [
+  employeeVisitsMySchedule(
+    "/my-schedule",
+    "the weeks of the versions: R as taken off, X as it was and C as changed",
+    // The weeks of the own-schedule fixture come first. Of R and X, which start on the same day, the later approval (that
+    // of version 2 of R) is first.
+    () => [
+      myCardB(),
+      myCardA(),
+      myCardC(),
+      verRemovedCard("R2"),
+      verCard("X1", { shifts: { 3: [`${verShifts.morning.name} 06:00–14:00`] }, total: "8 h", changed: false }),
+      verCard("C2", { shifts: { 0: [`${verShifts.evening.name} 17:00–23:00`] }, total: "6 h", changed: true }),
+    ],
+    ["/my-schedule?past=1", "Pokaż wcześniejsze"],
+    verForbiddenTexts,
+  ),
 ];
 
 const steps = [
@@ -10727,6 +10782,7 @@ const steps = [
   signIn(employee),
   ...versionRouteSteps,
   ...versionPageSteps,
+  ...versionEmployeePageSteps,
   signOut(employee),
   signOut(planner),
 

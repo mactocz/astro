@@ -19,13 +19,15 @@ interface FunctionRow {
   shift_name: string | null;
   start_minute: number | null;
   end_minute: number | null;
+  changed: boolean;
+  on_roster: boolean;
 }
 
 /**
- * The rows of the caller's own approved schedules that start on `since` (`YYYY-MM-DD`) or later, in no particular order
- * (`buildMyWeeks` puts them in order). Throws when the database fails, when the answer is shorter than the exact count
- * the database gives with it, and when the answer is as long as the read limit of 1000 rows, because it may then be cut
- * off.
+ * The rows of the caller's own approved schedules that start on `since` (`YYYY-MM-DD`) or later, of each series the
+ * current version only, in no particular order (`buildMyWeeks` puts them in order). Throws when the database fails, when
+ * the answer is shorter than the exact count the database gives with it, and when the answer is as long as the read limit
+ * of 1000 rows, because it may then be cut off.
  */
 export async function listMySchedule(supabase: SupabaseClient, since: string): Promise<MyScheduleRow[]> {
   const response = await supabase.rpc("my_schedule", { p_since: since }, { count: "exact" });
@@ -46,5 +48,7 @@ export async function listMySchedule(supabase: SupabaseClient, since: string): P
     shiftName: row.shift_name,
     startMinute: row.start_minute,
     endMinute: row.end_minute,
+    changed: row.changed,
+    onRoster: row.on_roster,
   }));
 }
