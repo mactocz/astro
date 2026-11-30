@@ -62,6 +62,36 @@ async function readSnapshot(supabase: SupabaseClient, table: string, columns: st
   return data as unknown[];
 }
 
+// The copies of the shifts of an approval, ordered by id.
+async function readSnapshotShifts(supabase: SupabaseClient, scheduleId: string): Promise<ApprovalSnapshotShift[]> {
+  const rows = await readSnapshot(
+    supabase,
+    "schedule_approval_shifts",
+    "shift_id, name, start_minute, end_minute",
+    scheduleId,
+  );
+  return (rows as SnapshotShiftRow[])
+    .map((shift): ApprovalSnapshotShift => ({
+      shiftId: shift.shift_id,
+      name: shift.name,
+      startMinute: shift.start_minute,
+      endMinute: shift.end_minute,
+    }))
+    .sort((a, b) => compareText(a.shiftId, b.shiftId));
+}
+
+/**
+ * The shifts of the snapshot of an approval alone, without its record and people: what comparing them with the dictionary
+ * needs. Empty for a draft, for a schedule the session does not see and for an id that is not a UUID. Throws when the
+ * database fails or the answer is cut off.
+ */
+export async function getApprovalShifts(
+  supabase: SupabaseClient,
+  scheduleId: string,
+): Promise<ApprovalSnapshotShift[]> {
+  return isUuid(scheduleId) ? readSnapshotShifts(supabase, scheduleId) : [];
+}
+
 /**
  * The record of the approval of a schedule with its snapshot (the shifts and the people ordered by id; the caller sorts
  * them for display), or null for a draft, for a schedule the session does not see and for an id that is not a UUID.
@@ -82,8 +112,8 @@ export async function getApproval(supabase: SupabaseClient, scheduleId: string):
   if (!row) {
     return null;
   }
-  const [shiftRows, employeeRows] = await Promise.all([
-    readSnapshot(supabase, "schedule_approval_shifts", "shift_id, name, start_minute, end_minute", scheduleId),
+  const [shifts, employeeRows] = await Promise.all([
+    readSnapshotShifts(supabase, scheduleId),
     readSnapshot(
       supabase,
       "schedule_approval_employees",
@@ -91,14 +121,6 @@ export async function getApproval(supabase: SupabaseClient, scheduleId: string):
       scheduleId,
     ),
   ]);
-  const shifts = (shiftRows as SnapshotShiftRow[])
-    .map((shift): ApprovalSnapshotShift => ({
-      shiftId: shift.shift_id,
-      name: shift.name,
-      startMinute: shift.start_minute,
-      endMinute: shift.end_minute,
-    }))
-    .sort((a, b) => compareText(a.shiftId, b.shiftId));
   const employees = (employeeRows as SnapshotEmployeeRow[])
     .map((employee): ApprovalSnapshotEmployee => ({
       employeeId: employee.employee_id,

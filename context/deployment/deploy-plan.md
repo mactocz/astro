@@ -371,8 +371,7 @@ Migracja `20261129120000_schedule_versions.sql`:
   nie zmienia.
 
 **Kolejność: `db push`, potem kod.** Obecny kod działa na nowym schemacie (czyta jawnie wybrane kolumny). Odwrotnie
-nie: nowy kod bez migracji kończy strony grafików błędem, a w „Mój grafik” pokazuje każdy tydzień jako nieobejmujący
-pracownika.
+nie: nowy kod bez migracji kończy strony grafików błędem („Mój grafik” pokazuje wtedy tygodnie jak przed wersjami).
 
 ### Checklista
 

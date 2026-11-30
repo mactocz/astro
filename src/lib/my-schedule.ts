@@ -19,8 +19,9 @@ interface FunctionRow {
   shift_name: string | null;
   start_minute: number | null;
   end_minute: number | null;
-  changed: boolean;
-  on_roster: boolean;
+  // Absent from the function as it was before the versions, i.e. when the code runs ahead of its migration.
+  changed?: boolean;
+  on_roster?: boolean;
 }
 
 /**
@@ -48,7 +49,9 @@ export async function listMySchedule(supabase: SupabaseClient, since: string): P
     shiftName: row.shift_name,
     startMinute: row.start_minute,
     endMinute: row.end_minute,
-    changed: row.changed,
-    onRoster: row.on_roster,
+    // A function without these columns is the one from before the versions: nothing is changed and nobody is off the
+    // roster. Reading a missing on_roster as false would tell everyone that the new version leaves them out.
+    changed: row.changed === true,
+    onRoster: row.on_roster !== false,
   }));
 }

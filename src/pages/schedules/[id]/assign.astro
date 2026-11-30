@@ -5,7 +5,7 @@ import AssignmentGrid from "@/components/schedules/AssignmentGrid";
 import ScheduleNotice from "@/components/schedules/ScheduleNotice.astro";
 import VersionActions from "@/components/schedules/VersionActions";
 import { listAbsencesOverlapping } from "@/lib/absences";
-import { getApproval } from "@/lib/approvals";
+import { getApproval, getApprovalShifts } from "@/lib/approvals";
 import { listAssignments } from "@/lib/assignments";
 import { listEmployees } from "@/lib/employees";
 import {
@@ -76,7 +76,8 @@ if (schedule?.status === "approved") {
     listEmployees(supabase),
     listAssignments(supabase, schedule.id),
     listAbsencesOverlapping(supabase, schedule.startDate, addDays(schedule.startDate, PERIOD_DAYS)),
-    listScheduleVersions(supabase, schedule.seriesId),
+    // A draft of version 1 is alone in its series (a new version is made from an approved one only), so nothing is read.
+    schedule.version >= 2 ? listScheduleVersions(supabase, schedule.seriesId) : Promise.resolve<ScheduleVersion[]>([]),
   ]);
   versions = series;
   shiftOptions = toShiftOptions(shifts);
@@ -92,12 +93,9 @@ if (schedule?.status === "approved") {
   // planner is told which of the shifts the employees know from the current version would change.
   const { current, canDiscard } = describeVersions(versions, schedule.id);
   if (canDiscard && current) {
-    const approval = await getApproval(supabase, current.id);
-    if (!approval) {
-      throw new Error("An approved schedule has no approval record.");
-    }
+    const snapshot = await getApprovalShifts(supabase, current.id);
     const usedShiftIds = schedule.staffing.map((cell) => cell.shiftId);
-    shiftChanges = changedShifts(approval.shifts, shifts, usedShiftIds).map(
+    shiftChanges = changedShifts(snapshot, shifts, usedShiftIds).map(
       ({ before, after }) => `${before.name} ${formatShiftTimes(before)} → ${after.name} ${formatShiftTimes(after)}`,
     );
   }

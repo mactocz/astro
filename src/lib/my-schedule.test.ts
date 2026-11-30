@@ -83,6 +83,15 @@ describe("listMySchedule", () => {
     expect([mapped.changed, mapped.onRoster]).toStrictEqual([true, false]);
   });
 
+  it("reads an answer without the version columns as unchanged and still on the roster", async () => {
+    // The function as it was before the versions, for code deployed ahead of its migration.
+    const { client } = fakeClient({ data: [row({ changed: undefined, on_roster: undefined })], count: 1 });
+
+    const [mapped] = await listMySchedule(client, "2026-11-15");
+
+    expect([mapped.changed, mapped.onRoster]).toStrictEqual([false, true]);
+  });
+
   it("copies the nine columns only", async () => {
     const { client } = fakeClient({ data: [row({ label: "secret" })], count: 1 });
 

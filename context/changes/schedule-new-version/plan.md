@@ -404,6 +404,15 @@ Planista tworzy, odrzuca i rozpoznaje wersje na liście, obsadzaniu i edycji.
 - `npx wrangler rollback` cofa kod, nie schemat. Po cofnięciu pracownicy nadal dostają tylko obowiązujące wersje (rozstrzyga SQL), osoba usunięta widzi tydzień z samymi „brak zmiany”, a zmiana daty w szkicu wersji kończy się 500.
 - `db push` zastosuje wszystkie brakujące migracje, także S-11, jeśli nie ma jej jeszcze na produkcji; dlatego najpierw przegląd zatwierdzonych grafików z `deploy-plan.md`, sekcja S-11.
 
+## Aneks po przeglądzie implementacji (2026-11-30)
+
+Zmiany spoza „Changes Required”, przyjęte (`reviews/impl-review.md`):
+
+- Tabela listy grafików przewija się w poziomie, żeby ósma kolumna nie ucięła akcji.
+- `deploy-plan.md`, sekcja S-12, ma SQL usuwający całą testową serię na produkcji (nieodwracalne, z podglądem przed nim).
+- Utworzenie wersji z nieznanego grafiku (404) ma w panelu własny komunikat.
+- Po przeglądzie: odpowiedź `my_schedule` bez `changed` i `on_roster` czytana jest jak przed wersjami (kod wdrożony przed migracją nie mówi nikomu, że go zdjęto); szkic wersji 1 nie czyta serii, a szkic wersji czyta z migawki tylko zmiany.
+
 ## References
 
 - Wymaganie: `context/foundation/prd.md:102` (FR-021); roadmapa: `context/foundation/roadmap.md:259-269`
