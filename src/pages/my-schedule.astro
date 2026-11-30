@@ -17,7 +17,8 @@ import { formatDuration } from "@/lib/services/shift";
 
 // The employee's own schedule (S-11): their shifts of the approved schedules, week by week, laid out for a phone and
 // rendered on the server with no island. The shifts come from the function `my_schedule`, which gives the caller their
-// own rows only, so nothing of anybody else can reach this page.
+// own rows only, so nothing of anybody else can reach this page. Of a schedule with versions (S-12) it gives the current
+// one only, and says whether that one is new and whether the caller is still on its roster.
 const { supabase, user, role } = Astro.locals;
 if (!supabase || !user) {
   // The access gate lets nobody through without a configured client and a signed-in user.
@@ -40,6 +41,8 @@ const cards = weeks.map((week) => ({
   startDate: week.startDate,
   period: formatPeriod(week.startDate),
   approved: `Zatwierdzony ${formatApprovedAt(week.approvedAt)}`,
+  changed: week.changed,
+  removed: week.removed,
   overlaps: week.overlaps,
   days: week.days,
   total: `Razem: ${formatDuration(week.totalMinutes)}`,
@@ -48,9 +51,13 @@ const cards = weeks.map((week) => ({
 // The sentences are strings, not wrapped markup, so the page carries each on one line and the smoke test can look for it.
 const PLANNER_MESSAGE = "To jest strona pracownika. Grafiki znajdziesz w panelu planisty.";
 const NOT_LINKED_MESSAGE = "Twoje konto nie jest powiązane z pracownikiem. Skontaktuj się z planistą.";
-// Nothing says which of two approved schedules for the same days is the valid one, so both are shown with this note.
+// This is about schedules made on their own. A new version takes the place of the one before it, but nothing says which
+// of two independent approved schedules for the same days is the valid one, so both are shown with this note.
 const OVERLAP_NOTE =
   "Te dni obejmuje też inny zatwierdzony grafik (w całości lub w części). Jeśli się różnią, zapytaj planistę, który obowiązuje.";
+const CHANGED_NOTE = "Grafik zmieniony: to nowa wersja tego tygodnia.";
+// In place of the days and the sum of a week whose new version no longer has the person on its roster.
+const REMOVED_NOTE = "Grafik na te dni został zmieniony i nowa wersja Cię nie obejmuje.";
 
 const { emptyText, viewLink } =
   view === "past"
@@ -68,6 +75,9 @@ Astro.response.headers.set("Cache-Control", "no-store");
 
 const panelClass = "rounded-2xl border border-white/10 bg-white/10 backdrop-blur-xl";
 const linkClass = "inline-block py-1 text-purple-300 transition-colors hover:text-purple-100 hover:underline";
+// A sentence about a week, under the time of its approval.
+const noteClass = "mt-3 rounded-lg border px-3 py-2 text-sm";
+const warningNoteClass = "border-amber-300/20 bg-amber-300/10 text-amber-100/90";
 ---
 
 <PlannerLayout title="Mój grafik" showBackLink={false}>
@@ -108,35 +118,42 @@ const linkClass = "inline-block py-1 text-purple-300 transition-colors hover:tex
                 {card.period}
               </h2>
               <p class="text-xs text-blue-100/60">{card.approved}</p>
-              {card.overlaps && (
-                <p class="mt-3 rounded-lg border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-sm text-amber-100/90">
-                  {OVERLAP_NOTE}
-                </p>
+              {card.removed ? (
+                <p class:list={[noteClass, warningNoteClass]}>{REMOVED_NOTE}</p>
+              ) : (
+                <>
+                  {card.changed && (
+                    <p class:list={[noteClass, "border-purple-300/20 bg-purple-300/10 text-purple-100/90"]}>
+                      {CHANGED_NOTE}
+                    </p>
+                  )}
+                  {card.overlaps && <p class:list={[noteClass, warningNoteClass]}>{OVERLAP_NOTE}</p>}
+
+                  {/* On a narrow screen the name of a shift gives way: it wraps, and breaks inside a word if it has to. */}
+                  <ul class="mt-3 divide-y divide-white/10 text-sm">
+                    {card.days.map((day) => (
+                      <li data-day={day.date} class="flex gap-3 py-2">
+                        <span class="w-24 shrink-0 whitespace-nowrap text-blue-100/60">{day.label}</span>
+                        <div class="min-w-0 flex-1 space-y-1 break-words">
+                          {day.shifts.length === 0 ? (
+                            <p class="text-blue-100/50">brak zmiany</p>
+                          ) : (
+                            day.shifts.map((shift) => (
+                              <p>
+                                <span class="font-medium text-white">{shift.name}</span>{" "}
+                                <span class="whitespace-nowrap text-blue-100/80">{shift.times}</span>
+                                {shift.endsNextDay && <span class="text-xs text-purple-300"> następnego dnia</span>}
+                              </p>
+                            ))
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <p class="border-t border-white/10 pt-3 text-sm font-medium text-white">{card.total}</p>
+                </>
               )}
-
-              {/* On a narrow screen the name of a shift gives way: it wraps, and breaks inside a word if it has to. */}
-              <ul class="mt-3 divide-y divide-white/10 text-sm">
-                {card.days.map((day) => (
-                  <li data-day={day.date} class="flex gap-3 py-2">
-                    <span class="w-24 shrink-0 whitespace-nowrap text-blue-100/60">{day.label}</span>
-                    <div class="min-w-0 flex-1 space-y-1 break-words">
-                      {day.shifts.length === 0 ? (
-                        <p class="text-blue-100/50">brak zmiany</p>
-                      ) : (
-                        day.shifts.map((shift) => (
-                          <p>
-                            <span class="font-medium text-white">{shift.name}</span>{" "}
-                            <span class="whitespace-nowrap text-blue-100/80">{shift.times}</span>
-                            {shift.endsNextDay && <span class="text-xs text-purple-300"> następnego dnia</span>}
-                          </p>
-                        ))
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-
-              <p class="border-t border-white/10 pt-3 text-sm font-medium text-white">{card.total}</p>
             </section>
           ))}
         </div>

@@ -70,6 +70,18 @@ export interface Schedule extends ScheduleInput {
   status: ScheduleStatus;
   /** ISO timestamp of the approval, or null for a draft. */
   approvedAt: string | null;
+  /** The series that the versions of one schedule share (S-12); a schedule made on its own has a series of its own. */
+  seriesId: string;
+  /** The number of this version in its series: 1 for an original schedule, then 2, 3 and so on. */
+  version: number;
+}
+
+/** One version of a series (S-12), as much of it as deciding which one holds and what may be done needs. */
+export interface ScheduleVersion {
+  id: string;
+  /** 1 for an original schedule, then 2, 3 and so on. */
+  version: number;
+  status: ScheduleStatus;
 }
 
 /** One row of the schedule list. */
@@ -85,6 +97,10 @@ export interface ScheduleSummary {
   status: ScheduleStatus;
   /** ISO timestamp of the approval, or null for a draft. */
   approvedAt: string | null;
+  /** The number of the version in its series, 1 for an original schedule (S-12). */
+  version: number;
+  /** True for an approved version when its series has an approved one with a higher number. */
+  superseded: boolean;
 }
 
 export type ScheduleField = "startDate" | "label" | "staffing" | "employeeIds";
@@ -315,9 +331,9 @@ export interface WorkloadRow {
 }
 
 /**
- * One row of the function `my_schedule` (S-11): one of the caller's own assignments in an approved schedule. A schedule
- * without any is one row with the last four fields null; an assignment to a shift the approval has no copy of has its
- * `dayOffset` and a null name and hours.
+ * One row of the function `my_schedule` (S-11): one of the caller's own assignments in the current version of an approved
+ * schedule (S-12). A schedule without any is one row with `dayOffset`, the name and the hours null; an assignment to a
+ * shift the approval has no copy of has its `dayOffset` and a null name and hours.
  */
 export interface MyScheduleRow {
   scheduleId: string;
@@ -333,6 +349,13 @@ export interface MyScheduleRow {
   startMinute: number | null;
   /** Minutes after midnight (0 to 1439), as in `ShiftInput`; an end earlier than the start means the next day. */
   endMinute: number | null;
+  /** True for a version 2 and up of a schedule: it has changed since it was first approved. */
+  changed: boolean;
+  /**
+   * False when the roster of the current version no longer has the caller, who was on an earlier approved one. Such a
+   * schedule is one row without a shift.
+   */
+  onRoster: boolean;
 }
 
 /** A shift of the employee as their own schedule shows it. */
@@ -362,7 +385,14 @@ export interface MyScheduleWeek {
   approvedAt: string;
   /** The last day of the week, or the day after it when a shift of the employee on the last day ends then. */
   lastDate: string;
-  /** True when another approved schedule of the employee covers some of the same seven days. */
+  /** True for a new version of the week (S-12). */
+  changed: boolean;
+  /** True when the new version of the week no longer has the employee on its roster: there is nothing of theirs in it. */
+  removed: boolean;
+  /**
+   * True when another approved schedule of the employee covers some of the same seven days. A removed week counts for
+   * none: it is never marked and marks no other.
+   */
   overlaps: boolean;
   /** The full lengths of the employee's shifts in this schedule, those with no known hours left out. */
   totalMinutes: number;

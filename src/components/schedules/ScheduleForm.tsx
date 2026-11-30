@@ -30,6 +30,8 @@ interface Props {
 const hintClass = "mt-1 text-xs text-blue-100/50";
 const RANGE_HINT_ID = "startDate-range";
 const MOVE_NOTE_ID = "startDate-assignments";
+// The line under the date of a version 2 and up, in place of the range.
+const VERSION_DATE_NOTE = "Data początkowa wersji jest stała: wersja dotyczy tych samych dni co poprzednia.";
 const OUTCOME_UNKNOWN_NOTE =
   "Nie wiadomo, czy grafik został zapisany: nie przyszła odpowiedź z serwera. Zapis jest wyłączony, żeby nie utworzyć drugiego takiego samego grafiku. Najpierw sprawdź listę grafików.";
 
@@ -41,6 +43,10 @@ function periodPreview(startDate: string): string | null {
 export default function ScheduleForm({ shifts, employees, schedule, assignmentCount = 0 }: Props) {
   const form = useScheduleForm({ schedule, employees, assignmentCount });
   const { values, fieldErrors, serverError, pending, removal } = form;
+  // A version 2 and up corrects the days of the one before it (S-12), so its start date stays; the database refuses another
+  // one. With no other date to type there is nothing to warn about.
+  const dateLocked = schedule !== undefined && schedule.version >= 2;
+  const assignmentsMove = !dateLocked && form.assignmentsMove;
 
   const inGrid = new Set(values.shiftIds);
   const offered = new Set(shifts.map((shift) => shift.id));
@@ -69,17 +75,18 @@ export default function ScheduleForm({ shifts, employees, schedule, assignmentCo
             error={fieldErrors.startDate}
             min={SCHEDULE_MIN_DATE}
             max={SCHEDULE_MAX_DATE}
-            describedBy={form.assignmentsMove ? `${RANGE_HINT_ID} ${MOVE_NOTE_ID}` : RANGE_HINT_ID}
+            readOnly={dateLocked}
+            describedBy={assignmentsMove ? `${RANGE_HINT_ID} ${MOVE_NOTE_ID}` : RANGE_HINT_ID}
             icon={<CalendarDays className="size-4" />}
           />
           {/* Not the field's `hint`, which it hides while it shows an error: that error does not say the range. */}
           <p id={RANGE_HINT_ID} className={hintClass}>
-            {`Dozwolone daty: ${SCHEDULE_MIN_DATE} do ${SCHEDULE_MAX_DATE}.`}
+            {dateLocked ? VERSION_DATE_NOTE : `Dozwolone daty: ${SCHEDULE_MIN_DATE} do ${SCHEDULE_MAX_DATE}.`}
           </p>
           <p aria-live="polite" className="mt-1 text-sm text-blue-100/80">
             {periodPreview(values.startDate)}
           </p>
-          {form.assignmentsMove ? (
+          {assignmentsMove ? (
             <p id={MOVE_NOTE_ID} className="mt-2 text-sm text-amber-100/90">
               {`Ten grafik ma przypisania pracowników (liczba: ${assignmentCount}). Zmiana daty przesunie je razem z całym tygodniem: zostają przy tych samych dniach siatki, więc dni tygodnia dostaną inne daty.`}
             </p>

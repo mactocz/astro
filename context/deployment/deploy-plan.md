@@ -355,3 +355,73 @@ Wdrożenie pokazuje pracownikom z kontem także grafiki zatwierdzone wcześniej,
 
 `npx wrangler rollback` (cofa kod, nie schemat). Funkcja może zostać w bazie, bo bez aplikacji oddaje pracownikowi
 tylko jego dane, albo zostać usunięta nową migracją.
+
+## Nowa wersja grafiku (S-12)
+
+Kroki wdrożenia wersji grafiku, w tej kolejności. Legenda jak wyżej. Wykonuje je autor; agent niczego na produkcji nie
+czyta ani nie zmienia. **Nie uruchamiać `npm run smoke` na produkcji.**
+
+Migracja `20261129120000_schedule_versions.sql`:
+
+- dodaje `schedules.series_id` i `schedules.version`, trigger pilnujący daty początkowej wersji 2+ oraz funkcje
+  `create_schedule_version` i `discard_schedule_version`;
+- tworzy od nowa `my_schedule` (tylko obowiązująca wersja każdej serii, dwie nowe kolumny `changed` i `on_roster`) i
+  dodaje `version` oraz `superseded` do widoku `schedule_summaries`;
+- nie dodaje polityk RLS ani grantów na tabelach. Istniejące grafiki stają się seriami o numerze 1; nic widocznego się
+  nie zmienia.
+
+**Kolejność: `db push`, potem kod.** Obecny kod działa na nowym schemacie (czyta jawnie wybrane kolumny). Odwrotnie
+nie: nowy kod bez migracji kończy strony grafików błędem („Mój grafik” pokazuje wtedy tygodnie jak przed wersjami).
+
+### Checklista
+
+1. **[U]** Przed wdrożeniem domknąć kroki produkcyjne S-11 (sekcja wyżej), przede wszystkim przegląd zatwierdzonych
+   grafików. `db push` zastosuje **wszystkie** brakujące migracje, także S-11, jeśli nie ma jej jeszcze na produkcji
+   (`npx supabase migration list` pokazuje, których brakuje).
+2. **[U]** Migracja: `npx supabase db push`.
+3. **[U]** `npm run build`, potem `npx wrangler deploy`.
+4. **[U]** Sprawdzenie przepływu na produkcji przy włączonym `npx wrangler tail --format pretty`, na grafiku testowym z
+   dwiema osobami z kontami, do których autor ma dostęp. Pracownicy logują się na telefonie:
+   - planista zatwierdza grafik (wersja 1), obie osoby widzą swój tydzień;
+   - „Utwórz nową wersję” na stronie obsadzania prowadzi na szkic wersji 2; jedną osobę zdjąć ze składu, drugiej zmienić
+     dzień. Przed zatwierdzeniem obie osoby nadal widzą wersję 1 bez żadnej zmiany;
+   - po zatwierdzeniu osoba z nowej wersji widzi **tylko ją**, z napisem „Grafik zmieniony: to nowa wersja tego
+     tygodnia.”;
+   - osoba usunięta widzi kartę z okresem, czasem zatwierdzenia i „Grafik na te dni został zmieniony i nowa wersja Cię
+     nie obejmuje.”, bez listy dni;
+   - na liście grafików wersja 1 ma status „Zastąpiony”;
+   - „Utwórz nową wersję” jeszcze raz (wersja 3): pracownicy nic nie widzą; „Odrzuć szkic wersji” wraca na listę;
+   - w logach wynik `ok`, bez `exceededCpu`; czas CPU strony `/schedules/<id>/assign` (czyta teraz wersje serii, a w
+     szkicu wersji także migawkę obowiązującej), `/my-schedule` i żądań tworzenia, odrzucania i zatwierdzania wpisać
+     niżej. Wyzwalacz powrotu do planu Paid jak w „Decyzja o planie konta”.
+5. **[U]** Grafik testowy zostaje i pracownicy go widzą: zatwierdzonej wersji aplikacja nie usunie. Jeśli ma zniknąć,
+   usunąć w SQL Editor **całą serię** (usunięcie samej najnowszej wersji przywróciłoby pracownikom poprzednią). To
+   **nieodwracalne**, więc najpierw sam podgląd:
+
+   ```sql
+   select id, start_date, label, version, status
+   from public.schedules
+   where series_id = (select series_id from public.schedules where id = '<id>')
+   order by version;
+   ```
+
+   a dopiero po sprawdzeniu, w osobnym uruchomieniu:
+
+   ```sql
+   delete from public.schedules
+   where series_id = (select series_id from public.schedules where id = '<id>')
+   returning id, start_date, label, version;
+   ```
+
+### Wynik (do uzupełnienia po wdrożeniu)
+
+- Kroki produkcyjne S-11 domknięte (data):
+- Migracja i wersja Workera:
+- Sprawdzenie na telefonie (osoba w nowej wersji, osoba usunięta, szkic wersji):
+- Czas CPU i wyniki z `wrangler tail`:
+
+### Wycofanie
+
+`npx wrangler rollback` cofa kod, nie schemat. Po cofnięciu pracownicy nadal dostają tylko obowiązujące wersje
+(rozstrzyga o tym SQL), osoba usunięta z nowej wersji widzi tydzień z samymi „brak zmiany”, a zmiana daty w szkicu
+wersji kończy się błędem 500. Kolumny i funkcje mogą zostać w bazie; cofnięcie schematu to osobna, nowa migracja.

@@ -3,7 +3,8 @@ import { endsNextDay, formatShiftTimes, shiftDurationMinutes } from "@/lib/servi
 import type { MyScheduleRow, MyScheduleShift, MyScheduleWeek } from "@/types";
 
 // What an employee sees of their approved schedules (S-11): the flat rows of `my_schedule` put together into weeks, and
-// which of those weeks each view of the page lists. Pure functions; nothing here reads or writes anything, and no result
+// which of those weeks each view of the page lists. The function gives the current version of each schedule only (S-12),
+// so a week is never put together from two versions. Pure functions; nothing here reads or writes anything, and no result
 // depends on the time zone of the machine: calendar days are counted in UTC, and the one place that needs a clock names
 // Europe/Warsaw.
 
@@ -97,7 +98,8 @@ function overlapFlags(starts: readonly string[]): boolean[] {
 
 // The week of one schedule, from its rows (at least one), but for the overlap, which takes the other schedules.
 function toWeek(rows: readonly MyScheduleRow[]): Omit<MyScheduleWeek, "overlaps"> {
-  const [{ scheduleId, startDate, approvedAt }] = rows;
+  // The same in every row of a schedule.
+  const [{ scheduleId, startDate, approvedAt, changed, onRoster }] = rows;
   const days = dayColumns(startDate).map(({ offset, date, label }) => ({
     date,
     label,
@@ -116,13 +118,14 @@ function toWeek(rows: readonly MyScheduleRow[]): Omit<MyScheduleWeek, "overlaps"
     const hours = hoursOf(row);
     return hours === null ? sum : sum + shiftDurationMinutes(hours);
   }, 0);
-  return { scheduleId, startDate, approvedAt, lastDate, totalMinutes, days };
+  return { scheduleId, startDate, approvedAt, lastDate, changed, removed: !onRoster, totalMinutes, days };
 }
 
 /**
- * The weeks of the rows, one for each schedule, by start date and then id. Every schedule of the rows counts for
- * `overlaps`, so it must be given all that were read and not only those a view lists. The result does not depend on the
- * order of `rows`, which is only read.
+ * The weeks of the rows, one for each schedule, by start date and then id. Every schedule of the rows that still has the
+ * employee on its roster counts for `overlaps`, so it must be given all that were read and not only those a view lists. A
+ * removed week holds nothing of theirs, so it is neither marked nor a reason to mark another. The result does not depend
+ * on the order of `rows`, which is only read.
  */
 export function buildMyWeeks(rows: readonly MyScheduleRow[]): MyScheduleWeek[] {
   const bySchedule = new Map<string, MyScheduleRow[]>();
@@ -137,8 +140,10 @@ export function buildMyWeeks(rows: readonly MyScheduleRow[]): MyScheduleWeek[] {
   const weeks = Array.from(bySchedule.values(), toWeek).sort(
     (a, b) => compareText(a.startDate, b.startDate) || compareText(a.scheduleId, b.scheduleId),
   );
-  const overlaps = overlapFlags(weeks.map(({ startDate }) => startDate));
-  return weeks.map((week, index) => ({ ...week, overlaps: overlaps[index] }));
+  const kept = weeks.filter(({ removed }) => !removed);
+  const flags = overlapFlags(kept.map(({ startDate }) => startDate));
+  const overlapping = new Set(kept.filter((_week, index) => flags[index]).map(({ scheduleId }) => scheduleId));
+  return weeks.map((week) => ({ ...week, overlaps: overlapping.has(week.scheduleId) }));
 }
 
 /**

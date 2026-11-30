@@ -24,6 +24,8 @@ let employeeOptions: EmployeeOption[] = [];
 let assignmentCount = 0;
 // An approved schedule is locked (S-08), so there is no form and nothing to load for one.
 const approved = schedule?.status === "approved";
+// The way to change it all the same (S-12). One string, so the markup never splits it.
+const NEW_VERSION_HINT = "Zmiany wprowadza się przez nową wersję, tworzoną na stronie zatwierdzonego grafiku.";
 if (schedule && !approved) {
   // The form offers the whole dictionary and the whole roster, so a shift or a person can be added to the schedule. It
   // also gets the number of assignments, to tell the planner that a new start date moves them.
@@ -53,6 +55,7 @@ Astro.response.headers.set("Cache-Control", "no-store");
       <ScheduleNotice approved />
       <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">
         <p class="text-blue-100/80">Ten grafik jest zatwierdzony i nie można go edytować.</p>
+        <p class="mt-2 text-blue-100/80">{NEW_VERSION_HINT}</p>
         <p class="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2">
           <a href={`/schedules/${schedule.id}/assign`} class="text-purple-300 hover:underline">
             Zobacz zatwierdzony grafik
@@ -66,9 +69,12 @@ Astro.response.headers.set("Cache-Control", "no-store");
   ) : schedule ? (
     <>
       <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 class="bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
-          Edytuj grafik
-        </h1>
+        <div>
+          <h1 class="bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
+            Edytuj grafik
+          </h1>
+          {schedule.version >= 2 && <p class="mt-1 text-sm text-blue-100/80">{`Wersja ${schedule.version}`}</p>}
+        </div>
         {/* An outline, not a fill: the way to the assignments must not compete with the purple Save button of the form. */}
         <a
           href={`/schedules/${schedule.id}/assign`}

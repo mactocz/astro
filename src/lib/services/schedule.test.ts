@@ -912,6 +912,8 @@ describe("classifySaveFailure", () => {
     ["a removal with details that are not a number", "PT409", "many", { kind: "failed" }],
     ["an approved schedule", "PT423", null, { kind: "schedule_approved" }],
     ["an approved schedule, whatever the details", "PT423", "3", { kind: "schedule_approved" }],
+    ["a start date of a version that may not move", "PT422", null, { kind: "period_locked" }],
+    ["a start date that may not move, whatever the details", "PT422", "3", { kind: "period_locked" }],
     ["an unknown code", "42501", "3", { kind: "failed" }],
     ["a code of PostgREST itself", "PGRST301", null, { kind: "failed" }],
     ["no code at all", undefined, undefined, { kind: "failed" }],
@@ -1091,6 +1093,8 @@ function summary(id: string, startDate: string, createdAt = "2026-01-01T10:00:00
     totalRequired: 10,
     status: "draft",
     approvedAt: null,
+    version: 1,
+    superseded: false,
   };
 }
 

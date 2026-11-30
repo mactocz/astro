@@ -1,8 +1,8 @@
 import type { APIRoute } from "astro";
 import { jsonResponse, readJsonBody } from "@/lib/json-response";
 import { isUuid } from "@/lib/postgrest";
-import { saveSchedule } from "@/lib/schedules";
-import { validateScheduleInput } from "@/lib/services/schedule";
+import { discardScheduleVersion, saveSchedule } from "@/lib/schedules";
+import { PERIOD_LOCKED_MESSAGE, validateScheduleInput } from "@/lib/services/schedule";
 
 export const prerender = false;
 
@@ -55,5 +55,37 @@ export const PUT: APIRoute = async (context) => {
   if (result.error === "unknown_reference") {
     return jsonResponse(422, { error: "unknown_reference" });
   }
+  // The schedule is a version 2 or up, whose start date stays (S-12): answered like a field that does not validate.
+  if (result.error === "period_locked") {
+    return jsonResponse(422, { errors: { startDate: PERIOD_LOCKED_MESSAGE } });
+  }
   return jsonResponse(500, { error: "failed" });
+};
+
+// Discards the draft of a new version (S-12) with everything it holds; no body. It is the only schedule that can be
+// removed: the first version of a series and an approved one stay. Not idempotent: a draft that is gone is not found.
+export const DELETE: APIRoute = async (context) => {
+  const { supabase } = context.locals;
+  if (!supabase) {
+    return jsonResponse(503, { error: "not_configured" });
+  }
+
+  const { id } = context.params;
+  if (id === undefined || !isUuid(id)) {
+    return jsonResponse(404, { error: "not_found" });
+  }
+
+  const result = await discardScheduleVersion(supabase, id);
+  if (result.ok) {
+    return jsonResponse(200, { ok: true });
+  }
+  switch (result.error) {
+    case "not_found":
+      return jsonResponse(404, { error: result.error });
+    case "schedule_approved":
+    case "not_a_version":
+      return jsonResponse(409, { error: result.error });
+    default:
+      return jsonResponse(500, { error: "failed" });
+  }
 };

@@ -459,6 +459,7 @@ export default function AssignmentGrid({ schedule, shifts, employees, assignment
           failed={violations.failed}
           // A proposal that is being stored or removed is assignments being saved.
           saving={busy.size > 0 || generation.pending}
+          newVersion={schedule.version >= 2}
         />
       )}
     </div>

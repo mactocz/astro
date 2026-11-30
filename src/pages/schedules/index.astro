@@ -24,21 +24,26 @@ const createdFormat = new Intl.DateTimeFormat("pl-PL", {
 });
 const rows = schedules.map((schedule) => {
   const period = formatPeriod(schedule.startDate);
+  // Every row says "Podgląd", or "Edytuj" and "Obsadź", so each link is named by the period, by the label that tells
+  // schedules of one period apart and, from version 2 on, by the number: the versions of a schedule share the other two.
+  const version = schedule.version >= 2 ? `wersja ${schedule.version}` : null;
+  const name = [period, schedule.label, version].filter(Boolean).join(", ");
+  const approvedDay = schedule.approvedAt ? `Zatwierdzony ${formatApprovalDay(schedule.approvedAt)}` : "Szkic";
   return {
     id: schedule.id,
     period,
     label: schedule.label,
+    version: schedule.version,
     employeeCount: schedule.employeeCount,
     totalRequired: schedule.totalRequired,
     created: createdFormat.format(new Date(schedule.createdAt)),
     approved: schedule.status === "approved",
-    status: schedule.approvedAt ? `Zatwierdzony ${formatApprovalDay(schedule.approvedAt)}` : "Szkic",
+    // A later approved version has taken the place of a superseded one (S-12).
+    status: schedule.superseded ? "Zastąpiony" : approvedDay,
     // An approved schedule is locked, so its one link opens it for reading.
-    viewLabel: schedule.label ? `Podgląd: ${period}, ${schedule.label}` : `Podgląd: ${period}`,
-    // Every row says "Edytuj" and "Obsadź", so each link is named by the period and by the label that tells drafts of one
-    // period apart.
-    editLabel: schedule.label ? `Edytuj: ${period}, ${schedule.label}` : `Edytuj: ${period}`,
-    assignLabel: schedule.label ? `Obsadź: ${period}, ${schedule.label}` : `Obsadź: ${period}`,
+    viewLabel: `Podgląd: ${name}`,
+    editLabel: `Edytuj: ${name}`,
+    assignLabel: `Obsadź: ${name}`,
   };
 });
 
@@ -67,7 +72,8 @@ Astro.response.headers.set("Cache-Control", "no-store");
     </p>
   ) : (
     <>
-      <div class="hidden overflow-hidden rounded-2xl border border-white/10 bg-white/10 backdrop-blur-xl md:block">
+      {/* It scrolls sideways rather than cut the actions off where the eight columns do not fit. */}
+      <div class="relative hidden overflow-x-auto rounded-2xl border border-white/10 bg-white/10 backdrop-blur-xl md:block">
         <table class="w-full text-left text-sm">
           <thead class="border-b border-white/10 text-blue-100/60">
             <tr>
@@ -76,6 +82,9 @@ Astro.response.headers.set("Cache-Control", "no-store");
               </th>
               <th scope="col" class="px-4 py-3 font-medium">
                 Etykieta
+              </th>
+              <th scope="col" class="px-4 py-3 font-medium">
+                Wersja
               </th>
               <th scope="col" class="px-4 py-3 font-medium">
                 Pracownicy
@@ -99,6 +108,7 @@ Astro.response.headers.set("Cache-Control", "no-store");
               <tr>
                 <td class="px-4 py-3 font-semibold whitespace-nowrap text-white">{row.period}</td>
                 <td class="px-4 py-3 break-words text-blue-100/80">{row.label ?? "—"}</td>
+                <td class="px-4 py-3 whitespace-nowrap text-blue-100/80">{row.version}</td>
                 <td class="px-4 py-3 whitespace-nowrap text-blue-100/80">{row.employeeCount}</td>
                 <td class="px-4 py-3 whitespace-nowrap text-blue-100/80">{row.totalRequired}</td>
                 <td class="px-4 py-3 whitespace-nowrap text-blue-100/80">{row.created}</td>
@@ -142,6 +152,7 @@ Astro.response.headers.set("Cache-Control", "no-store");
           <li class="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-xl">
             <p class="font-semibold text-white">{row.period}</p>
             {row.label && <p class="mt-1 text-sm break-words text-blue-100/80">{row.label}</p>}
+            <p class="mt-1 text-sm text-blue-100/80">Wersja: {row.version}</p>
             <p class="mt-1 text-sm text-blue-100/80">Pracownicy: {row.employeeCount}</p>
             <p class="mt-1 text-sm text-blue-100/80">Suma obsady: {row.totalRequired}</p>
             <p class="mt-1 text-sm text-blue-100/80">Utworzono: {row.created}</p>

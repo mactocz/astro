@@ -3,8 +3,9 @@ import type { ComponentProps } from "react";
 import PlannerLayout from "@/layouts/PlannerLayout.astro";
 import AssignmentGrid from "@/components/schedules/AssignmentGrid";
 import ScheduleNotice from "@/components/schedules/ScheduleNotice.astro";
+import VersionActions from "@/components/schedules/VersionActions";
 import { listAbsencesOverlapping } from "@/lib/absences";
-import { getApproval } from "@/lib/approvals";
+import { getApproval, getApprovalShifts } from "@/lib/approvals";
 import { listAssignments } from "@/lib/assignments";
 import { listEmployees } from "@/lib/employees";
 import {
@@ -15,13 +16,15 @@ import {
   toEmployeeOptions,
   toShiftOptions,
 } from "@/lib/schedule-options";
-import { getSchedule } from "@/lib/schedules";
+import { getSchedule, listScheduleVersions } from "@/lib/schedules";
 import { absencesOfRoster } from "@/lib/services/absence";
 import { approvalBasis, formatApprovalDay } from "@/lib/services/approval";
 import type { ShownAssignment } from "@/lib/services/assignment";
 import { PERIOD_DAYS, addDays, formatPeriod } from "@/lib/services/schedule";
+import { changedShifts, describeVersions } from "@/lib/services/schedule-version";
+import { formatShiftTimes } from "@/lib/services/shift";
 import { listShifts } from "@/lib/shifts";
-import type { AbsenceOption, EmployeeOption, ShiftOption } from "@/types";
+import type { AbsenceOption, EmployeeOption, ScheduleVersion, ShiftOption } from "@/types";
 
 const { supabase } = Astro.locals;
 if (!supabase) {
@@ -42,16 +45,22 @@ let banner: string | null = null;
 let approved: ComponentProps<typeof AssignmentGrid>["approved"];
 // Set for a draft: the fingerprint of the data shown, which an approval sends back.
 let basis = "";
+// The versions of the series of the schedule (S-12), this one among them.
+let versions: ScheduleVersion[] = [];
+// Set for the draft of a version: the shifts of the dictionary that have changed since the current version was approved.
+let shiftChanges: string[] = [];
 if (schedule?.status === "approved") {
   // An approved schedule is shown from its approval (the copies of the shifts and people, the findings and the hours as
   // they were): the live dictionary, roster and absences are not read, so a later change of them changes nothing here.
-  const [approval, stored] = await Promise.all([
+  const [approval, stored, series] = await Promise.all([
     getApproval(supabase, schedule.id),
     listAssignments(supabase, schedule.id),
+    listScheduleVersions(supabase, schedule.seriesId),
   ]);
   if (!approval) {
     throw new Error("An approved schedule has no approval record.");
   }
+  versions = series;
   shiftOptions = snapshotShiftOptions(approval.shifts);
   employeeOptions = snapshotEmployeeOptions(approval.employees);
   assignments = stored.map(({ shiftId, dayOffset, employeeId }) => ({ shiftId, dayOffset, employeeId }));
@@ -62,12 +71,15 @@ if (schedule?.status === "approved") {
   // so far and the absences that touch the schedule. The window of the absences is the seven days and the day after them, not
   // only the seven: a night shift that starts on the last day runs into the next day, and an absence that begins there
   // collides with its tail (the rules judge it, so it has to be read).
-  const [shifts, employees, stored, overlapping] = await Promise.all([
+  const [shifts, employees, stored, overlapping, series] = await Promise.all([
     listShifts(supabase),
     listEmployees(supabase),
     listAssignments(supabase, schedule.id),
     listAbsencesOverlapping(supabase, schedule.startDate, addDays(schedule.startDate, PERIOD_DAYS)),
+    // A draft of version 1 is alone in its series (a new version is made from an approved one only), so nothing is read.
+    schedule.version >= 2 ? listScheduleVersions(supabase, schedule.seriesId) : Promise.resolve<ScheduleVersion[]>([]),
   ]);
+  versions = series;
   shiftOptions = toShiftOptions(shifts);
   employeeOptions = toEmployeeOptions(employees);
   // The read answers with the absences of everybody, so the page keeps those of the people of this schedule, and the island
@@ -77,6 +89,16 @@ if (schedule?.status === "approved") {
   // take them all off.
   assignments = stored;
   basis = await approvalBasis({ schedule, shifts: shiftOptions, employees: employeeOptions, absences: absenceOptions });
+  // The draft of a version: approving it copies the names and hours of the shifts as they are then (FR-013), so the
+  // planner is told which of the shifts the employees know from the current version would change.
+  const { current, canDiscard } = describeVersions(versions, schedule.id);
+  if (canDiscard && current) {
+    const snapshot = await getApprovalShifts(supabase, current.id);
+    const usedShiftIds = schedule.staffing.map((cell) => cell.shiftId);
+    shiftChanges = changedShifts(snapshot, shifts, usedShiftIds).map(
+      ({ before, after }) => `${before.name} ${formatShiftTimes(before)} → ${after.name} ${formatShiftTimes(after)}`,
+    );
+  }
 } else {
   // The project has no 404 page, so a missing schedule gets its own message with this status.
   Astro.response.status = 404;
@@ -85,6 +107,59 @@ if (schedule?.status === "approved") {
 // Validation makes sure a schedule has at least one cell and one person, so this is false only for a stored schedule that
 // someone has emptied by hand; the page then says so instead of showing an empty table.
 const assignable = schedule !== null && schedule.staffing.length > 0 && schedule.employeeIds.length > 0;
+
+// What the panel of the versions says (S-12): which version is on the screen, which one the employees get and what may be
+// done. An original draft has nothing to say, so it has no panel. Each text is one string.
+interface VersionPanel {
+  texts: string[];
+  /** The other versions to go to. */
+  links: { href: string; text: string }[];
+  /** What the island offers, if anything. */
+  action: "create" | "discard" | null;
+}
+const assignPage = (versionId: string) => `/schedules/${versionId}/assign`;
+const linkTo = (version: ScheduleVersion) => ({
+  href: assignPage(version.id),
+  text: `Zobacz wersję ${version.version}`,
+});
+let panel: VersionPanel | null = null;
+if (schedule) {
+  const { current, draft, supersededBy, previous, canCreate, canDiscard } = describeVersions(versions, schedule.id);
+  const isCurrent = current?.id === schedule.id;
+  // The version the employees got before the current one stays one click away.
+  const earlier = isCurrent && previous ? [linkTo(previous)] : [];
+  if (supersededBy) {
+    panel = {
+      texts: [`Zastąpiony przez wersję ${supersededBy.version}. Pracownicy widzą tamtą wersję.`],
+      links: [linkTo(supersededBy)],
+      action: null,
+    };
+  } else if (isCurrent && draft) {
+    panel = {
+      texts: [`Trwa poprawka: szkic wersji ${draft.version}. Pracownicy widzą tę wersję do czasu jego zatwierdzenia.`],
+      links: [{ href: assignPage(draft.id), text: `Przejdź do szkicu wersji ${draft.version}` }, ...earlier],
+      action: null,
+    };
+  } else if (canCreate) {
+    panel = {
+      texts: ["Powstanie szkic z kopią tego grafiku. Pracownicy widzą tę wersję, dopóki nie zatwierdzisz nowej."],
+      links: earlier,
+      action: "create",
+    };
+  } else if (canDiscard && current) {
+    const changesIntro = `Od wersji ${current.version} zmieniły się zmiany ze słownika. Po zatwierdzeniu pracownicy zobaczą nowe nazwy i godziny:`;
+    panel = {
+      texts: [
+        `Szkic wersji ${schedule.version}. Pracownicy widzą wersję ${current.version} do czasu zatwierdzenia.`,
+        "Wskazania liczą się na bieżących zmianach, etatach i nieobecnościach, więc mogą się różnić od zatwierdzonej wersji.",
+        // The list of the changed shifts follows the texts.
+        ...(shiftChanges.length > 0 ? [changesIntro] : []),
+      ],
+      links: [linkTo(current)],
+      action: "discard",
+    };
+  }
+}
 
 // The grid lists the names of the employees and the kinds of their absences: no cache may keep this page.
 Astro.response.headers.set("Cache-Control", "no-store");
@@ -99,6 +174,7 @@ Astro.response.headers.set("Cache-Control", "no-store");
       <div class="mb-3">
         <p class="text-lg font-semibold text-white">{formatPeriod(schedule.startDate)}</p>
         {schedule.label && <p class="break-words text-blue-100/80">{schedule.label}</p>}
+        {versions.length > 1 && <p class="text-sm text-blue-100/80">{`Wersja ${schedule.version}`}</p>}
       </div>
       <div class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         {banner === null && (
@@ -118,6 +194,41 @@ Astro.response.headers.set("Cache-Control", "no-store");
         <p class="mb-3 rounded-xl border border-emerald-300/30 bg-emerald-300/10 px-4 py-3 text-sm font-semibold break-words text-emerald-100">
           {banner}
         </p>
+      )}
+      {panel && (
+        <section
+          aria-label="Wersje grafiku"
+          data-version-panel
+          class="mb-3 space-y-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm break-words text-blue-100/80"
+        >
+          {panel.texts.map((text) => (
+            <p>{text}</p>
+          ))}
+          {shiftChanges.length > 0 && (
+            <ul class="list-disc space-y-1 pl-5">
+              {shiftChanges.map((change) => (
+                <li>{change}</li>
+              ))}
+            </ul>
+          )}
+          {panel.links.length > 0 && (
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {panel.links.map((link) => (
+                <a
+                  href={link.href}
+                  class="py-1 text-purple-300 transition-colors hover:text-purple-100 hover:underline"
+                >
+                  {link.text}
+                </a>
+              ))}
+            </div>
+          )}
+          {panel.action && (
+            <div>
+              <VersionActions scheduleId={schedule.id} version={schedule.version} action={panel.action} client:load />
+            </div>
+          )}
+        </section>
       )}
       <ScheduleNotice approved={banner !== null} />
 
