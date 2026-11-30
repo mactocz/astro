@@ -54,7 +54,7 @@ Planista (kierownik zespołu z pracą zmianową) traci wiele godzin na ręczne u
 | S-09 | schedule-generation         | wygenerować propozycję grafiku bez nadpisywania wpisów ręcznych   | S-05, S-07, F-02 | FR-009, FR-011, US-01                         | done        |
 | S-10 | employee-invitation         | zaprosić pracownika e-mailem; pracownik ustawia hasło z linku     | F-01, S-01    | FR-001, FR-002                                   | done |
 | S-11 | employee-own-schedule       | (pracownik) zalogować się i zobaczyć własne zmiany na telefonie   | S-10, S-08    | FR-014                                           | in-progress |
-| S-12 | schedule-new-version        | utworzyć nową wersję zatwierdzonego grafiku                       | S-08, S-11    | FR-021                                           | planning |
+| S-12 | schedule-new-version        | utworzyć nową wersję zatwierdzonego grafiku                       | S-08, S-11    | FR-021                                           | in-progress |
 | S-13 | employee-absence-report     | zgłosić nieobecność inną niż urlop; widoczność wzajemna           | S-07, S-11    | FR-004, FR-005, FR-014                           | proposed |
 | S-14 | vacation-request            | (pracownik) złożyć wniosek urlopowy i widzieć jego status         | S-07, S-11    | FR-006, FR-014                                   | proposed |
 | S-15 | vacation-decision           | zaakceptować lub odrzucić wniosek urlopowy z wpływem na grafik    | S-14          | FR-007, US-01                                    | proposed |
@@ -266,7 +266,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Blockers:** —
 - **Unknowns:** —
 - **Risk:** Wersjonowanie zmienia to, co widzi pracownik, więc idzie po S-11; historia starszych wersji zostaje widoczna tylko dla planisty.
-- **Status:** planning
+- **Status:** in-progress
 
 ### S-13: Zgłaszanie nieobecności przez pracownika
 

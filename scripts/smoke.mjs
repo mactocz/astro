@@ -42,10 +42,15 @@
 // else, tells an account with no linked row and the planner why it shows none, and stays closed to an account without a
 // role and an anonymous visitor, that an employee is sent to that page (by the sign-in, by the answer of the set-password
 // route and by the start page, with a link to it on the page of a denial) while everyone else goes where they did before,
-// and that public registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own
-// accounts, employee, shift and schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and
-// the app under test must read the same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation
-// route reads it from there. Values come from `supabase status -o env`.
+// that a new version of a schedule is made only by the function create_schedule_version, as a copy of the current
+// approved one with the sources of its assignments and at most one draft in a series, and dropped only by the function
+// discard_schedule_version while it is a draft, that no session writes the series or the number of a version and its start
+// date stays, that my_schedule gives each series from its current version only (one row without a shift for a person it no
+// longer has on its roster) while the list view marks the older ones as superseded, and that public registration stays
+// closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts, employee, shift and
+// schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and the app under test must read the
+// same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation route reads it from there. Values
+// come from `supabase status -o env`.
 // Run against a live server:
 //   BASE_URL=http://localhost:4321 SUPABASE_URL=<API_URL> SUPABASE_KEY=<ANON_KEY> SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> \
 //     node scripts/smoke.mjs
@@ -1080,9 +1085,12 @@ const SUMMARY_COLUMNS = [
   "label",
   "start_date",
   "status",
+  "superseded",
   "total_required",
+  "version",
 ];
-// Exactly one row for a draft, with exactly the eight columns of the view; the counts are numbers, compared strictly.
+// Exactly one row for a draft, with exactly the ten columns of the view; the counts are numbers, compared strictly. Every
+// schedule read this way is the first version of its series, which nothing has superseded.
 const isScheduleSummary = (id, expected) => (rows) =>
   Array.isArray(rows) &&
   rows.length === 1 &&
@@ -1094,7 +1102,9 @@ const isScheduleSummary = (id, expected) => (rows) =>
   rows[0].employee_count === expected().employeeCount &&
   rows[0].total_required === expected().totalRequired &&
   rows[0].status === "draft" &&
-  rows[0].approved_at === null;
+  rows[0].approved_at === null &&
+  rows[0].version === 1 &&
+  rows[0].superseded === false;
 // The rows of a read ordered newest first (start date, then creation time, both descending), cut at `limit`: exactly that
 // many rows (the steps that use it know that more schedules exist), each not newer than the one before it.
 const isNewestFirst = (limit) => (rows) =>
@@ -1117,7 +1127,7 @@ const plannerReadsSummary = (name, id, expected, what) => [
   {
     status: 200,
     check: isScheduleSummary(id, expected),
-    describe: `one row with the eight columns of the view, for ${what}`,
+    describe: `one row with the ten columns of the view, for ${what}`,
   },
 ];
 
@@ -6702,7 +6712,8 @@ const plannerBuildsMySchedule = (key) => [
 ];
 
 // What my_schedule gives for some schedules of the fixture: a row for each shift of `own`, or one row with nulls for a
-// schedule where that person has none. The rows come in no promised order, and approved_at is compared as an instant.
+// schedule where that person has none. The rows come in no promised order, and approved_at is compared as an instant. Each
+// schedule here is the only version of its series and has `own` on its roster, so changed is false and on_roster true.
 const MY_SCHEDULE_COLUMNS = [
   "schedule_id",
   "start_date",
@@ -6711,13 +6722,21 @@ const MY_SCHEDULE_COLUMNS = [
   "shift_name",
   "start_minute",
   "end_minute",
+  "changed",
+  "on_roster",
 ];
 const myRowKey = (row) =>
   JSON.stringify(
     MY_SCHEDULE_COLUMNS.map((column) => (column === "approved_at" ? Date.parse(row[column]) : row[column])),
   );
 const myExpectedRows = (key) => {
-  const header = { schedule_id: myScheduleIds[key], start_date: myStartDate(key), approved_at: myApprovalTimes[key] };
+  const header = {
+    schedule_id: myScheduleIds[key],
+    start_date: myStartDate(key),
+    approved_at: myApprovalTimes[key],
+    changed: false,
+    on_roster: true,
+  };
   const own = mySchedules[key].assignments.filter(([, , who]) => who === "own");
   return own.length === 0
     ? [{ ...header, day_offset: null, shift_name: null, start_minute: null, end_minute: null }]
@@ -6964,6 +6983,479 @@ const myEmptyScheduleSteps = [
     "no-store",
   ),
   signOut(employee),
+];
+
+// Schedule versions (S-12) in the database, on a fixture of its own that is meant for the steps of the version routes and
+// pages as well, with the rows `own` and `other` of the own-schedule fixture above. Its weeks start after every week of
+// that fixture, so the p_since of the first of them leaves the other fixture out of my_schedule. The schedules:
+//   R  version 1 approved with `own` and `other` (one entry generated, the shift `first` in this version only), version 2
+//      approved without `own`
+//   X  on the same days as R, a schedule of its own, approved with `own`
+//   C  versions 1 and 2 approved with `own`, on a shift of the dictionary of its own (`evening`)
+//   D  an original draft with `own` on its roster
+// The versions of a schedule share its label (the function copies it). The steps leave this state behind, with no draft on
+// R or C. They need no sign-in to the app: they send the bearer tokens of earlier steps straight to PostgREST.
+const verShifts = {
+  morning: { name: `Smoke-${runId}-ver-morning`, start_minute: 360, end_minute: 840 },
+  first: { name: `Smoke-${runId}-ver-first`, start_minute: 840, end_minute: 1320 },
+  evening: { name: `Smoke-${runId}-ver-evening`, start_minute: 1020, end_minute: 1380 },
+};
+const verShiftIds = {};
+// Counts days from today.
+const verStarts = { R: 42, X: 42, C: 56, D: 70 };
+// What each version holds, by schedule and number; an assignment is [shift, day offset, person, source].
+const verVersions = {
+  R1: {
+    schedule: "R",
+    version: 1,
+    roster: ["own", "other"],
+    assignments: [
+      ["morning", 0, "own", "manual"],
+      ["morning", 1, "other", "generated"],
+      ["first", 2, "own", "manual"],
+    ],
+  },
+  // Version 1 without `own`, as the planner saves the copy.
+  R2: { schedule: "R", version: 2, roster: ["other"], assignments: [["morning", 1, "other", "generated"]] },
+  X1: { schedule: "X", version: 1, roster: ["own"], assignments: [["morning", 3, "own", "manual"]] },
+  C1: { schedule: "C", version: 1, roster: ["own"], assignments: [["evening", 0, "own", "manual"]] },
+  // The copy, approved as it is.
+  C2: { schedule: "C", version: 2, roster: ["own"], assignments: [["evening", 0, "own", "manual"]] },
+  D1: { schedule: "D", version: 1, roster: ["own"], assignments: [["morning", 4, "own", "manual"]] },
+};
+const verIds = {};
+const verApprovalTimes = {};
+const verLabel = (key) => `Smoke-${runId}-ver-${verVersions[key].schedule}`;
+const verStartDate = (key) => daysFromMyToday(verStarts[verVersions[key].schedule]);
+const verRunSchedules = `?label=like.Smoke-${runId}-ver-*`;
+
+// Every assignment of the fixture is in a cell of its own, which needs one person.
+const verState = (key) => ({
+  startDate: verStartDate(key),
+  label: verLabel(key),
+  staffing: verVersions[key].assignments.map(([shift, dayOffset]) => ({
+    shiftId: verShiftIds[shift],
+    dayOffset,
+    requiredCount: 1,
+  })),
+  employeeIds: verVersions[key].roster.map((who) => myPeople[who].id()),
+});
+const verAssignments = (key) =>
+  verVersions[key].assignments.map(([shift, dayOffset, who, source]) => ({
+    shiftId: verShiftIds[shift],
+    dayOffset,
+    employeeId: myPeople[who].id(),
+    source,
+  }));
+// The arguments of approve_schedule for one version of the fixture. As in myApprovalArgs, no findings are handed over, no
+// absence belongs to it and zeros do for the hours.
+const verApprovalArgs = (key) => {
+  const { startDate, staffing, employeeIds } = verState(key);
+  const { roster, assignments } = verVersions[key];
+  return {
+    p_schedule_id: verIds[key],
+    p_inputs: {
+      startDate,
+      staffing,
+      employeeIds,
+      assignments: verAssignments(key).map(({ shiftId, dayOffset, employeeId }) => ({
+        shiftId,
+        dayOffset,
+        employeeId,
+      })),
+      // The shifts of the staffing, each once.
+      shifts: [...new Set(assignments.map(([shift]) => shift))].map((shift) => ({
+        id: verShiftIds[shift],
+        name: verShifts[shift].name,
+        startMinute: verShifts[shift].start_minute,
+        endMinute: verShifts[shift].end_minute,
+      })),
+      employees: roster.map((who) => ({ id: myPeople[who].id(), name: myPeople[who].name, fte: myFte })),
+      absences: [],
+    },
+    p_violations: [],
+    p_confirmed_keys: [],
+    p_workload: employeeIds.map((employeeId) => ({ employeeId, workedMinutes: 0, normMinutes: 0 })),
+  };
+};
+
+// An original schedule of the fixture: saved through save_schedule, with the assignments written with their source.
+const plannerBuildsVersion = (key) => [
+  [
+    `${planner.label}: rpc save_schedule creates schedule ${verVersions[key].schedule} of the version steps`,
+    async () => {
+      const result = await rpc("save_schedule", await accessToken(planner), saveScheduleArgs(verState(key)));
+      verIds[key] = parseJson(result.body);
+      return result;
+    },
+    { status: 200, check: isUuidText, describe: "the id of the new schedule" },
+  ],
+  [
+    `${planner.label}: schedule_assignments insert of the assignments of ${key} of the version steps`,
+    async () =>
+      assignmentsTable("POST", {
+        token: await accessToken(planner),
+        body: verAssignments(key).map(({ shiftId, dayOffset, employeeId, source }) => ({
+          schedule_id: verIds[key],
+          shift_id: shiftId,
+          day_offset: dayOffset,
+          employee_id: employeeId,
+          source,
+        })),
+      }),
+    { status: 201 },
+  ],
+];
+const plannerApprovesVersion = (key) => [
+  `${planner.label}: rpc approve_schedule approves ${key} of the version steps`,
+  async () => {
+    const result = await rpc("approve_schedule", await accessToken(planner), verApprovalArgs(key));
+    verApprovalTimes[key] = parseJson(result.body);
+    return result;
+  },
+  {
+    status: 200,
+    check: (time) => typeof time === "string" && !Number.isNaN(Date.parse(time)),
+    describe: "the time of the approval",
+  },
+];
+
+// A call of create_schedule_version or discard_schedule_version; both take the id of a schedule (`id` is a function).
+const callsVersionFunction = (actor, name, what, id, expected) => [
+  `${actor.label}: rpc ${name} ${what}`,
+  async () => rpc(name, actor === anonymous ? undefined : await accessToken(actor), { p_schedule_id: id() }),
+  expected,
+];
+const plannerCreatesVersion = (what, sourceKey, newKey) => [
+  `${planner.label}: rpc create_schedule_version ${what}`,
+  async () => {
+    const result = await rpc("create_schedule_version", await accessToken(planner), {
+      p_schedule_id: verIds[sourceKey],
+    });
+    verIds[newKey] = parseJson(result.body);
+    return result;
+  },
+  { status: 200, check: (id) => isUuidText(id) && id !== verIds[sourceKey], describe: "the id of the new draft" },
+];
+const versionCreatorRefused = refusedWith(403, "42501", "Only a planner can create a schedule version");
+const versionDiscarderRefused = refusedWith(403, "42501", "Only a planner can discard a schedule version");
+const notCurrentVersion = refusedWith(412, "PT412", "Not the current version of the schedule");
+const versionDraftExists = (draftId) => ({
+  status: 409,
+  check: (error) =>
+    error.code === "PT409" && error.message === "A draft version exists already" && error.details === draftId(),
+  describe:
+    "an error with the code PT409, the message A draft version exists already and the id of the draft in details",
+});
+
+// The rows of `schedules` of the fixture: exactly the versions of `expected` ([key, status]), each with its number, start
+// date and label; the versions of one schedule share a series, and each schedule (R and X, on the same days, too) has a
+// series of its own: there are as many pairs of label and series as there are labels and as there are series.
+const hasOneSeriesEach = (rows) => {
+  const labels = new Set(rows.map((row) => row.label));
+  const series = new Set(rows.map((row) => row.series_id));
+  const pairs = new Set(rows.map((row) => `${row.label} ${row.series_id}`));
+  return pairs.size === labels.size && pairs.size === series.size && rows.every((row) => isUuidText(row.series_id));
+};
+const plannerReadsVersionHeaders = (name, expected) => [
+  `${planner.label}: schedules read ${name}`,
+  async () => schedulesTable("GET", { token: await accessToken(planner), query: verRunSchedules }),
+  {
+    status: 200,
+    check: (rows) =>
+      sameItems(
+        rows.map((row) => JSON.stringify([row.id, row.version, row.status, row.start_date, row.label])),
+        expected.map(([key, status]) =>
+          JSON.stringify([verIds[key], verVersions[key].version, status, verStartDate(key), verLabel(key)]),
+        ),
+      ) && hasOneSeriesEach(rows),
+    describe: `exactly ${expected.map(([key, status]) => `${key} (${status})`).join(", ")}, one series for each schedule`,
+  },
+];
+// The view the schedule list reads: exactly the versions of `expected` ([key, status, superseded]).
+const plannerReadsVersionSummaries = (name, expected) => [
+  `${planner.label}: schedule_summaries read ${name}`,
+  async () => scheduleSummariesTable("GET", { token: await accessToken(planner), query: verRunSchedules }),
+  {
+    status: 200,
+    check: (rows) =>
+      rows.every((row) => sameItems(Object.keys(row), SUMMARY_COLUMNS)) &&
+      sameItems(
+        rows.map((row) => JSON.stringify([row.id, row.version, row.status, row.superseded])),
+        expected.map(([key, status, superseded]) =>
+          JSON.stringify([verIds[key], verVersions[key].version, status, superseded]),
+        ),
+      ),
+    describe: expected
+      .map(([key, status, superseded]) => `${key} ${status}${superseded ? " superseded" : ""}`)
+      .join(", "),
+  },
+];
+// The assignments of the version `key` are those of `content`, each with its source.
+const verAssignmentKey = (shiftId, dayOffset, employeeId, source) =>
+  JSON.stringify([shiftId, dayOffset, employeeId, source]);
+const plannerReadsVersionAssignments = (name, key, content) => [
+  `${planner.label}: schedule_assignments read ${name}`,
+  async () => assignmentsTable("GET", { token: await accessToken(planner), query: `?schedule_id=eq.${verIds[key]}` }),
+  {
+    status: 200,
+    check: (rows) =>
+      sameItems(
+        rows.map((row) => verAssignmentKey(row.shift_id, row.day_offset, row.employee_id, row.source)),
+        verAssignments(content).map(({ shiftId, dayOffset, employeeId, source }) =>
+          verAssignmentKey(shiftId, dayOffset, employeeId, source),
+        ),
+      ),
+    describe: `exactly the assignments of ${content}, each with its source`,
+  },
+];
+// The header, cells, people and assignments of the version `key`, which must be those of `content`.
+const plannerReadsVersion = (name, key, content) => [
+  ...plannerReadsSchedule(
+    name,
+    () => verState(content),
+    `${content} of the version steps`,
+    () => verIds[key],
+  ),
+  plannerReadsVersionAssignments(name, key, content),
+];
+
+// What my_schedule gives `own` for the versions `keys`: a row for each of their shifts, or one row with nulls for a
+// version without any, which for R2 is a version that does not have them on its roster.
+const verExpectedRows = (key) => {
+  const { version, roster, assignments } = verVersions[key];
+  const own = assignments
+    .filter(([, , who]) => who === "own")
+    .map(([shift, dayOffset]) => ({
+      day_offset: dayOffset,
+      shift_name: verShifts[shift].name,
+      start_minute: verShifts[shift].start_minute,
+      end_minute: verShifts[shift].end_minute,
+    }));
+  const shifts = own.length > 0 ? own : [{ day_offset: null, shift_name: null, start_minute: null, end_minute: null }];
+  return shifts.map((shift) => ({
+    schedule_id: verIds[key],
+    start_date: verStartDate(key),
+    approved_at: verApprovalTimes[key],
+    ...shift,
+    changed: version >= 2,
+    on_roster: roster.includes("own"),
+  }));
+};
+// From the first day of R and X, the earliest of the fixture.
+const employeeReadsVersions = (what, keys) => [
+  `${employee.label}: rpc my_schedule ${what}`,
+  async () => rpc("my_schedule", await accessToken(employee), { p_since: verStartDate("R1") }),
+  {
+    status: 200,
+    check: (rows) =>
+      rows.every((row) => sameItems(Object.keys(row), MY_SCHEDULE_COLUMNS)) &&
+      sameItems(rows.map(myRowKey), keys.flatMap(verExpectedRows).map(myRowKey)),
+    describe: `exactly the rows of ${keys.join(", ")}`,
+  },
+];
+
+// Writes of the two columns of a version, which no session has the grant for. The first two aim at the draft R2, which
+// the update policy would let through.
+const plannerWritesVersionColumn = (what, method, build) => [
+  `${planner.label}: schedules ${what} is rejected`,
+  async () => schedulesTable(method, { token: await accessToken(planner), ...build() }),
+  tableDenied("schedules"),
+];
+
+const versionDatabaseSteps = [
+  ...Object.entries(verShifts).map(([key, shift]) =>
+    plannerInsertsShiftRow(`the ${key} shift of the version steps`, shift, (id) => (verShiftIds[key] = id)),
+  ),
+  ...["R1", "X1", "C1", "D1"].flatMap(plannerBuildsVersion),
+  ...["R1", "X1", "C1"].map(plannerApprovesVersion),
+
+  // Only a planner makes a version, and only from the current one; none of these calls leaves a schedule behind.
+  ...[employee, noRole].map((actor) =>
+    callsVersionFunction(actor, "create_schedule_version", "is rejected", () => verIds.R1, versionCreatorRefused),
+  ),
+  callsVersionFunction(
+    anonymous,
+    "create_schedule_version",
+    "is rejected",
+    () => verIds.R1,
+    anonymousFunctionDenied("create_schedule_version"),
+  ),
+  callsVersionFunction(
+    planner,
+    "create_schedule_version",
+    "of an unknown schedule is not found",
+    () => unknownScheduleId,
+    scheduleHidden,
+  ),
+  callsVersionFunction(
+    planner,
+    "create_schedule_version",
+    "from the draft D is rejected",
+    () => verIds.D1,
+    notCurrentVersion,
+  ),
+  plannerReadsVersionHeaders("finds no version after the refused calls", [
+    ["R1", "approved"],
+    ["X1", "approved"],
+    ["C1", "approved"],
+    ["D1", "draft"],
+  ]),
+
+  // The copy: the same days, label, series, cells, people and assignments, with their sources, as a draft of version 2.
+  plannerCreatesVersion("from R makes version 2", "R1", "R2"),
+  plannerReadsVersionHeaders("shows the draft of R as version 2 of its series", [
+    ["R1", "approved"],
+    ["R2", "draft"],
+    ["X1", "approved"],
+    ["C1", "approved"],
+    ["D1", "draft"],
+  ]),
+  ...plannerReadsVersion("of the copy of R", "R2", "R1"),
+  plannerReadsVersionSummaries("shows no version superseded while R has only a draft above version 1", [
+    ["R1", "approved", false],
+    ["R2", "draft", false],
+    ["X1", "approved", false],
+    ["C1", "approved", false],
+    ["D1", "draft", false],
+  ]),
+  callsVersionFunction(
+    planner,
+    "create_schedule_version",
+    "from R a second time is rejected with the id of the draft",
+    () => verIds.R1,
+    versionDraftExists(() => verIds.R2),
+  ),
+
+  plannerWritesVersionColumn("update of series_id", "PATCH", () => ({
+    query: `?id=eq.${verIds.R2}`,
+    body: { series_id: unknownScheduleId },
+  })),
+  plannerWritesVersionColumn("update of version", "PATCH", () => ({
+    query: `?id=eq.${verIds.R2}`,
+    body: { version: 3 },
+  })),
+  plannerWritesVersionColumn("insert with a series_id", "POST", () => ({
+    body: { start_date: verStartDate("R1"), label: `${verLabel("R1")}-series`, series_id: unknownScheduleId },
+  })),
+  plannerWritesVersionColumn("insert with a version", "POST", () => ({
+    body: { start_date: verStartDate("R1"), label: `${verLabel("R1")}-version`, version: 2 },
+  })),
+
+  // The start date of a version stays: the save that would also drop a person and cells changes nothing. With the date of
+  // the draft the same save goes through.
+  [
+    `${planner.label}: rpc save_schedule moving the start date of the draft of R is rejected`,
+    async () =>
+      rpc(
+        "save_schedule",
+        await accessToken(planner),
+        saveScheduleArgs({ ...verState("R2"), startDate: daysFromMyToday(verStarts.R + 1) }, verIds.R2, true),
+      ),
+    refusedWith(422, "PT422", "schedules: the start date of a version cannot change"),
+  ],
+  plannerReadsVersionHeaders("is unchanged after the refused writes to the draft of R", [
+    ["R1", "approved"],
+    ["R2", "draft"],
+    ["X1", "approved"],
+    ["C1", "approved"],
+    ["D1", "draft"],
+  ]),
+  ...plannerReadsVersion("of the draft of R after the refused writes", "R2", "R1"),
+  [
+    `${planner.label}: rpc save_schedule takes the employee off the draft of R`,
+    async () => rpc("save_schedule", await accessToken(planner), saveScheduleArgs(verState("R2"), verIds.R2, true)),
+    { status: 200, check: (id) => id === verIds.R2, describe: "the id of the same schedule" },
+  ],
+  ...plannerReadsVersion("of the corrected draft of R", "R2", "R2"),
+  employeeReadsVersions("while R has a draft still gives version 1", ["R1", "X1", "C1"]),
+
+  // Only a version that is still a draft can be dropped, and only by a planner.
+  ...[employee, noRole].map((actor) =>
+    callsVersionFunction(
+      actor,
+      "discard_schedule_version",
+      "of the draft of R is rejected",
+      () => verIds.R2,
+      versionDiscarderRefused,
+    ),
+  ),
+  callsVersionFunction(
+    anonymous,
+    "discard_schedule_version",
+    "of the draft of R is rejected",
+    () => verIds.R2,
+    anonymousFunctionDenied("discard_schedule_version"),
+  ),
+  callsVersionFunction(
+    planner,
+    "discard_schedule_version",
+    "of an unknown schedule is not found",
+    () => unknownScheduleId,
+    scheduleHidden,
+  ),
+  callsVersionFunction(
+    planner,
+    "discard_schedule_version",
+    "of the original draft D is rejected",
+    () => verIds.D1,
+    refusedWith(422, "PT422", "Only a new version can be discarded"),
+  ),
+  callsVersionFunction(
+    planner,
+    "discard_schedule_version",
+    "of the approved version 1 of R is rejected",
+    () => verIds.R1,
+    alreadyApproved,
+  ),
+
+  // A discarded draft leaves no row, the version it copied stays, and the next draft gets the same number.
+  plannerCreatesVersion("from C makes version 2", "C1", "C2"),
+  ...plannerReadsVersion("of the copy of C", "C2", "C1"),
+  callsVersionFunction(planner, "discard_schedule_version", "drops the draft of C", () => verIds.C2, {
+    status: 204,
+  }),
+  ...["schedules", "schedule_staffing", "schedule_employees", "schedule_assignments"].map((table) => [
+    `${planner.label}: ${table} read finds no row of the discarded draft of C`,
+    async () =>
+      restTable(table, "GET", {
+        token: await accessToken(planner),
+        query: `?${table === "schedules" ? "id" : "schedule_id"}=eq.${verIds.C2}`,
+      }),
+    { status: 200, check: isEmptyList, describe: "an empty list" },
+  ]),
+  ...plannerReadsVersion("of version 1 of C after the discard", "C1", "C1"),
+  plannerCreatesVersion("from C again makes a new draft", "C1", "C2"),
+
+  plannerApprovesVersion("R2"),
+  plannerApprovesVersion("C2"),
+  callsVersionFunction(
+    planner,
+    "create_schedule_version",
+    "from the superseded version 1 of R is rejected",
+    () => verIds.R1,
+    notCurrentVersion,
+  ),
+
+  // The employee gets the current version of each series: R2 left them out, so it is one row without a shift and nothing
+  // of version 1; C2 is marked as changed; X is untouched by R, and the draft D stays out.
+  employeeReadsVersions("gives each series from its current version only", ["R2", "X1", "C2"]),
+  plannerReadsVersionHeaders("shows the fixture of the version steps in its final state", [
+    ["R1", "approved"],
+    ["R2", "approved"],
+    ["X1", "approved"],
+    ["C1", "approved"],
+    ["C2", "approved"],
+    ["D1", "draft"],
+  ]),
+  plannerReadsVersionSummaries("marks the older versions as superseded", [
+    ["R1", "approved", true],
+    ["R2", "approved", false],
+    ["X1", "approved", false],
+    ["C1", "approved", true],
+    ["C2", "approved", false],
+    ["D1", "draft", false],
+  ]),
 ];
 
 const steps = [
@@ -9800,6 +10292,8 @@ const steps = [
   // After every assertion about the order of the schedule list: these schedules start around the day of the run.
   ...myScheduleDatabaseSteps,
   ...mySchedulePageSteps,
+  // After the assertions about the pages of the employee, which must not see these schedules.
+  ...versionDatabaseSteps,
 
   // Always last: removes every account and row this and earlier runs left behind (the tables have no delete grant for the
   // API, so only the service-role key can), which keeps the next run from ending in a 409 and the app's lists as they
@@ -9818,7 +10312,12 @@ const steps = [
     () =>
       restTable(table, "GET", {
         key: SUPABASE_SERVICE_ROLE_KEY,
-        query: `?schedule_id=in.(${approvalScheduleId},${approveRouteScheduleId},${generateScheduleId})`,
+        query: `?schedule_id=in.(${[
+          approvalScheduleId,
+          approveRouteScheduleId,
+          generateScheduleId,
+          ...["R1", "R2", "X1", "C1", "C2"].map((key) => verIds[key]),
+        ].join(",")})`,
       }),
     { status: 200, check: isEmptyList, describe: "an empty list" },
   ]),
