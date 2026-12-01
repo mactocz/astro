@@ -470,9 +470,17 @@ więc nie ogranicza narastania wpisów w czasie.
      jak w „Decyzja o planie konta”;
    - testowe nieobecności usunąć jako planista.
 
-### Wynik
+### Wynik (wdrożone 2026-12-01)
 
-Do uzupełnienia po wdrożeniu.
+- PR #25 scalony 2026-12-01 (`c3f29e1`); `db push` i wdrożenie wykonane przez autora; wersji Workera nie zapisano.
+- Przepływ na produkcji (potwierdzenie autora): pracownik zgłasza i usuwa nieobecność, a planista widzi ją z
+  „Zgłoszona przez pracownika”. Osobno nie zapisano sprawdzenia przejęcia po zmianie dat, linku do zatwierdzonego
+  grafiku ani usunięcia testowych wpisów.
+- Czas CPU i wyniki z `wrangler tail`: p50 8,23 ms, p99 55,33 ms, bez `exceededCpu` i błędów 5xx. Wartości podane przez
+  autora; nie zapisano, których tras dotyczą ani liczby żądań. p99 przekracza limit 10 ms planu Workers Free ponad
+  pięciokrotnie i jest wyższe niż po S-12 (33,46 ms); bez `exceededCpu` zostajemy na tym planie. Wyzwalacz powrotu do
+  Paid jak w „Decyzja o planie konta”; pierwszym kandydatem do sprawdzenia przy `exceededCpu` są odczyty kolizji na
+  `/absences` (przegląd implementacji, F3).
 
 ### Wycofanie
 

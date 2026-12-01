@@ -520,6 +520,6 @@ Migracja jest addytywna: istniejące wiersze dostają `reported_by = planner`, a
 
 #### Manual
 
-- [ ] 5.4 Migracja zastosowana na hostowanym projekcie przed wdrożeniem Workera
-- [ ] 5.5 Na produkcji pracownik zgłasza i usuwa nieobecność, a planista widzi ją z oznaczeniem źródła
-- [ ] 5.6 Czas CPU nowych i zmienionych stron mieści się w limicie i jest zapisany w `deploy-plan.md`
+- [x] 5.4 Migracja zastosowana na hostowanym projekcie przed wdrożeniem Workera — c3f29e1
+- [x] 5.5 Na produkcji pracownik zgłasza i usuwa nieobecność, a planista widzi ją z oznaczeniem źródła — c3f29e1
+- [x] 5.6 Czas CPU nowych i zmienionych stron mieści się w limicie i jest zapisany w `deploy-plan.md` — c3f29e1
