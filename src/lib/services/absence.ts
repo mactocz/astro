@@ -17,8 +17,9 @@ const DATE_RANGE = `od ${SCHEDULE_MIN_DATE} do ${SCHEDULE_MAX_DATE}`;
 const EN_DASH = String.fromCharCode(0x2013);
 
 // One message per field, shown next to the form field and returned by the API. A start or an end that is not a date in
-// range gets the format message, and an end before the start (both being dates) is reported on `endDate`.
-const FIELD_ERRORS = {
+// range gets the format message, and an end before the start (both being dates) is reported on `endDate`. The report of an
+// employee (`own-absence.ts`) words its date fields with the same messages.
+export const ABSENCE_FIELD_ERRORS = {
   employeeId: "Wybierz pracownika.",
   type: "Wybierz rodzaj nieobecności: urlop, zwolnienie lekarskie (L4) albo inną nieobecność.",
   startDate: `Podaj poprawną datę początku nieobecności (RRRR-MM-DD, ${DATE_RANGE}).`,
@@ -93,7 +94,7 @@ function parseType(value: unknown): AbsenceType | undefined {
 }
 
 /** The string itself when it is a real `RRRR-MM-DD` date from 2020-01-01 to 2099-12-31 (already in canonical form). */
-function parseDate(value: unknown): string | undefined {
+export function parseAbsenceDate(value: unknown): string | undefined {
   return typeof value === "string" &&
     parseIsoDate(value) !== undefined &&
     compareText(value, SCHEDULE_MIN_DATE) >= 0 &&
@@ -115,8 +116,8 @@ export function validateAbsenceInput(
   const input = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
   const employeeId = parseEmployeeId(input.employeeId);
   const type = parseType(input.type);
-  const startDate = parseDate(input.startDate);
-  const endDate = parseDate(input.endDate);
+  const startDate = parseAbsenceDate(input.startDate);
+  const endDate = parseAbsenceDate(input.endDate);
   const endsBeforeStart = startDate !== undefined && endDate !== undefined && compareText(endDate, startDate) < 0;
 
   if (
@@ -128,18 +129,18 @@ export function validateAbsenceInput(
   ) {
     const errors: AbsenceFieldErrors = {};
     if (employeeId === undefined) {
-      errors.employeeId = FIELD_ERRORS.employeeId;
+      errors.employeeId = ABSENCE_FIELD_ERRORS.employeeId;
     }
     if (type === undefined) {
-      errors.type = FIELD_ERRORS.type;
+      errors.type = ABSENCE_FIELD_ERRORS.type;
     }
     if (startDate === undefined) {
-      errors.startDate = FIELD_ERRORS.startDate;
+      errors.startDate = ABSENCE_FIELD_ERRORS.startDate;
     }
     if (endDate === undefined) {
-      errors.endDate = FIELD_ERRORS.endDate;
+      errors.endDate = ABSENCE_FIELD_ERRORS.endDate;
     } else if (endsBeforeStart) {
-      errors.endDate = FIELD_ERRORS.endDateBeforeStart;
+      errors.endDate = ABSENCE_FIELD_ERRORS.endDateBeforeStart;
     }
     return { ok: false, errors };
   }

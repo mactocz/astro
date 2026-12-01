@@ -43,8 +43,12 @@
 // and an anonymous caller nothing, and is the one way in (the schedule tables stay closed to the employee), that the page
 // /my-schedule shows an employee exactly those weeks, down to the text of every day, in both views and nothing of anybody
 // else, tells an account with no linked row and the planner why it shows none, and stays closed to an account without a
-// role and an anonymous visitor, that an employee is sent to that page (by the sign-in, by the answer of the set-password
-// route and by the start page, with a link to it on the page of a denial) while everyone else goes where they did before,
+// role and an anonymous visitor, that the route /api/my-absences takes a report of the linked employee for their own row
+// only (whatever the body says), asks for a confirmation when it overlaps, words the limit of ten, removes only what the
+// database lets them remove and refuses everyone else, that the page /my-absences shows an employee their form and their
+// absences (a remove button only on a report that does not start before today) and nothing of anybody else, that an
+// employee is sent to /my-schedule (by the sign-in, by the answer of the set-password route and by the start page, with a
+// link to it on the page of a denial) while everyone else goes where they did before,
 // that a new version of a schedule is made only by the function create_schedule_version, as a copy of the current
 // approved one with the sources of its assignments and at most one draft in a series, and dropped only by the function
 // discard_schedule_version while it is a draft, that no session writes the series or the number of a version and its start
@@ -6974,15 +6978,18 @@ const myForbiddenTexts = () => [
   myPeriod("f"),
   "astro-island",
 ];
-// The whole page of an employee: exactly these cards in this order, and the one link, to the other view. `alsoForbidden`
-// gives texts that must not appear besides those above.
+// The way from the schedule page of a linked employee to the page of their absences (S-13).
+const MY_ABSENCES_LINK = ["/my-absences", "Moje nieobecności"];
+const hasMyAbsencesLink = (html) => linksOf(html).some((link) => link.href === "/my-absences");
+// The whole page of an employee: exactly these cards in this order, and two links, to the other view and then to their
+// absences. `alsoForbidden` gives texts that must not appear besides those above.
 const showsMyWeeks = (cards, link, alsoForbidden) => (html) =>
   sameList(textsOf(html, "h1"), ["Mój grafik"]) &&
   html.includes("Zatwierdzony grafik tygodniowy.") &&
   sameList(myCardsOf(html), cards()) &&
   sameList(
     linksOf(html).map(({ href, text }) => [href, text]),
-    [link],
+    [link, MY_ABSENCES_LINK],
   ) &&
   [...myForbiddenTexts(), ...alsoForbidden()].every((text) => !html.includes(text));
 const employeeVisitsMySchedule = (path, describe, cards, link, alsoForbidden = () => []) => [
@@ -7030,8 +7037,9 @@ const myEmptyScheduleSteps = [
     employee,
     "/my-schedule",
     200,
-    showsMyMessage("Nie masz bieżących ani przyszłych zatwierdzonych grafików."),
-    "that there is no current week",
+    (html) =>
+      showsMyMessage("Nie masz bieżących ani przyszłych zatwierdzonych grafików.")(html) && hasMyAbsencesLink(html),
+    "that there is no current week, with the link to their absences",
     "no-store",
   ),
   visitChecked(
@@ -8275,11 +8283,425 @@ const employeeReportDatabaseSteps = [
   ),
 ];
 
+// The employee's own absences through the app (S-13): the route /api/my-absences and the page /my-absences, which is read
+// from the HTML the server renders. The callers that are turned away (anonymous, without a role, the planner, and the
+// employee account before a row is linked to it) are tried in the sessions of the steps below. The linked employee follows
+// employeeReportDatabaseSteps in the same session, on the row `own`, which again holds the one entry of the planner alone
+// when these steps start and when they end. Far days are in 2090 and 2091; what is near today is removed again at once.
+const MY_ABSENCES_PLANNER_MESSAGE = "To jest strona pracownika. Nieobecności znajdziesz w panelu planisty.";
+const MY_TYPE_HINT = "Tutaj zgłaszasz zwolnienie lekarskie (L4) albo inną nieobecność; urlop uzgodnij z planistą.";
+const MY_DATE_HINT = "Możesz zgłosić nieobecność zaczynającą się najwcześniej dzisiaj. Wcześniejszą wpisze planista.";
+const MY_OWN_SOURCE = "Zgłoszona przez Ciebie";
+const MY_PLANNER_SOURCE = "Wpisana przez planistę";
+
+const myReport = (type, startDate, endDate = startDate) => ({ type, startDate, endDate });
+const farMyReport = myReport("sick_leave", "2091-05-04", "2091-05-06");
+const myReportRoute = (id) => `/api/my-absences?id=${id}`;
+const myAbsenceAnswer = { contentType: "application/json", cacheControl: "no-store" };
+const myAbsenceRefused = (status, error) => ({
+  ...myAbsenceAnswer,
+  status,
+  check: isOnlyError(error),
+  describe: `the error ${error} and nothing else`,
+});
+const postsMyAbsence = (actor, name, options, expected) => [
+  `${actor.label}: POST /api/my-absences ${name}`,
+  () => request(actor, "/api/my-absences", { method: "POST", ...options() }),
+  { ...myAbsenceAnswer, ...expected },
+];
+// `path` is a function, because the id in it is only known once an earlier step has run.
+const deletesMyAbsence = (actor, name, path, expected) => [
+  `${actor.label}: DELETE /api/my-absences ${name}`,
+  () => request(actor, path(), { method: "DELETE" }),
+  { ...myAbsenceAnswer, ...expected },
+];
+// Both methods for a caller that is turned away: a well-formed report of a far day and an id that nothing has.
+const refusedMyAbsenceCalls = (actor, status, error) => [
+  postsMyAbsence(actor, "of a well-formed report", () => ({ json: farMyReport }), myAbsenceRefused(status, error)),
+  deletesMyAbsence(actor, "of an unknown id", () => myReportRoute(unknownAbsenceId), myAbsenceRefused(status, error)),
+];
+// A page with a message in place of the form and the list.
+const showsMyAbsencesMessage = (message) => (html) =>
+  html.includes(message) && !html.includes("data-own-absence") && !html.includes("astro-island");
+
+// The 201 answer: { absence } on the row of the caller, approved and entered by the employee, with the days of `input`.
+const isMyApiAbsence = (input) => (body) =>
+  sameItems(Object.keys(body), ["absence"]) &&
+  sameItems(Object.keys(body.absence), ABSENCE_JSON_KEYS) &&
+  isUuidText(body.absence.id) &&
+  body.absence.employeeId === ownEmployeeId &&
+  body.absence.status === "approved" &&
+  body.absence.reportedBy === "employee" &&
+  body.absence.type === input.type &&
+  body.absence.startDate === input.startDate &&
+  body.absence.endDate === input.endDate;
+// A report that is stored; its id is kept under `key`, with those of the database steps. `extra` goes into the body beside
+// the report and must change nothing of what is stored.
+const employeeReportsThroughApp = (name, key, input, extra = () => ({})) => [
+  `${employee.label}: POST /api/my-absences ${name}`,
+  async () => {
+    const result = await request(employee, "/api/my-absences", { method: "POST", json: { ...input, ...extra() } });
+    const id = parseJson(result.body)?.absence?.id;
+    if (typeof id === "string") keepReportIds(key)([id]);
+    return result;
+  },
+  {
+    ...myAbsenceAnswer,
+    status: 201,
+    check: isMyApiAbsence(input),
+    describe: "{ absence }: approved, entered by the employee, on their own row",
+  },
+];
+// The row of the table that a stored report is.
+const storedMyReport = (key, { type, startDate, endDate }) => storedReport(key, reportBody(type, startDate, endDate));
+// The 409 of a report that overlaps: the absences it shares a day with, each with exactly these five fields.
+const refusedForOverlap = (entries) => ({
+  status: 409,
+  check: (body) =>
+    sameItems(Object.keys(body), ["error", "absences"]) &&
+    body.error === "absence_overlaps" &&
+    sameList(body.absences, entries),
+  describe: `the error absence_overlaps with ${entries.length} absence(s), latest start first`,
+});
+const entryOfPlanner = {
+  type: "vacation",
+  status: "approved",
+  reportedBy: "planner",
+  startDate: "2090-03-02",
+  endDate: "2090-03-06",
+};
+// Starts on the last day of the planner's entry, so the two share that one day.
+const overlappingMyReport = myReport("other", "2090-03-06", "2090-03-08");
+const entryOfOverlappingReport = {
+  type: "other",
+  status: "approved",
+  reportedBy: "employee",
+  startDate: "2090-03-06",
+  endDate: "2090-03-08",
+};
+const todayMyReport = myReport("other", myToday);
+
+const MY_REPORT_ERRORS = {
+  type: "Wybierz rodzaj nieobecności: zwolnienie lekarskie (L4) albo inną nieobecność.",
+  startDate: absenceMessages.startDate,
+  startDateBeforeToday:
+    "Data początku nie może być wcześniejsza niż dzisiaj. Wcześniejszą nieobecność wpisze planista.",
+  endDate: absenceMessages.endDate,
+  endDateBeforeStart: absenceMessages.endDateBeforeStart,
+};
+
+// "02.03–06.03.2090 (5 dni)", as the page writes the days of an absence.
+const myAbsenceDays = (start, end = start) => {
+  const withYear = (date) => `${myDayAndMonth(date)}.${date.slice(0, 4)}`;
+  const startText = start.slice(0, 4) === end.slice(0, 4) ? myDayAndMonth(start) : withYear(start);
+  const range = start === end ? withYear(start) : `${startText}${EN_DASH}${withYear(end)}`;
+  const count = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000 + 1;
+  return `${range} (${count === 1 ? "1 dzień" : `${count} dni`})`;
+};
+// A card of the page as it must be: the type, the days, the status, the source, and the button where it may be removed.
+const myAbsenceCard = (id, type, days, source, removable) => ({
+  id,
+  texts: [absenceTypeLabels[type], days, "Status: Zatwierdzona", source],
+  buttons: removable ? ["Usuń"] : [],
+});
+const myAbsenceCardsOf = (html) =>
+  elementsOf(html, "li")
+    .filter((item) => item.includes("data-own-absence="))
+    .map((item) => ({
+      id: attributeOf(tagsOf(item, "li")[0], "data-own-absence"),
+      texts: textsOf(item, "p"),
+      buttons: textsOf(item, "button"),
+    }));
+const plannerEntryCard = () =>
+  myAbsenceCard(ownAbsenceId, "vacation", myAbsenceDays("2090-03-02", "2090-03-06"), MY_PLANNER_SOURCE, false);
+const myReportCard = (key, { type, startDate, endDate }, removable) =>
+  myAbsenceCard(reportIds[key], type, myAbsenceDays(startDate, endDate), MY_OWN_SOURCE, removable);
+
+// The form: the two types and no third, and two dates that start today at the earliest.
+const offersMyReport = (html) => {
+  const select = elementsOf(html, "select").find(
+    (element) => attributeOf(tagsOf(element, "select")[0], "id") === "type",
+  );
+  return (
+    select !== undefined &&
+    sameList(
+      tagsOf(select, "option").map((tag) => attributeOf(tag, "value")),
+      ["", "sick_leave", "other"],
+    ) &&
+    ["startDate", "endDate"].every((id) => {
+      const input = inputById(html, id);
+      return input !== undefined && attributeOf(input, "type") === "date" && attributeOf(input, "min") === myToday;
+    }) &&
+    html.includes(MY_TYPE_HINT) &&
+    html.includes(MY_DATE_HINT)
+  );
+};
+// Nothing of anybody else: no name of the fixtures, no e-mail address but the caller's own (in the header of the page) and
+// no id of another person or of their absences.
+const showsNobodyElse = (html) =>
+  !html.includes("Smoke-") &&
+  [...html.matchAll(/[\w.+-]+@example\.com/gi)].every(([address]) => address.toLowerCase() === employee.email) &&
+  [noRoleEmployeeId, noRoleAbsenceId, requestedAbsenceId].every((id) => !html.includes(id));
+const employeeVisitsMyAbsences = (describe, cards) => [
+  `${employee.label}: GET /my-absences shows ${describe}`,
+  () => request(employee, "/my-absences"),
+  {
+    status: 200,
+    cacheControl: "no-store",
+    bodyCheck: (html) =>
+      sameList(textsOf(html, "h1"), ["Moje nieobecności"]) &&
+      offersMyReport(html) &&
+      sameList(myAbsenceCardsOf(html), cards()) &&
+      sameList(
+        linksOf(html).map(({ href, text }) => [href, text]),
+        [["/my-schedule", "Mój grafik"]],
+      ) &&
+      showsNobodyElse(html),
+    describe,
+    excerpt: (html) => JSON.stringify(myAbsenceCardsOf(html), null, 1),
+  },
+];
+
+// Rows near today that only the service role can write: a report that started yesterday, and entries of the planner that
+// ended on the first day the list still shows (365 days ago) and on the day before it.
+const runningReportBody = () => reportBody("sick_leave", daysFromMyToday(-1), daysFromMyToday(1));
+const listedOldBody = () => ({ ...reportBody("other", daysFromMyToday(-365)), reported_by: "planner" });
+const unlistedOldBody = () => ({ ...reportBody("other", daysFromMyToday(-366)), reported_by: "planner" });
+// Eight reports of one day each in June 2091: with the two the route steps stored, ten that have not ended.
+const eightReportBodies = () =>
+  Array.from({ length: 8 }, (_, index) => asReport(reportBody("other", `2091-06-0${index + 1}`)));
+
+const employeeReportRouteSteps = [
+  employeeVisitsMyAbsences("the form and the entry of the planner alone, with no button", () => [plannerEntryCard()]),
+
+  postsMyAbsence(employee, "with a form body", () => ({ form: farMyReport }), {
+    status: 415,
+    check: isUnsupportedMediaType,
+    describe: "the error unsupported_media_type",
+  }),
+  postsMyAbsence(employee, "with a body that is not JSON", () => ({ jsonText: "{" }), {
+    status: 400,
+    check: isInvalidJson,
+    describe: "the error invalid_json",
+  }),
+  postsMyAbsence(
+    employee,
+    "of an empty object",
+    () => ({ json: {} }),
+    refusesAbsence({
+      type: MY_REPORT_ERRORS.type,
+      startDate: MY_REPORT_ERRORS.startDate,
+      endDate: MY_REPORT_ERRORS.endDate,
+    }),
+  ),
+  postsMyAbsence(
+    employee,
+    "of a vacation",
+    () => ({ json: myReport("vacation", "2091-05-11") }),
+    refusesAbsence({ type: MY_REPORT_ERRORS.type }),
+  ),
+  postsMyAbsence(
+    employee,
+    "of a report that starts yesterday",
+    () => ({ json: myReport("sick_leave", daysFromMyToday(-1), myToday) }),
+    refusesAbsence({ startDate: MY_REPORT_ERRORS.startDateBeforeToday }),
+  ),
+  postsMyAbsence(
+    employee,
+    "of a report that ends before it starts",
+    () => ({ json: myReport("other", "2091-05-12", "2091-05-11") }),
+    refusesAbsence({ endDate: MY_REPORT_ERRORS.endDateBeforeStart }),
+  ),
+  deletesMyAbsence(employee, "without an id", () => "/api/my-absences", myAbsenceRefused(404, "not_found")),
+  deletesMyAbsence(
+    employee,
+    "of an id that is not a UUID",
+    () => myReportRoute("abc"),
+    myAbsenceRefused(404, "not_found"),
+  ),
+
+  // The person is the one of the session: another person, a status, a source and an id in the body change nothing.
+  employeeReportsThroughApp("stores a report, whatever else the body says", "routeFar", farMyReport, () => ({
+    employeeId: noRoleEmployeeId,
+    status: "rejected",
+    reportedBy: "planner",
+    id: unknownAbsenceId,
+  })),
+  plannerReadsOwnAbsences(
+    "shows the report on the row of the account",
+    isAbsences(() => [ownAbsence(), storedMyReport("routeFar", farMyReport)]),
+    "the planner's entry and the report",
+  ),
+  [
+    `${planner.label}: absences of the other row are unchanged after that report`,
+    async () =>
+      absencesTable("GET", { token: await accessToken(planner), query: `?employee_id=eq.${noRoleEmployeeId}` }),
+    { status: 200, check: isAbsences(() => [noRoleAbsence()]), describe: "exactly the absence that row had" },
+  ],
+
+  // A report that shares a day with an absence of the person is stored only with the confirmation.
+  postsMyAbsence(
+    employee,
+    "of a report that overlaps the entry of the planner",
+    () => ({ json: overlappingMyReport }),
+    refusedForOverlap([entryOfPlanner]),
+  ),
+  postsMyAbsence(
+    employee,
+    "of that report with a confirmation that is not the boolean true",
+    () => ({ json: { ...overlappingMyReport, confirmOverlap: "true" } }),
+    refusedForOverlap([entryOfPlanner]),
+  ),
+  plannerReadsOwnAbsences(
+    "shows nothing of the unconfirmed reports",
+    isAbsences(() => [ownAbsence(), storedMyReport("routeFar", farMyReport)]),
+    "the planner's entry and the first report",
+  ),
+  employeeReportsThroughApp(
+    "stores the overlapping report once confirmed",
+    "routeOverlap",
+    overlappingMyReport,
+    () => ({
+      confirmOverlap: true,
+    }),
+  ),
+  postsMyAbsence(
+    employee,
+    "of a day that two absences cover",
+    () => ({ json: myReport("sick_leave", "2090-03-06") }),
+    refusedForOverlap([entryOfOverlappingReport, entryOfPlanner]),
+  ),
+
+  // The cards, and which of them may be removed.
+  employeeReportsThroughApp("stores a report of today", "routeToday", todayMyReport),
+  serviceRoleInsertsAbsences(
+    "writes a report of the employee that runs since yesterday",
+    () => [asReport(runningReportBody())],
+    keepReportIds("running"),
+    "that report",
+  ),
+  serviceRoleInsertsAbsences(
+    "writes an entry that ended 365 days ago",
+    () => [listedOldBody()],
+    keepReportIds("listedOld"),
+    "that entry",
+  ),
+  serviceRoleInsertsAbsences(
+    "writes an entry that ended 366 days ago",
+    () => [unlistedOldBody()],
+    keepReportIds("unlistedOld"),
+    "that entry",
+  ),
+  employeeVisitsMyAbsences(
+    "every absence of the last 365 days and ahead, with a button only on a report that does not start before today",
+    () => [
+      myReportCard("routeFar", farMyReport, true),
+      myReportCard("routeOverlap", overlappingMyReport, true),
+      plannerEntryCard(),
+      myReportCard("routeToday", todayMyReport, true),
+      myReportCard("running", myReport("sick_leave", daysFromMyToday(-1), daysFromMyToday(1)), false),
+      myAbsenceCard(reportIds.listedOld, "other", myAbsenceDays(daysFromMyToday(-365)), MY_PLANNER_SOURCE, false),
+    ],
+  ),
+
+  // Removing.
+  deletesMyAbsence(employee, "removes the report of today", () => myReportRoute(reportIds.routeToday), {
+    status: 200,
+    check: (body) => body.ok === true && Object.keys(body).length === 1,
+    describe: "ok: true",
+  }),
+  ...[
+    ["of that report again", () => reportIds.routeToday],
+    ["of an id that nothing has", () => unknownAbsenceId],
+    ["of the absence of another person", () => noRoleAbsenceId],
+  ].map(([name, id]) =>
+    deletesMyAbsence(employee, `${name} answers like a removal`, () => myReportRoute(id()), {
+      status: 200,
+      check: (body) => body.ok === true && Object.keys(body).length === 1,
+      describe: "ok: true",
+    }),
+  ),
+  deletesMyAbsence(
+    employee,
+    "of the entry of the planner",
+    () => myReportRoute(ownAbsenceId),
+    myAbsenceRefused(409, "not_removable"),
+  ),
+  deletesMyAbsence(
+    employee,
+    "of the report that runs since yesterday",
+    () => myReportRoute(reportIds.running),
+    myAbsenceRefused(409, "not_removable"),
+  ),
+  [
+    `${planner.label}: absences of the other row are unchanged after those removals`,
+    async () =>
+      absencesTable("GET", { token: await accessToken(planner), query: `?employee_id=eq.${noRoleEmployeeId}` }),
+    { status: 200, check: isAbsences(() => [noRoleAbsence()]), describe: "exactly the absence that row had" },
+  ],
+  plannerReadsOwnAbsences(
+    "lacks the report of today alone",
+    isAbsences(() => [
+      ownAbsence(),
+      storedMyReport("routeFar", farMyReport),
+      storedMyReport("routeOverlap", overlappingMyReport),
+      storedReport("running", runningReportBody()),
+      storedAbsence(reportIds.listedOld, listedOldBody()),
+      storedAbsence(reportIds.unlistedOld, unlistedOldBody()),
+    ]),
+    "the planner's entries and the three reports that are left",
+  ),
+  serviceRoleRemovesAbsences(
+    "the report that runs since yesterday",
+    () => `?id=eq.${reportIds.running}`,
+    isAbsences(() => [storedReport("running", runningReportBody())]),
+  ),
+  serviceRoleRemovesAbsences(
+    "the two old entries",
+    () => `?id=in.(${reportIds.listedOld},${reportIds.unlistedOld})`,
+    isAbsences(() => [
+      storedAbsence(reportIds.listedOld, listedOldBody()),
+      storedAbsence(reportIds.unlistedOld, unlistedOldBody()),
+    ]),
+  ),
+
+  // The limit of ten reports that have not ended: the route words the refusal of the database.
+  serviceRoleInsertsAbsences(
+    "writes eight reports of the employee, which makes ten",
+    eightReportBodies,
+    keepReportIds(),
+    "the eight reports",
+  ),
+  postsMyAbsence(
+    employee,
+    "of an eleventh report",
+    () => ({ json: myReport("other", "2091-07-01") }),
+    myAbsenceRefused(429, "report_limit"),
+  ),
+  serviceRoleRemovesAbsences(
+    "the reports of the route steps",
+    ownReportsQuery,
+    isAbsencesLike(() => [
+      asReport(reportBody(farMyReport.type, farMyReport.startDate, farMyReport.endDate)),
+      asReport(reportBody(overlappingMyReport.type, overlappingMyReport.startDate, overlappingMyReport.endDate)),
+      ...eightReportBodies(),
+    ]),
+  ),
+  plannerReadsOwnAbsences(
+    "is as before the route steps",
+    isAbsences(() => [ownAbsence()]),
+    "the planner's entry alone",
+  ),
+  employeeVisitsMyAbsences("the entry of the planner alone again", () => [plannerEntryCard()]),
+];
+
 const steps = [
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/", 200),
   visit(anonymous, "/dashboard", 401),
   visit(anonymous, "/my-schedule", 401),
+  visit(anonymous, "/my-absences", 401),
+  ...refusedMyAbsenceCalls(anonymous, 401, "unauthenticated"),
   visit(anonymous, "/planner", 401),
   visit(anonymous, "/employees", 401),
   visit(anonymous, "/employees/new", 401),
@@ -8335,6 +8757,8 @@ const steps = [
   signIn(noRole, "aplikacja pod testem nie używa SUPABASE_URL (sprawdź .env i .dev.vars)"),
   visit(noRole, "/dashboard", 403),
   visit(noRole, "/my-schedule", 403),
+  visit(noRole, "/my-absences", 403),
+  ...refusedMyAbsenceCalls(noRole, 403, "forbidden"),
   visit(noRole, "/planner", 403),
   visit(noRole, "/schedules", 403),
   visit(noRole, "/schedules/new", 403),
@@ -8379,10 +8803,25 @@ const steps = [
     employee,
     "/my-schedule",
     200,
-    showsMyMessage(MY_NOT_LINKED_MESSAGE),
-    "that the account is linked to no employee, with no week",
+    (html) => showsMyMessage(MY_NOT_LINKED_MESSAGE)(html) && !hasMyAbsencesLink(html),
+    "that the account is linked to no employee, with no week and no link to absences",
     "no-store",
   ),
+  // Without a row there is nobody to report an absence for: the page says the same, and the route refuses both methods.
+  visitChecked(
+    employee,
+    "/my-absences",
+    200,
+    (html) =>
+      showsMyAbsencesMessage(MY_NOT_LINKED_MESSAGE)(html) &&
+      sameList(
+        linksOf(html).map(({ href }) => href),
+        ["/my-schedule"],
+      ),
+    "that the account is linked to no employee, with no form and no absence",
+    "no-store",
+  ),
+  ...refusedMyAbsenceCalls(employee, 409, "not_linked"),
   // The denial offers the employee the way back to their own page.
   visitChecked(
     employee,
@@ -8461,10 +8900,27 @@ const steps = [
     planner,
     "/my-schedule",
     200,
-    (html) => showsMyMessage(MY_PLANNER_MESSAGE)(html) && linksOf(html).some((link) => link.href === "/planner"),
+    (html) =>
+      showsMyMessage(MY_PLANNER_MESSAGE)(html) &&
+      linksOf(html).some((link) => link.href === "/planner") &&
+      !hasMyAbsencesLink(html),
     "that it is the employee's page, with a link to /planner and no week",
     "no-store",
   ),
+  visitChecked(
+    planner,
+    "/my-absences",
+    200,
+    (html) =>
+      showsMyAbsencesMessage(MY_ABSENCES_PLANNER_MESSAGE)(html) &&
+      sameList(
+        linksOf(html).map(({ href }) => href),
+        ["/planner"],
+      ),
+    "that it is the employee's page, with a link to /planner, no form and no absence",
+    "no-store",
+  ),
+  ...refusedMyAbsenceCalls(planner, 403, "forbidden"),
   visit(planner, "/planner", 200, "Pracownicy"),
   visit(planner, "/planner", 200, "Zmiany"),
   visit(planner, "/planner", 200, "Grafiki"),
@@ -11121,6 +11577,7 @@ const steps = [
   ...versionEmployeePageSteps,
   // After every page and database step that reads the absences of the row `own` or approves a schedule with its roster.
   ...employeeReportDatabaseSteps,
+  ...employeeReportRouteSteps,
   signOut(employee),
   signOut(planner),
 

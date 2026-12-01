@@ -460,29 +460,29 @@ Migracja jest addytywna: istniejące wiersze dostają `reported_by = planner`, a
 
 #### Automated
 
-- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
-- [x] 1.2 `npm test` przechodzi
-- [x] 1.3 `npm run lint` i `npx astro check` przechodzą
-- [x] 1.4 `npm run build` przechodzi
-- [x] 1.5 `npm run smoke` przechodzi z nowymi krokami bazy (lokalny stack i preview)
+- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local` — 8304b6f
+- [x] 1.2 `npm test` przechodzi — 8304b6f
+- [x] 1.3 `npm run lint` i `npx astro check` przechodzą — 8304b6f
+- [x] 1.4 `npm run build` przechodzi — 8304b6f
+- [x] 1.5 `npm run smoke` przechodzi z nowymi krokami bazy (lokalny stack i preview) — 8304b6f
 
 #### Manual
 
-- [x] 1.6 Nieobecności sprzed migracji w lokalnej bazie mają `reported_by = planner`, a strony planisty działają jak przed zmianą
+- [x] 1.6 Nieobecności sprzed migracji w lokalnej bazie mają `reported_by = planner`, a strony planisty działają jak przed zmianą — 8304b6f
 
 ### Phase 2: Zgłaszanie przez pracownika
 
 #### Automated
 
-- [ ] 2.1 `npm test` przechodzi
-- [ ] 2.2 `npm run lint` i `npx astro check` przechodzą
-- [ ] 2.3 `npm run build` przechodzi
-- [ ] 2.4 `npm run smoke` przechodzi z krokami trasy i strony pracownika
+- [x] 2.1 `npm test` przechodzi
+- [x] 2.2 `npm run lint` i `npx astro check` przechodzą
+- [x] 2.3 `npm run build` przechodzi
+- [x] 2.4 `npm run smoke` przechodzi z krokami trasy i strony pracownika
 
 #### Manual
 
-- [ ] 2.5 Na szerokości 360 px pracownik zgłasza L4, widzi ostrzeżenie przy nakładaniu, potwierdza i usuwa własne zgłoszenie; wpis planisty nie ma przycisku usuwania
-- [ ] 2.6 Zgłoszenie na dzień ze zmianą w szkicu daje u planisty od razu krytyczne wskazanie i obniżoną normę
+- [x] 2.5 Na szerokości 360 px pracownik zgłasza L4, widzi ostrzeżenie przy nakładaniu, potwierdza i usuwa własne zgłoszenie; wpis planisty nie ma przycisku usuwania
+- [x] 2.6 Zgłoszenie na dzień ze zmianą w szkicu daje u planisty od razu krytyczne wskazanie i obniżoną normę
 
 ### Phase 3: Źródło wpisu u planisty
 

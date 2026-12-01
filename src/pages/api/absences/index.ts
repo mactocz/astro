@@ -32,5 +32,6 @@ export const POST: APIRoute = async (context) => {
   if (result.error === "unknown_reference") {
     return jsonResponse(422, { error: "unknown_reference" });
   }
+  // `limit_reached` ends here too: the limit is on the reports of employees, so a planner never gets it.
   return jsonResponse(500, { error: "failed" });
 };
