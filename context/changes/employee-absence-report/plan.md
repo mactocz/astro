@@ -474,28 +474,28 @@ Migracja jest addytywna: istniejące wiersze dostają `reported_by = planner`, a
 
 #### Automated
 
-- [x] 2.1 `npm test` przechodzi
-- [x] 2.2 `npm run lint` i `npx astro check` przechodzą
-- [x] 2.3 `npm run build` przechodzi
-- [x] 2.4 `npm run smoke` przechodzi z krokami trasy i strony pracownika
+- [x] 2.1 `npm test` przechodzi — e97957e
+- [x] 2.2 `npm run lint` i `npx astro check` przechodzą — e97957e
+- [x] 2.3 `npm run build` przechodzi — e97957e
+- [x] 2.4 `npm run smoke` przechodzi z krokami trasy i strony pracownika — e97957e
 
 #### Manual
 
-- [x] 2.5 Na szerokości 360 px pracownik zgłasza L4, widzi ostrzeżenie przy nakładaniu, potwierdza i usuwa własne zgłoszenie; wpis planisty nie ma przycisku usuwania
-- [x] 2.6 Zgłoszenie na dzień ze zmianą w szkicu daje u planisty od razu krytyczne wskazanie i obniżoną normę
+- [x] 2.5 Na szerokości 360 px pracownik zgłasza L4, widzi ostrzeżenie przy nakładaniu, potwierdza i usuwa własne zgłoszenie; wpis planisty nie ma przycisku usuwania — e97957e
+- [x] 2.6 Zgłoszenie na dzień ze zmianą w szkicu daje u planisty od razu krytyczne wskazanie i obniżoną normę — e97957e
 
 ### Phase 3: Źródło wpisu u planisty
 
 #### Automated
 
-- [ ] 3.1 `npm test` przechodzi
-- [ ] 3.2 `npm run lint` i `npx astro check` przechodzą
-- [ ] 3.3 `npm run build` przechodzi
-- [ ] 3.4 `npm run smoke` przechodzi z krokami oznaczenia źródła
+- [x] 3.1 `npm test` przechodzi
+- [x] 3.2 `npm run lint` i `npx astro check` przechodzą
+- [x] 3.3 `npm run build` przechodzi
+- [x] 3.4 `npm run smoke` przechodzi z krokami oznaczenia źródła
 
 #### Manual
 
-- [ ] 3.5 Planista na liście (tabela i karty) rozpoznaje zgłoszenie pracownika, a po poprawieniu dat oznaczenie znika i pracownik traci przycisk usuwania
+- [x] 3.5 Planista na liście (tabela i karty) rozpoznaje zgłoszenie pracownika, a po poprawieniu dat oznaczenie znika i pracownik traci przycisk usuwania
 
 ### Phase 4: Kolizja z zatwierdzonym grafikiem
 

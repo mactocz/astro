@@ -8695,6 +8695,122 @@ const employeeReportRouteSteps = [
   employeeVisitsMyAbsences("the entry of the planner alone again", () => [plannerEntryCard()]),
 ];
 
+// Who entered an absence, as the planner is shown it (S-13): a report of the employee says "Zgłoszona przez pracownika", in
+// an element of its own in the status cell and on the card of the list and in a paragraph of its edit page, which also says
+// what a correction does; an entry of the planner shows none of it, and neither does a report once the planner has corrected
+// it. These steps follow employeeReportRouteSteps in the same pair of sessions, on the row `own`, which holds the one entry
+// of the planner alone when they start and when they end.
+const REPORTED_MARK = "Zgłoszona przez pracownika";
+const TAKEOVER_NOTE =
+  "Zmiana rodzaju lub dat sprawi, że wpis będzie traktowany jak wpisany przez planistę i pracownik go nie usunie.";
+const markedReport = myReport("sick_leave", "2091-08-06", "2091-08-08");
+// The same report with another last day: the correction that takes it over.
+const correctedMarkedReport = myReport("sick_leave", "2091-08-06", "2091-08-09");
+
+// What the list says of who entered the absence `id`: the number of cells of its table row, the whole text of its status
+// cell and the elements in it that name the source, and the paragraphs of its card from the status on.
+const listedSourceOf = (html, id) => {
+  const items = absenceListItems(html, id);
+  const row = items.find((item) => item.startsWith("<tr")) ?? "";
+  const card = items.find((item) => item.startsWith("<li")) ?? "";
+  const statusCell = elementsOf(row, "td")[3] ?? "";
+  return {
+    cells: cellsOf(row).length,
+    status: textOf(statusCell),
+    marks: elementsWithAttribute(statusCell, "span", "data-absence-source").map(textOf),
+    card: textsOf(card, "p").slice(3),
+  };
+};
+// `id` is a function, because it is only known once an earlier step has run. The text of the status cell is compared with
+// the white space taken out: how much of it stands between the status and the mark is up to the HTML compression.
+const showsListedSource = (id, marked) => (html) => {
+  const { cells, status, marks, card } = listedSourceOf(html, id());
+  const mark = marked ? [REPORTED_MARK] : [];
+  return (
+    cells === 5 &&
+    status.replace(/\s/g, "") === ["Zatwierdzona", ...mark].join("").replace(/\s/g, "") &&
+    sameList(marks, mark) &&
+    sameList(card, ["Status: Zatwierdzona", ...mark])
+  );
+};
+// `entries` lists the rows to look at, each as [id, whether it is marked].
+const listShowsSources = (describe, entries) =>
+  absenceListPage(
+    describe,
+    (html) => entries.every(([id, marked]) => showsListedSource(id, marked)(html)),
+    (html) =>
+      JSON.stringify(
+        entries.map(([id]) => listedSourceOf(html, id())),
+        null,
+        1,
+      ),
+  );
+const editPageShowsSource = (what, id, marked) =>
+  visitAbsencePage(
+    `/absences/<id> of ${what} ${marked ? "says who entered it and what a correction does" : "says nothing of who entered it"}`,
+    () => `/absences/${id()}`,
+    {
+      status: 200,
+      bodyCheck: (html) =>
+        showsStatusLine("Zatwierdzona")(html) &&
+        (marked
+          ? sameList(elementsWithAttribute(html, "p", "data-absence-source").map(textOf), [REPORTED_MARK]) &&
+            textsOf(html, "p").filter((text) => text === TAKEOVER_NOTE).length === 1
+          : !html.includes(REPORTED_MARK) && !html.includes(TAKEOVER_NOTE)),
+      describe: marked
+        ? `one status line, a paragraph "${REPORTED_MARK}" and the sentence "${TAKEOVER_NOTE}"`
+        : "one status line, no mark of a report and no sentence about a correction",
+      excerpt: (html) => JSON.stringify(textsOf(html, "p"), null, 1),
+    },
+  );
+
+const markedReportId = () => reportIds.marked;
+const plannerEntryId = () => ownAbsenceId;
+
+const absenceSourceMarkSteps = [
+  employeeReportsThroughApp("stores a report for the planner to recognise", "marked", markedReport),
+  listShowsSources("the report of the employee marked and the entry of the planner not", [
+    [markedReportId, true],
+    [plannerEntryId, false],
+  ]),
+  editPageShowsSource("a report of the employee", markedReportId, true),
+  editPageShowsSource("an entry of the planner", plannerEntryId, false),
+  plannerPutsAbsence(
+    "/api/absences/<id> corrects the last day of that report",
+    () => `/api/absences/${reportIds.marked}`,
+    () => ({ json: { employeeId: ownEmployeeId, ...correctedMarkedReport } }),
+    {
+      status: 200,
+      check: (body) =>
+        body.absence?.id === reportIds.marked &&
+        body.absence.endDate === correctedMarkedReport.endDate &&
+        body.absence.reportedBy === "planner",
+      describe: "{ absence } with the new last day, now entered by the planner",
+    },
+  ),
+  listShowsSources("no mark on the report the planner corrected, nor on the entry of the planner", [
+    [markedReportId, false],
+    [plannerEntryId, false],
+  ]),
+  editPageShowsSource("the report the planner corrected", markedReportId, false),
+  // The report with its new last day, entered by the planner now (what `storedAbsence` takes for `reported_by` by default).
+  serviceRoleRemovesAbsences(
+    "the report the planner corrected through the app",
+    () => `?id=eq.${reportIds.marked}`,
+    isAbsences(() => [
+      storedAbsence(
+        reportIds.marked,
+        reportBody(correctedMarkedReport.type, correctedMarkedReport.startDate, correctedMarkedReport.endDate),
+      ),
+    ]),
+  ),
+  plannerReadsOwnAbsences(
+    "is as before the source mark steps",
+    isAbsences(() => [ownAbsence()]),
+    "the planner's entry alone",
+  ),
+];
+
 const steps = [
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/", 200),
@@ -11578,6 +11694,7 @@ const steps = [
   // After every page and database step that reads the absences of the row `own` or approves a schedule with its roster.
   ...employeeReportDatabaseSteps,
   ...employeeReportRouteSteps,
+  ...absenceSourceMarkSteps,
   signOut(employee),
   signOut(planner),
 

@@ -3,7 +3,15 @@ import { employeeDayKey } from "@/lib/services/assignment";
 import { weekdayOf } from "@/lib/services/calendar";
 import { SCHEDULE_MAX_DATE, SCHEDULE_MIN_DATE, compareText, dayColumns, parseIsoDate } from "@/lib/services/schedule";
 import { MINUTES_PER_DAY } from "@/lib/services/shift";
-import type { Absence, AbsenceFieldErrors, AbsenceInput, AbsenceOption, AbsenceStatus, AbsenceType } from "@/types";
+import type {
+  Absence,
+  AbsenceFieldErrors,
+  AbsenceInput,
+  AbsenceOption,
+  AbsenceReporter,
+  AbsenceStatus,
+  AbsenceType,
+} from "@/types";
 
 // The absences of employees (S-07): the entry rules shared by the form and the API route, and the date helpers the live rules
 // and the weekly norm build on. Whole days only, no hours and no free text (an L4 is health data). Every date is read in UTC
@@ -54,6 +62,17 @@ const STATUS_LABELS: Record<AbsenceStatus, string> = {
 /** The Polish label of a status, as words (a status is never carried by a colour alone): "Zatwierdzona", "Wnioskowana" or "Odrzucona". */
 export function absenceStatusLabel(status: AbsenceStatus): string {
   return STATUS_LABELS[status];
+}
+
+// What the planner is told about who entered an absence: only what is not usual, so an entry of their own says nothing.
+const REPORTER_MARKS: Record<AbsenceReporter, string | null> = {
+  planner: null,
+  employee: "Zgłoszona przez pracownika",
+};
+
+/** The mark of an absence for the planner: "Zgłoszona przez pracownika" for a report of the employee, otherwise null. */
+export function reportedByMark(reportedBy: AbsenceReporter): string | null {
+  return REPORTER_MARKS[reportedBy];
 }
 
 // What a status means for the rules and the grid, decided once for every status: `confirmed` (an approved absence: critical,

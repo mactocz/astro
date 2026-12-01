@@ -9,6 +9,7 @@ import {
   absenceTypeLabel,
   formatAbsenceDays,
   formatAbsenceRange,
+  reportedByMark,
 } from "@/lib/services/absence";
 import { addDays } from "@/lib/services/schedule";
 
@@ -36,6 +37,7 @@ const names = new Map(toEmployeeOptions(employees).map(({ id, name }) => [id, na
 
 // What each row says, worked out once: the type and the status as words (never a colour alone), the days with their number
 // ("24.11–26.11.2026 (3 dni)"), and the range alone for the label of the edit link, which names the absence and not its length.
+// A report of the employee also says so under its status, so that the planner does not enter it a second time.
 const rows = absences.map((absence) => {
   const person = names.get(absence.employeeId) ?? UNKNOWN_PERSON;
   const type = absenceTypeLabel(absence.type);
@@ -46,6 +48,7 @@ const rows = absences.map((absence) => {
     type,
     days: `${range} (${formatAbsenceDays(absenceDayCount(absence))})`,
     status: absenceStatusLabel(absence.status),
+    source: reportedByMark(absence.reportedBy),
     editLabel: `Edytuj: ${person}, ${type}, ${range}`,
   };
 });
@@ -124,7 +127,14 @@ Astro.response.headers.set("Cache-Control", "no-store");
                 <td class="px-4 py-3 font-semibold break-words text-white">{row.person}</td>
                 <td class="px-4 py-3 text-blue-100/80">{row.type}</td>
                 <td class="px-4 py-3 whitespace-nowrap text-blue-100/80">{row.days}</td>
-                <td class="px-4 py-3 whitespace-nowrap text-blue-100/80">{row.status}</td>
+                <td class="px-4 py-3 whitespace-nowrap text-blue-100/80">
+                  {row.status}
+                  {row.source && (
+                    <span data-absence-source class="block text-xs whitespace-normal text-blue-100/60">
+                      {row.source}
+                    </span>
+                  )}
+                </td>
                 <td class="px-4 py-3 text-right">
                   <a
                     href={`/absences/${row.id}`}
@@ -147,6 +157,11 @@ Astro.response.headers.set("Cache-Control", "no-store");
             <p class="mt-1 text-sm text-blue-100/80">{row.type}</p>
             <p class="mt-1 text-sm text-blue-100/80">{row.days}</p>
             <p class="mt-1 text-sm text-blue-100/80">Status: {row.status}</p>
+            {row.source && (
+              <p data-absence-source class="mt-1 text-xs text-blue-100/60">
+                {row.source}
+              </p>
+            )}
             <a
               href={`/absences/${row.id}`}
               aria-label={row.editLabel}

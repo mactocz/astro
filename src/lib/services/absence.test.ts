@@ -18,6 +18,7 @@ import {
   isAbsenceJudged,
   lowerFirst,
   rangesOverlap,
+  reportedByMark,
   sortAbsences,
   validateAbsenceInput,
 } from "@/lib/services/absence";
@@ -105,6 +106,13 @@ describe("absenceStatusLabel", () => {
     const labels = (Object.keys(statuses) as AbsenceStatus[]).map(absenceStatusLabel);
 
     expect(new Set(labels).size).toBe(labels.length);
+  });
+});
+
+describe("reportedByMark", () => {
+  it("marks a report of the employee and says nothing of an entry of the planner", () => {
+    expect(reportedByMark("employee")).toBe("Zgłoszona przez pracownika");
+    expect(reportedByMark("planner")).toBeNull();
   });
 });
 
