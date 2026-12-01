@@ -514,9 +514,9 @@ Migracja jest addytywna: istniejące wiersze dostają `reported_by = planner`, a
 
 #### Automated
 
-- [x] 5.1 `npm test`, `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [x] 5.2 Pełny `npm run smoke` przechodzi na lokalnym stacku i preview
-- [ ] 5.3 CI na PR jest zielone
+- [x] 5.1 `npm test`, `npm run lint`, `npx astro check` i `npm run build` przechodzą — cd1d100
+- [x] 5.2 Pełny `npm run smoke` przechodzi na lokalnym stacku i preview — cd1d100
+- [x] 5.3 CI na PR jest zielone — cd1d100
 
 #### Manual
 
