@@ -16,6 +16,7 @@ import {
   formatDayAndMonth,
   isAbsenceConfirmed,
   isAbsenceJudged,
+  isPendingVacationRequest,
   lowerFirst,
   rangesOverlap,
   reportedByMark,
@@ -134,6 +135,26 @@ describe("what a status means for the rules", () => {
 
   it("ranks an approved absence before a requested one", () => {
     expect(absenceStatusRank("approved")).toBeLessThan(absenceStatusRank("requested"));
+  });
+});
+
+describe("isPendingVacationRequest", () => {
+  // Written as records on every type and status: a new member of either does not compile until it is given a value.
+  const expected: Record<AbsenceType, Record<AbsenceStatus, boolean>> = {
+    vacation: { approved: false, requested: true, rejected: false },
+    sick_leave: { approved: false, requested: false, rejected: false },
+    other: { approved: false, requested: false, rejected: false },
+  };
+  const cases = (Object.keys(expected) as AbsenceType[]).flatMap((type) =>
+    (Object.keys(expected[type]) as AbsenceStatus[]).map((status) => ({
+      type,
+      status,
+      pending: expected[type][status],
+    })),
+  );
+
+  it.each(cases)("answers $pending for the type $type with the status $status", ({ type, status, pending }) => {
+    expect(isPendingVacationRequest({ type, status })).toBe(pending);
   });
 });
 

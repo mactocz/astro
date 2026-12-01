@@ -103,6 +103,15 @@ export function absenceStatusRank(status: AbsenceStatus): number {
   return EFFECT_RANKS[STATUS_EFFECTS[status]];
 }
 
+/**
+ * True for a leave request (S-14): a vacation with the status `requested`, which waits for the decision of the
+ * planner. It is the one meaning of the word, the same as in the database; a requested absence of another type is not
+ * a request.
+ */
+export function isPendingVacationRequest({ type, status }: Pick<Absence, "type" | "status">): boolean {
+  return type === "vacation" && status === "requested";
+}
+
 function parseEmployeeId(value: unknown): string | undefined {
   // UUIDs compare case-insensitively in the database, so the id is kept in lower case here.
   return typeof value === "string" && isUuid(value) ? value.toLowerCase() : undefined;

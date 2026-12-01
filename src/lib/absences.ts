@@ -5,10 +5,11 @@ import type { Absence, AbsenceInput, AbsenceReporter, AbsenceStatus, AbsenceType
 
 // The only module that knows the table and column names of the absences, and it holds no business rule. Every function runs
 // on the client it is given, i.e. on the signed-in user's session, so row-level security decides what is visible and
-// writable: everything for a planner, and for an employee their own rows only, within the limits of the database. A session
-// may write only `employee_id`, `type`, `start_date` and `end_date` on an insert and `type`, `start_date` and `end_date` on
-// an update: `status` and `reported_by` are never sent (the database sets them, `approved` and who the caller is, and no
-// session has a grant on either), and the person of an absence does not change.
+// writable: everything for a planner, and for an employee their own rows only, within the limits of the database. A
+// session may write only `employee_id`, `type`, `start_date` and `end_date` on an insert and `type`, `start_date` and
+// `end_date` on an update: `status` and `reported_by` are never sent (no session has a grant on either; the database sets
+// who the caller is, and the status: `approved`, except `requested` for a vacation of an employee, which is a leave
+// request), and the person of an absence does not change.
 const TABLE = "absences";
 const COLUMNS = "id, employee_id, type, status, reported_by, start_date, end_date, created_at";
 // The most rows PostgREST answers with (`max_rows` in supabase/config.toml). It cuts a longer answer off without saying so,
@@ -169,9 +170,10 @@ export async function getAbsence(supabase: SupabaseClient, id: string): Promise<
 }
 
 /**
- * Stores a new absence (the input is already validated and normalised) and returns the stored row, which is `approved`.
+ * Stores a new absence (the input is already validated and normalised) and returns the stored row, which is `approved`,
+ * except for a vacation of an employee's session: that one is a leave request and comes back as `requested`.
  * `unknown_reference` when no employee has the id of the input, and `limit_reached` when the session is an employee's and
- * the person already holds the most reports that have not ended.
+ * the person already holds the most reports, or for a vacation the most requests, that have not ended.
  */
 export async function createAbsence(supabase: SupabaseClient, input: AbsenceInput): Promise<CreateAbsenceResult> {
   const { data, error } = await supabase.from(TABLE).insert(toInsertRow(input)).select(COLUMNS);

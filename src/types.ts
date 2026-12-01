@@ -182,7 +182,7 @@ export type AbsenceReporter = "planner" | "employee";
 
 export interface Absence extends AbsenceInput {
   id: string;
-  /** No session writes it: what a session adds is approved; a requested one comes from the leave request flow. */
+  /** No session writes it, the database sets it: `requested` for a vacation an employee asks for, else `approved`. */
   status: AbsenceStatus;
   /** Set by the database, never by a session; a correction by the planner makes it `planner`. */
   reportedBy: AbsenceReporter;
