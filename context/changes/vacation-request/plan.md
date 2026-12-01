@@ -372,29 +372,29 @@ Migracja nie zmienia danych: nie ma nowych kolumn, a istniejące wiersze zostaj�
 
 #### Automated
 
-- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
-- [x] 1.2 `npm test` przechodzi
-- [x] 1.3 `npm run lint` i `npx astro check` przechodzą
-- [x] 1.4 `npm run build` przechodzi
-- [x] 1.5 `npm run smoke` przechodzi z nowymi krokami bazy (lokalny stack i preview)
+- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local` — 131d444
+- [x] 1.2 `npm test` przechodzi — 131d444
+- [x] 1.3 `npm run lint` i `npx astro check` przechodzą — 131d444
+- [x] 1.4 `npm run build` przechodzi — 131d444
+- [x] 1.5 `npm run smoke` przechodzi z nowymi krokami bazy (lokalny stack i preview) — 131d444
 
 #### Manual
 
-- [x] 1.6 Istniejące nieobecności w lokalnej bazie są bez zmian, a strony planisty działają jak przed migracją
+- [x] 1.6 Istniejące nieobecności w lokalnej bazie są bez zmian, a strony planisty działają jak przed migracją — 131d444
 
 ### Phase 2: Wniosek pracownika
 
 #### Automated
 
-- [ ] 2.1 `npm test` przechodzi
-- [ ] 2.2 `npm run lint` i `npx astro check` przechodzą
-- [ ] 2.3 `npm run build` przechodzi
-- [ ] 2.4 `npm run smoke` przechodzi z krokami wniosku pracownika
+- [x] 2.1 `npm test` przechodzi
+- [x] 2.2 `npm run lint` i `npx astro check` przechodzą
+- [x] 2.3 `npm run build` przechodzi
+- [x] 2.4 `npm run smoke` przechodzi z krokami wniosku pracownika
 
 #### Manual
 
-- [ ] 2.5 Na szerokości 360 px pracownik składa wniosek, widzi „Status: Wnioskowana”, dostaje ostrzeżenie przy nakładaniu i usuwa wniosek
-- [ ] 2.6 W szkicu grafiku zmiana w dniu wniosku daje ostrzeżenie i znacznik „(niezatwierdzona)”, a norma tej osoby się nie zmienia
+- [x] 2.5 Na szerokości 360 px pracownik składa wniosek, widzi „Status: Wnioskowana”, dostaje ostrzeżenie przy nakładaniu i usuwa wniosek
+- [x] 2.6 W szkicu grafiku zmiana w dniu wniosku daje ostrzeżenie i znacznik „(niezatwierdzona)”, a norma tej osoby się nie zmienia
 
 ### Phase 3: Planista
 

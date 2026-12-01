@@ -14,8 +14,11 @@ export interface PendingOverlap {
 }
 
 const SESSION_ERROR = "Sesja wygasła lub brak uprawnień. Zaloguj się ponownie.";
+// The leave requests and the other reports have a limit each; the answer is the same, so the type sent picks the words.
 const LIMIT_ERROR =
   "Masz już 10 zgłoszeń trwających lub przyszłych, więcej nie można dodać. Usuń któreś z nich albo skontaktuj się z planistą.";
+const REQUEST_LIMIT_ERROR =
+  "Masz już 10 wniosków o urlop trwających lub przyszłych, więcej nie można dodać. Usuń któryś z nich albo skontaktuj się z planistą.";
 const SAVE_ERROR = "Nie udało się zapisać zgłoszenia. Odśwież stronę, sprawdź listę i spróbuj ponownie.";
 
 // A new report starts empty: the type is picked and the days are typed, so that nothing is reported by accident.
@@ -56,7 +59,7 @@ async function readOverlaps(response: Response): Promise<OwnAbsenceEntry[] | nul
 }
 
 /**
- * State and submit handler of the form in which an employee reports an absence. The rules live in
+ * State and submit handler of the form in which an employee reports an absence or asks for leave. The rules live in
  * `validateOwnAbsenceInput`, the same function the API route calls, so the form shows what the server would say; the server
  * still validates again. `today` is the day in Europe/Warsaw as the page was rendered, `YYYY-MM-DD`.
  */
@@ -121,7 +124,7 @@ export function useOwnAbsenceForm({ today }: { today: string }) {
           setServerError(SAVE_ERROR);
         }
       } else if (response.status === 429) {
-        setServerError(LIMIT_ERROR);
+        setServerError(value.type === "vacation" ? REQUEST_LIMIT_ERROR : LIMIT_ERROR);
       } else {
         setServerError(response.status === 401 || response.status === 403 ? SESSION_ERROR : SAVE_ERROR);
       }

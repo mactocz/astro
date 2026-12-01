@@ -10,10 +10,12 @@ import { overlappingOwnAbsences, validateOwnAbsenceInput } from "@/lib/services/
 
 export const prerender = false;
 
-// The absences an employee reports themselves (S-13): reporting one and removing it again. The person is always the one the
-// session belongs to; an id of a person in the body is ignored. The gate opens the path to every signed-in account with a
-// role, so this route turns away everyone but an employee. What an employee may write and remove is also kept by the
-// database (row-level security and a trigger).
+// The absences an employee reports themselves (S-13) and the leave they ask for (S-14): adding one and removing it again.
+// The person is always the one the session belongs to; an id of a person in the body is ignored. So is a status: the
+// database sets it, and stores a `vacation` as `requested`, a leave request. The gate opens the path to every signed-in
+// account with a role, so this route turns away everyone but an employee. What an employee may write and remove is also
+// kept by the database (row-level security and triggers), which has one limit for the requests and one for the reports;
+// both answer 429 `report_limit`.
 
 // The confirmation that the report may overlap another absence. It is no part of the report, so it is read from the raw
 // body and never reaches the validation. Only the boolean true confirms.

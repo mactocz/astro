@@ -16,14 +16,30 @@ const hintClass = "mt-1 text-xs text-blue-100/50";
 const TYPE_ERROR_ID = "type-error";
 const TYPE_HINT_ID = "own-absence-type-hint";
 const DATE_HINT_ID = "own-absence-date-hint";
-const TYPE_HINT = "Tutaj zgłaszasz zwolnienie lekarskie (L4) albo inną nieobecność; urlop uzgodnij z planistą.";
 const DATE_HINT = "Możesz zgłosić nieobecność zaczynającą się najwcześniej dzisiaj. Wcześniejszą wpisze planista.";
-const OVERLAP_QUESTION = "Masz już nieobecność w tych dniach. Czy na pewno chcesz zgłosić kolejną?";
+
+// What the form says depends on whether what is picked works at once (a report) or waits for a decision (a leave request).
+// With nothing picked it reads like a report, with a hint that tells the two apart.
+const REPORT_TEXTS = {
+  typeHint:
+    "Zwolnienie lekarskie (L4) i inna nieobecność działają od razu. Urlop to wniosek, który czeka na decyzję planisty.",
+  submit: "Zgłoś nieobecność",
+  overlapQuestion: "Masz już nieobecność w tych dniach. Czy na pewno chcesz zgłosić kolejną?",
+  confirm: "Zgłoś mimo to",
+};
+const REQUEST_TEXTS: typeof REPORT_TEXTS = {
+  typeHint: "Wniosek o urlop czeka na decyzję planisty. Do tego czasu ma status „Wnioskowana”.",
+  submit: "Złóż wniosek o urlop",
+  overlapQuestion: "Masz już nieobecność w tych dniach. Czy na pewno chcesz złożyć wniosek?",
+  confirm: "Złóż mimo to",
+};
 
 export default function OwnAbsenceForm({ today }: Props) {
   const form = useOwnAbsenceForm({ today });
   const { values, fieldErrors, serverError, pending, overlap } = form;
   const typeDescribedBy = [fieldErrors.type ? TYPE_ERROR_ID : undefined, TYPE_HINT_ID].filter(Boolean).join(" ");
+  // A change of a value takes the overlap question back, so the question is always about the type picked here.
+  const texts = values.type === "vacation" ? REQUEST_TEXTS : REPORT_TEXTS;
 
   return (
     <form className="space-y-4" onSubmit={form.submit} noValidate>
@@ -62,7 +78,7 @@ export default function OwnAbsenceForm({ today }: Props) {
             </p>
           ) : null}
           <p id={TYPE_HINT_ID} className={hintClass}>
-            {TYPE_HINT}
+            {texts.typeHint}
           </p>
         </div>
 
@@ -112,7 +128,7 @@ export default function OwnAbsenceForm({ today }: Props) {
         <div className="space-y-3 rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm text-amber-100/90">
           <p role="alert" className="flex items-start gap-2">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            {OVERLAP_QUESTION}
+            {texts.overlapQuestion}
           </p>
           <ul className="space-y-2">
             {overlap.absences.map((absence, index) => {
@@ -134,7 +150,7 @@ export default function OwnAbsenceForm({ today }: Props) {
               onClick={form.confirmOverlap}
               className="rounded-lg bg-amber-300 px-4 py-2 font-medium text-slate-900 transition-colors hover:bg-amber-200"
             >
-              {pending ? "Wysyłanie..." : "Zgłoś mimo to"}
+              {pending ? "Wysyłanie..." : texts.confirm}
             </Button>
             <Button
               type="button"
@@ -154,7 +170,7 @@ export default function OwnAbsenceForm({ today }: Props) {
           disabled={pending}
           className="w-full rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500 sm:w-auto"
         >
-          {pending ? "Wysyłanie..." : "Zgłoś nieobecność"}
+          {pending ? "Wysyłanie..." : texts.submit}
         </Button>
       )}
     </form>

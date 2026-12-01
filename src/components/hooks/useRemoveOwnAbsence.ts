@@ -15,9 +15,9 @@ async function saysNotRemovable(response: Response): Promise<boolean> {
 }
 
 /**
- * State and handlers of the button with which an employee removes a report of their own. Removing takes two steps: the
- * first click only asks (`confirming`), the second one sends `DELETE`. A report that is already gone also answers 200, so
- * the person gets the list without it either way.
+ * State and handlers of the button with which an employee removes a report or a leave request of their own. Removing takes
+ * two steps: the first click only asks (`confirming`), the second one sends `DELETE`. A row that is already gone also
+ * answers 200, so the person gets the list without it either way.
  */
 export function useRemoveOwnAbsence({ absenceId }: { absenceId: string }) {
   const [confirming, setConfirming] = useState(false);

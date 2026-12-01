@@ -193,10 +193,16 @@ export interface Absence extends AbsenceInput {
 export type AbsenceField = "employeeId" | "type" | "startDate" | "endDate";
 export type AbsenceFieldErrors = Partial<Record<AbsenceField, string>>;
 
-/** What an employee may report themselves: a sick leave or another absence. Leave is agreed with the planner. */
-export type OwnAbsenceType = Extract<AbsenceType, "sick_leave" | "other">;
+/**
+ * What an employee may enter themselves: a sick leave or another absence, which work at once, and a vacation, which is a
+ * leave request (S-14) that waits for the decision of the planner.
+ */
+export type OwnAbsenceType = AbsenceType;
 
-/** What an employee enters to report an absence. The person is not part of it: it is the one the session belongs to. */
+/**
+ * What an employee enters to report an absence or to ask for leave. The person is not part of it: it is the one the session
+ * belongs to. Neither is the status, which the database sets.
+ */
 export interface OwnAbsenceInput {
   type: OwnAbsenceType;
   /** The first day as `YYYY-MM-DD`, not before the day of the report in Europe/Warsaw. */

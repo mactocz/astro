@@ -7,9 +7,11 @@ interface Props {
   absenceId: string;
   /** Names the absence in the question and in the label of the button: the type and the days. */
   summary: string;
+  /** True for a leave request that waits for a decision: the question then calls it a request. */
+  isRequest: boolean;
 }
 
-export default function RemoveOwnAbsenceButton({ absenceId, summary }: Props) {
+export default function RemoveOwnAbsenceButton({ absenceId, summary, isRequest }: Props) {
   const { confirming, pending, error, askConfirmation, cancel, confirm } = useRemoveOwnAbsence({ absenceId });
   const questionId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -42,7 +44,7 @@ export default function RemoveOwnAbsenceButton({ absenceId, summary }: Props) {
   return (
     <div role="group" aria-labelledby={questionId} className="rounded-xl border border-red-400/30 bg-red-900/20 p-4">
       <p id={questionId} className="text-sm break-words text-red-100">
-        {`Usunąć zgłoszenie: ${summary}? Tego nie można cofnąć.`}
+        {`Usunąć ${isRequest ? "wniosek" : "zgłoszenie"}: ${summary}? Tego nie można cofnąć.`}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {/* The safe answer has the focus, so that Enter right after the question does not remove anything. While the request
