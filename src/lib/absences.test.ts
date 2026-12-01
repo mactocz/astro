@@ -67,6 +67,7 @@ function row(id: string, startDate: string, endDate: string = startDate) {
     employee_id: ANNA,
     type: "vacation",
     status: "approved",
+    reported_by: "planner",
     start_date: startDate,
     end_date: endDate,
     created_at: "2026-11-01T10:00:00.000Z",
@@ -129,10 +130,25 @@ describe("listAbsencesPage", () => {
       employeeId: ANNA,
       type: "vacation",
       status: "approved",
+      reportedBy: "planner",
       startDate: "2026-12-01",
       endDate: "2026-12-04",
       createdAt: "2026-11-01T10:00:00.000Z",
     });
+  });
+
+  it("reads who entered each absence and passes it on", async () => {
+    const { client, calls } = fakeClient({
+      data: [{ ...row("a-1", "2026-12-01"), reported_by: "employee" }, row("b-2", "2026-11-01")],
+    });
+
+    const { absences } = await listAbsencesPage(client);
+
+    expect(calls).toContainEqual(["select", expect.stringContaining("reported_by")]);
+    expect(absences.map(({ id, reportedBy }) => [id, reportedBy])).toStrictEqual([
+      ["a-1", "employee"],
+      ["b-2", "planner"],
+    ]);
   });
 
   it("drops the row beyond the limit and says the list is truncated", async () => {

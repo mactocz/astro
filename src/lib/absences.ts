@@ -1,15 +1,16 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { assertExactCount, isUuid, logDatabaseError } from "@/lib/postgrest";
 import { sortAbsences } from "@/lib/services/absence";
-import type { Absence, AbsenceInput, AbsenceStatus, AbsenceType } from "@/types";
+import type { Absence, AbsenceInput, AbsenceReporter, AbsenceStatus, AbsenceType } from "@/types";
 
 // The only module that knows the table and column names of the absences, and it holds no business rule. Every function runs
 // on the client it is given, i.e. on the signed-in user's session, so row-level security decides what is visible and
-// writable (a planner only). A session may write only `employee_id`, `type`, `start_date` and `end_date` on an insert and
-// `type`, `start_date` and `end_date` on an update: `status` is never sent (the column defaults to `approved` and no
-// session has a grant on it), and the person of an absence does not change.
+// writable: everything for a planner, and for an employee their own rows only, within the limits of the database. A session
+// may write only `employee_id`, `type`, `start_date` and `end_date` on an insert and `type`, `start_date` and `end_date` on
+// an update: `status` and `reported_by` are never sent (the database sets them, `approved` and who the caller is, and no
+// session has a grant on either), and the person of an absence does not change.
 const TABLE = "absences";
-const COLUMNS = "id, employee_id, type, status, start_date, end_date, created_at";
+const COLUMNS = "id, employee_id, type, status, reported_by, start_date, end_date, created_at";
 // The most rows PostgREST answers with (`max_rows` in supabase/config.toml). It cuts a longer answer off without saying so,
 // so a read that reaches this many rows may be a truncated one and is refused: whoever judges the absences (the rules and
 // the norm) would otherwise judge an incomplete set. It is the second guard of such a read: the first one asks the database
@@ -25,6 +26,7 @@ interface AbsenceRow {
   employee_id: string;
   type: AbsenceType;
   status: AbsenceStatus;
+  reported_by: AbsenceReporter;
   start_date: string;
   end_date: string;
   created_at: string;
@@ -41,13 +43,14 @@ function toAbsences(data: unknown): Absence[] {
     employeeId: row.employee_id,
     type: row.type,
     status: row.status,
+    reportedBy: row.reported_by,
     startDate: row.start_date,
     endDate: row.end_date,
     createdAt: row.created_at,
   }));
 }
 
-// The columns of a new absence. No status: the database sets `approved`.
+// The columns of a new absence. No status and no reporter: the database sets both.
 function toInsertRow(input: AbsenceInput) {
   return {
     employee_id: input.employeeId,

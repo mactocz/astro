@@ -460,15 +460,15 @@ Migracja jest addytywna: istniejące wiersze dostają `reported_by = planner`, a
 
 #### Automated
 
-- [ ] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
-- [ ] 1.2 `npm test` przechodzi
-- [ ] 1.3 `npm run lint` i `npx astro check` przechodzą
-- [ ] 1.4 `npm run build` przechodzi
-- [ ] 1.5 `npm run smoke` przechodzi z nowymi krokami bazy (lokalny stack i preview)
+- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
+- [x] 1.2 `npm test` przechodzi
+- [x] 1.3 `npm run lint` i `npx astro check` przechodzą
+- [x] 1.4 `npm run build` przechodzi
+- [x] 1.5 `npm run smoke` przechodzi z nowymi krokami bazy (lokalny stack i preview)
 
 #### Manual
 
-- [ ] 1.6 Nieobecności sprzed migracji w lokalnej bazie mają `reported_by = planner`, a strony planisty działają jak przed zmianą
+- [x] 1.6 Nieobecności sprzed migracji w lokalnej bazie mają `reported_by = planner`, a strony planisty działają jak przed zmianą
 
 ### Phase 2: Zgłaszanie przez pracownika
 

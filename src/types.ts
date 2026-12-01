@@ -177,10 +177,15 @@ export interface AbsenceInput {
   endDate: string;
 }
 
+/** Who entered an absence: the planner, or the employee it is about. */
+export type AbsenceReporter = "planner" | "employee";
+
 export interface Absence extends AbsenceInput {
   id: string;
-  /** The planner's session only writes an approved absence; a requested one comes from the leave request flow. */
+  /** No session writes it: what a session adds is approved; a requested one comes from the leave request flow. */
   status: AbsenceStatus;
+  /** Set by the database, never by a session; a correction by the planner makes it `planner`. */
+  reportedBy: AbsenceReporter;
   /** ISO timestamp set by the database. */
   createdAt: string;
 }
