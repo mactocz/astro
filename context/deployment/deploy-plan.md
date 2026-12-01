@@ -445,13 +445,15 @@ Migracja `20261130120000_employee_absences.sql`:
 - dodaje `absences.reported_by` (istniejące wiersze: `planner`), trzy polityki pracownika (odczyt, zgłoszenie i
   usunięcie własnych) oraz wyzwalacze limitu i przejęcia wpisu przez planistę;
 - niczego istniejącego nie zmienia i nic widocznego się przez nią nie pojawia, ale **od `db push`** pracownik z kontem
-  może zgłaszać nieobecności także przez PostgREST, jeszcze przed wdrożeniem kodu.
+  może przez PostgREST czytać swoje nieobecności oraz zgłaszać i usuwać własne zgłoszenia, jeszcze przed wdrożeniem
+  kodu.
 
 **Kolejność: `db push`, potem kod.** Obecny kod działa na nowym schemacie. Odwrotnie nie: nowy kod bez migracji kończy
 strony nieobecności, `/my-absences` i obsadzanie błędem.
 
 Znane ograniczenie (przegląd implementacji, F1, pominięte): limit 10 liczy tylko zgłoszenia, które się nie skończyły,
-więc nie ogranicza narastania wpisów w czasie.
+więc nie ogranicza narastania wpisów w czasie: jedno konto może z czasem zapełnić 500 wierszy listy nieobecności
+planisty i wypchnąć z niej starsze wpisy.
 
 ### Checklista
 
@@ -474,16 +476,20 @@ więc nie ogranicza narastania wpisów w czasie.
 
 - PR #25 scalony 2026-12-01 (`c3f29e1`); `db push` i wdrożenie wykonane przez autora; wersji Workera nie zapisano.
 - Przepływ na produkcji (potwierdzenie autora): pracownik zgłasza i usuwa nieobecność, a planista widzi ją z
-  „Zgłoszona przez pracownika”. Osobno nie zapisano sprawdzenia przejęcia po zmianie dat, linku do zatwierdzonego
-  grafiku ani usunięcia testowych wpisów.
+  „Zgłoszona przez pracownika”. Osobno nie zapisano sprawdzenia przejęcia po zmianie dat ani linku do zatwierdzonego
+  grafiku.
+- Testowe nieobecności z produkcji usunięte (potwierdzenie autora, 2026-12-01).
 - Czas CPU i wyniki z `wrangler tail`: p50 8,23 ms, p99 55,33 ms, bez `exceededCpu` i błędów 5xx. Wartości podane przez
   autora; nie zapisano, których tras dotyczą ani liczby żądań. p99 przekracza limit 10 ms planu Workers Free ponad
   pięciokrotnie i jest wyższe niż po S-12 (33,46 ms); bez `exceededCpu` zostajemy na tym planie. Wyzwalacz powrotu do
   Paid jak w „Decyzja o planie konta”; pierwszym kandydatem do sprawdzenia przy `exceededCpu` są odczyty kolizji na
   `/absences` (przegląd implementacji, F3).
+- Punkt 5.6 planu przyjęty przez autora mimo p99 ponad limit: kryterium „mieści się w limicie” spełnia mediana, nie
+  ogon rozkładu.
 
 ### Wycofanie
 
 `npx wrangler rollback` cofa kod, nie schemat. Polityki pracownika zostają, więc zgłoszenia nadal byłyby możliwe przez
 PostgREST; aby je zamknąć, potrzebna jest nowa migracja usuwająca polityki `insert` i `delete` pracownika. Kolumna
-`reported_by` może zostać, bo starszy kod jej nie czyta.
+`reported_by` może zostać, bo starszy kod jej nie czyta. Istniejące zgłoszenia też zostają: liczą się w regułach jak
+wpisy planisty, ale bez oznaczenia, a pracownik nie usunie ich w aplikacji; w razie potrzeby usuwa je planista.
