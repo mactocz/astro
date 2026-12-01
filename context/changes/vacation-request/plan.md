@@ -81,7 +81,7 @@ Pracownik dostaje w bazie prawo do wniosku o urlop, a wniosek pozostaje taki, ja
 - Wyzwalacz `BEFORE INSERT` `absences_mark_vacation_requested`: dla sesji z rolą `employee` i `type = vacation` ustawia `status = 'requested'`. Wpis planisty i klucza service-role bez zmian.
 - Polityka `employee can insert own absences` zastąpiona: dotychczasowe warunki (własny wiersz, `reported_by = 'employee'`, początek od dziś w Europe/Warsaw) oraz para (`type in ('sick_leave','other')` i `status = 'approved'`) albo (`type = 'vacation'` i `status = 'requested'`).
 - Polityka `employee can delete own absences` zastąpiona: dotychczasowe warunki i `(type <> 'vacation' or status = 'requested')`, więc urlop po decyzji (S-15) nie jest usuwalny.
-- Funkcja `absences_limit_employee_reports` zastąpiona: liczy tylko wiersze z tej samej grupy co nowy (`(type = 'vacation') = (new.type = 'vacation')`), nadal `reported_by = 'employee'`, `end_date` od dziś, próg 10, `PT429`, blokada doradcza.
+- Funkcja `absences_limit_employee_reports` zastąpiona: grupę wybiera `new.type`, nie `new.status` (wyzwalacz limitu działa przed nadaniem statusu, bo kolejność wyzwalaczy jest alfabetyczna). Dla urlopu liczy tylko wnioski (`type = 'vacation'` i `status = 'requested'`), więc decyzja zwalnia miejsce; dla pozostałych rodzajów wiersze `type <> 'vacation'` bez względu na status, jak dotąd. Nadal `reported_by = 'employee'`, `end_date` od dziś, próg 10, `PT429`, blokada doradcza.
 - Nowy wyzwalacz `BEFORE UPDATE` `absences_keep_pending_requests`: gdy sesja planisty zmienia `type`, `start_date` lub `end_date` wiersza, który był wnioskiem, odmowa `errcode 'PT409'` z komunikatem nazywającym tabelę `absences`. Zapis bez zmiany tych pól, usunięcie i zmiana samego statusu (S-15) przechodzą.
 - Funkcje wyzwalaczy: `security invoker`, `set search_path = ''`. Bez nowych kolumn i grantów. Komentarz w stylu istniejących migracji.
 
@@ -109,11 +109,12 @@ Pracownik dostaje w bazie prawo do wniosku o urlop, a wniosek pozostaje taki, ja
 
 **Contract**:
 
-- Pracownik wstawia urlop bez `status`: wiersz `requested`, `reported_by = employee`. Krok „of a vacation” (`:8151-8155`) zmienia się w ten przypadek.
+- Pracownik wstawia urlop bez `status`: wiersz `requested`, `reported_by = employee`. Krok „of a vacation” (`:8151-8155`) znika z listy odmów, a udany przypadek dostaje osobny blok, który od razu usuwa swój wiersz, bo dalej stoją dokładne odczyty i sprzątanie zgłoszeń (`:8217-8235`).
+- Pomocniki `asReport` i `storedReport` (`:8010-8011`) dostają wariant dla wniosku (`status = requested`); fikstury wniosków z klucza service-role podają `status` jawnie, bo wyzwalacz ich nie obejmuje.
 - Odmowy: urlop z początkiem wczoraj, dla cudzego `employee_id`; próba zapisu `status` nadal 42501; `update` pracownika nie zmienia żadnego wiersza.
 - `notPlannerAbsenceSteps` (`:1651-1665`): dla konta pracownika ciało, które polityka nadal odrzuca (początek w przeszłości); konto bez roli bez zmian.
 - Usuwanie: własny wniosek od dziś przechodzi; wniosek zaczęty wczoraj i urlop `approved` z `reported_by = employee` (oba wstawione kluczem service-role) zostają.
-- Limit: jedenasty wniosek to 429 / `PT429`, także we wstawce wielu wierszy; przy 10 wnioskach L4 przechodzi, przy 10 zgłoszeniach wniosek przechodzi.
+- Limit: jedenasty wniosek to 429 / `PT429`, także we wstawce wielu wierszy; przy 10 wnioskach L4 przechodzi, przy 10 zgłoszeniach wniosek przechodzi; urlop po decyzji (wstawiony kluczem service-role z `status = approved` i `reported_by = employee`) nie zajmuje miejsca.
 - Planista: zmiana rodzaju lub dat wniosku to 409 / `PT409` i wiersz bez zmian; zapis bez zmiany przechodzi i zostawia `reported_by`; usunięcie przechodzi; własny wpis urlopu planisty jest `approved`.
 
 ### Success Criteria:
@@ -235,9 +236,11 @@ Planista widzi, że są nierozpatrzone wnioski, przegląda je i może je tylko u
 
 - Obie strony czytają `countPendingRequests`. Błąd idzie do logu, a strona pokazuje „Nie udało się sprawdzić wniosków urlopowych.”.
 - N > 0: „Nierozpatrzone wnioski urlopowe: N” wewnątrz karty „Nieobecności” (jeden link, `href` bez zmian); N = 0: nic nie dochodzi.
-- `/absences`: ten sam tekst w elemencie `data-absence-requests-note` z linkiem „Pokaż wnioski” do `/absences?requests=1`.
+- `/absences`: ten sam tekst w elemencie `data-absence-requests-note` z linkiem „Pokaż wnioski” do `/absences?requests=1`, w widoku domyślnym i `?all=1`, także gdy lista widoku jest pusta; nie na `?requests=1`. Element i link nie mają atrybutów `data-absence-view-note` ani `data-absence-view-link` (smoke porównuje te listy dokładnie, `scripts/smoke.mjs:3786`, `:3792`, `:4063`).
+- `/absences?requests=1` nie uruchamia sprawdzania kolizji: żadnego odczytu grafików i żadnej uwagi o niesprawdzonych kolizjach.
+- Opis na karcie „Nieobecności” w `/planner`: „Urlopy, zwolnienia lekarskie (L4), inne nieobecności i wnioski o urlop osób z zespołu. Wpisy poprawiaj i usuwaj, wnioski przeglądaj.”
 - `/absences?requests=1`: wszystkie wnioski, także z minionymi dniami, ta sama tabela i karty, limit 500 z uwagą o obcięciu; uwaga widoku „Pokazano nierozpatrzone wnioski urlopowe, także z minionymi dniami.”, link „Wróć do listy nieobecności”, pusty tekst „Nie ma nierozpatrzonych wniosków urlopowych.”. `requests=1` ma pierwszeństwo przed `all=1`; inne wartości to widok domyślny.
-- Link wiersza wniosku to „Podgląd” (`aria-label` „Podgląd: <osoba>, <rodzaj>, <dni>”); pozostałe wiersze bez zmian.
+- Link wiersza wniosku to „Podgląd” (`aria-label` „Podgląd: <osoba>, <rodzaj>, <zakres dat>”, z tym samym zakresem bez liczby dni co przy „Edytuj”); pozostałe wiersze bez zmian.
 - `/planner` dostaje `Cache-Control: no-store`.
 
 #### 3. Strona wniosku
@@ -249,7 +252,7 @@ Planista widzi, że są nierozpatrzone wnioski, przegląda je i może je tylko u
 **Contract**:
 
 - Dla wniosku: tytuł i `h1` „Wniosek o urlop”, bez wyspy `AbsenceForm`; osoba (bez adresu e-mail), rodzaj, dni z liczbą, dokładnie jeden `data-absence-status` „Status: Wnioskowana”, oznaczenie źródła bez uwagi o przejęciu.
-- Uwaga: „Wniosku nie można edytować. Akceptacji i odrzucenia jeszcze nie ma: aby przyznać urlop, usuń wniosek i dodaj nieobecność przyciskiem „Dodaj nieobecność” na liście.”
+- Uwaga: „Wniosku nie można edytować. Akceptacji i odrzucenia jeszcze nie ma: aby przyznać urlop, najpierw dodaj nieobecność przyciskiem „Dodaj nieobecność” na liście, a potem usuń ten wniosek.”
 - Usuwanie: „Usunięty wniosek znika także z listy pracownika.”, przycisk „Usuń wniosek”, pytanie „Usunąć wniosek: …?”.
 - Pozostałe nieobecności wyglądają jak dotąd.
 - `PUT /api/absences/[id]` odpowiada 409 `{ error: "request_pending" }`; hook pokazuje „To jest nierozpatrzony wniosek o urlop i nie można go edytować. Odśwież stronę.”
@@ -290,14 +293,15 @@ Zapisać nowe zasady i wydać zmianę na produkcję.
 
 #### 1. Dokumentacja
 
-**File**: `CLAUDE.md`, `README.md`, `context/foundation/roadmap.md`
+**File**: `CLAUDE.md`, `AGENTS.md`, `README.md`, `context/foundation/roadmap.md`
 
 **Intent**: Poprawić zdania, które przestają być prawdą (urlopu się nie zgłasza, `requested` pochodzi tylko z klucza service-role), i opisać wniosek.
 
 **Contract**:
 
 - `CLAUDE.md`: akapity o nieobecnościach i zgłoszeniach pracownika (definicja wniosku, wyzwalacze, polityki, osobny limit, blokada edycji, licznik i widok) oraz opis `npm run smoke`.
-- `README.md`: wiersze tras `/planner`, `/absences`, `/absences/[id]`, `/my-absences`, `/api/absences/[id]`, `/api/my-absences`, opis nieobecności i smoke.
+- `AGENTS.md`: zdanie, że wiersze `requested` i `rejected` pochodzą z klucza service-role do S-14 i S-15 (`:22`).
+- `README.md`: wiersze tras `/planner`, `/absences`, `/absences/[id]`, `/my-absences`, `/api/absences/[id]`, `/api/my-absences`, opis nieobecności i smoke, w tym zdania „the leave requests and their decisions come with later changes” (`:117`) i „leave requests are not there yet” (`:231`).
 - `roadmap.md`: przy S-14 rozstrzygnięcie niewiadomej („2026-12-01: licznik w aplikacji, bez e-maila”) i usunięta blokada nadawcy poczty.
 
 #### 2. Wdrożenie

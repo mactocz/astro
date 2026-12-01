@@ -16,18 +16,18 @@ Pracownik z telefonu wybiera „Urlop (wniosek)”, widzi go jako „Wnioskowana
 
 ## Key Decisions Made
 
-| Decision            | Choice                                                       | Why (1 sentence)                                    |
-| ------------------- | ------------------------------------------------------------ | --------------------------------------------------- |
-| Kanał powiadomienia | Licznik w aplikacji, bez e-maila                             | Nie wymaga nowej usługi, sekretu ani domeny.        |
-| Co liczy licznik    | Wszystkie nierozpatrzone, także z minionymi dniami           | Zaległy wniosek nie zginie.                         |
-| Miejsce licznika    | Karta w panelu i lista nieobecności                          | Dodatkowy odczyt tylko na dwóch stronach.           |
-| Planista a wniosek  | Może go tylko usunąć; baza odrzuca zmianę                    | Wniosek zostaje taki, jaki złożył pracownik.        |
-| Limit               | 10 wniosków osobno od 10 zgłoszeń L4 i innych                | Wnioski nie zablokują zgłoszenia choroby.           |
-| Terminy             | Początek od dziś; wycofanie, dopóki pierwszy dzień nie minął | Ta sama reguła co dla zgłoszeń.                     |
-| Formularz           | Trzeci rodzaj w istniejącym formularzu                       | Jedna trasa i to samo ostrzeżenie o nakładaniu.     |
-| Status `requested`  | Nadaje go wyzwalacz, bez grantu na kolumnę                   | Żaden klient nie zapisuje statusu.                  |
-| Definicja wniosku   | `vacation` + `requested`, wszędzie ta sama                   | Licznik, blokada i usuwanie nie mogą się rozjechać. |
-| Usuwanie po decyzji | Urlop usuwalny przez pracownika tylko jako wniosek           | Zabezpieczenie przed S-15.                          |
+| Decision            | Choice                                                            | Why (1 sentence)                                    |
+| ------------------- | ----------------------------------------------------------------- | --------------------------------------------------- |
+| Kanał powiadomienia | Licznik w aplikacji, bez e-maila                                  | Nie wymaga nowej usługi, sekretu ani domeny.        |
+| Co liczy licznik    | Wszystkie nierozpatrzone, także z minionymi dniami                | Zaległy wniosek nie zginie.                         |
+| Miejsce licznika    | Karta w panelu i lista nieobecności                               | Dodatkowy odczyt tylko na dwóch stronach.           |
+| Planista a wniosek  | Może go tylko usunąć; baza odrzuca zmianę                         | Wniosek zostaje taki, jaki złożył pracownik.        |
+| Limit               | 10 nierozstrzygniętych wniosków osobno od 10 zgłoszeń L4 i innych | Wnioski nie zablokują zgłoszenia choroby.           |
+| Terminy             | Początek od dziś; wycofanie, dopóki pierwszy dzień nie minął      | Ta sama reguła co dla zgłoszeń.                     |
+| Formularz           | Trzeci rodzaj w istniejącym formularzu                            | Jedna trasa i to samo ostrzeżenie o nakładaniu.     |
+| Status `requested`  | Nadaje go wyzwalacz, bez grantu na kolumnę                        | Żaden klient nie zapisuje statusu.                  |
+| Definicja wniosku   | `vacation` + `requested`, wszędzie ta sama                        | Licznik, blokada i usuwanie nie mogą się rozjechać. |
+| Usuwanie po decyzji | Urlop usuwalny przez pracownika tylko jako wniosek                | Zabezpieczenie przed S-15.                          |
 
 ## Scope
 
@@ -53,13 +53,13 @@ Ta sama tabela, formularz i trasa co w S-13. Baza trzyma granice (status, rodzaj
 
 ## Open Risks & Assumptions
 
-- Do S-15 planista nie może zaakceptować wniosku; może go usunąć i wpisać urlop sam (strona wniosku to podpowiada).
+- Do S-15 planista nie może zaakceptować wniosku; może sam wpisać urlop, a potem usunąć wniosek (strona wniosku to podpowiada).
 - Licznik obejmuje też przeterminowane wnioski, których pracownik nie usunie; sprząta je planista.
 - Usunięcie wniosku przez planistę nie zostawia śladu: pracownik widzi, że wniosek zniknął.
 - Powiadomienie działa tylko, gdy planista otworzy panel albo listę.
 - Podwójny wniosek na te same dni jest możliwy po potwierdzeniu.
 - Wniosek na dni z zatwierdzonego grafiku nie jest przy nim nigdzie widoczny.
-- Dla S-15: zapis statusu wymaga własnej migracji; odrzucone wnioski liczą się do limitu, póki trwają ich dni.
+- Dla S-15: zapis statusu wymaga własnej migracji; urlop po decyzji nie liczy się już do limitu wniosków.
 
 ## Success Criteria (Summary)
 
