@@ -12,7 +12,9 @@
 // only a report of their own that does not start before today, and loses it to a correction by the planner, while an
 // account without a role and an anonymous caller get nothing, that the absence API routes and pages open for the planner
 // only (the routes keep to the validation and their status codes, a removal is idempotent, and the list and the forms show
-// what the database holds, with no e-mail address), that the function mark_account_active records the activation of the
+// what the database holds, with no e-mail address), that the list of the planner links an approved absence that falls on a
+// shift of an approved schedule to that schedule (not on a day without a shift, not for a draft, and not once a new version
+// without the shift has taken its place), that the function mark_account_active records the activation of the
 // caller's own row only (an account without a role, an anonymous caller and another employee change nothing, the first
 // activation stays), that the employee, shift and schedule API
 // routes keep to the role gate, the validation and their status codes (the routes that add and remove one assignment of
@@ -1497,7 +1499,8 @@ const absenceIdsOfTheRun = () =>
     oldApiAbsenceId,
     // The absences of the two schedules of the assignment page steps (the ones the steps removed are asked for as well).
     ...Object.values(absAbsenceIds),
-    // The reports of the employee steps (S-13) and the rows around them, all removed by those steps.
+    // The reports of the employee steps (S-13) and the rows around them, all removed by those steps, and the four of the
+    // collision steps, which stay until their employee goes.
     ...reportedAbsenceIds,
   ].filter(isUuidText);
 
@@ -8811,6 +8814,229 @@ const absenceSourceMarkSteps = [
   ),
 ];
 
+// The mark of an absence that collides with an approved schedule (S-13), on the list of the planner: under the days of an
+// approved absence, a link to each approved schedule that has a shift of the person on those days. These steps use a person
+// of their own, in no other fixture, one shift and two schedules around the day of the run: `approved`, which starts in
+// twelve weeks with the shift on its days 1 and 3, and `draft`, which starts in fourteen weeks with the shift on its day 1.
+// The schedules are built and approved before the person has any absence. Then come a sick leave on day 1 (written by the
+// service role as a report of the employee), an entry of the planner on day 3, one on day 5, where there is no shift, and
+// one on the day of the shift of the draft. A new version without the shift of day 1 then takes the place of the approved
+// one. The rows stay until the final cleanup, so these steps come after every other step, in the sessions of the ones above.
+const COLLISION_UNCHECKED = "Nie udało się sprawdzić kolizji z zatwierdzonymi grafikami.";
+const collEmployee = {
+  first_name: "Smoke",
+  last_name: `Smoke-${runId}-coll`,
+  email: `smoke-${runId}-coll@example.com`,
+  fte_numerator: 1,
+  fte_denominator: 1,
+};
+// "Last name First name", as the app writes a person.
+const collPerson = `${collEmployee.last_name} ${collEmployee.first_name}`;
+const collShift = { name: `Smoke-${runId}-coll-shift`, start_minute: 360, end_minute: 840 };
+let collEmployeeId;
+let collShiftId;
+// `start` counts days from today and `days` are those with the shift; v1 and v2 are the two versions of `approved`.
+const collSchedules = {
+  v1: { name: "approved", start: 84, days: [1, 3] },
+  v2: { name: "approved", start: 84, days: [3] },
+  draft: { name: "draft", start: 98, days: [1] },
+};
+const collIds = {};
+const collState = (key) => {
+  const { name, start, days } = collSchedules[key];
+  return {
+    startDate: daysFromMyToday(start),
+    label: `Smoke-${runId}-coll-${name}`,
+    staffing: days.map((dayOffset) => ({ shiftId: collShiftId, dayOffset, requiredCount: 1 })),
+    employeeIds: [collEmployeeId],
+  };
+};
+const collAssignments = (key) =>
+  collSchedules[key].days.map((dayOffset) => ({ shiftId: collShiftId, dayOffset, employeeId: collEmployeeId }));
+
+// An absence of one day: the day `offset` of the schedule `key`.
+const collAbsenceBody = (type, key, offset) => {
+  const date = daysFromMyToday(collSchedules[key].start + offset);
+  return { employee_id: collEmployeeId, type, start_date: date, end_date: date };
+};
+const collReportBody = () => collAbsenceBody("sick_leave", "v1", 1);
+const collEntryBody = () => collAbsenceBody("vacation", "v1", 3);
+const collFreeDayBody = () => collAbsenceBody("other", "v1", 5);
+const collDraftDayBody = () => collAbsenceBody("other", "draft", 1);
+
+const plannerBuildsCollSchedule = (key) => [
+  [
+    `${planner.label}: rpc save_schedule creates schedule ${key} of the collision steps`,
+    async () => {
+      const result = await rpc("save_schedule", await accessToken(planner), saveScheduleArgs(collState(key)));
+      collIds[key] = parseJson(result.body);
+      return result;
+    },
+    { status: 200, check: isUuidText, describe: "the id of the new schedule" },
+  ],
+  [
+    `${planner.label}: schedule_assignments insert of the assignments of ${key} of the collision steps`,
+    async () =>
+      assignmentsTable("POST", {
+        token: await accessToken(planner),
+        body: collAssignments(key).map(({ shiftId, dayOffset, employeeId }) => ({
+          schedule_id: collIds[key],
+          shift_id: shiftId,
+          day_offset: dayOffset,
+          employee_id: employeeId,
+        })),
+      }),
+    { status: 201 },
+  ],
+];
+// No findings are handed over, and zeros do for the hours; `absences` (a function) lists the rows of the person that have a
+// day among those of the schedule and the one after it, which approve_schedule compares with the live ones.
+const plannerApprovesCollSchedule = (key, absences = () => []) => [
+  `${planner.label}: rpc approve_schedule approves ${key} of the collision steps`,
+  async () => {
+    const { startDate, staffing, employeeIds } = collState(key);
+    return rpc("approve_schedule", await accessToken(planner), {
+      p_schedule_id: collIds[key],
+      p_inputs: {
+        startDate,
+        staffing,
+        employeeIds,
+        assignments: collAssignments(key),
+        shifts: [
+          {
+            id: collShiftId,
+            name: collShift.name,
+            startMinute: collShift.start_minute,
+            endMinute: collShift.end_minute,
+          },
+        ],
+        employees: [
+          {
+            id: collEmployeeId,
+            name: collPerson,
+            fte: { numerator: collEmployee.fte_numerator, denominator: collEmployee.fte_denominator },
+          },
+        ],
+        absences: absences().map((body) => ({
+          employeeId: body.employee_id,
+          type: body.type,
+          status: "approved",
+          startDate: body.start_date,
+          endDate: body.end_date,
+        })),
+      },
+      p_violations: [],
+      p_confirmed_keys: [],
+      p_workload: [{ employeeId: collEmployeeId, workedMinutes: 0, normMinutes: 0 }],
+    });
+  },
+  {
+    status: 200,
+    check: (time) => typeof time === "string" && !Number.isNaN(Date.parse(time)),
+    describe: "the time of the approval",
+  },
+];
+
+// What the list must say of an absence that collides with the version `key`.
+const collMark = (key) => {
+  const text = `Koliduje z zatwierdzonym grafikiem ${periodFromMyToday(collSchedules[key].start)}`;
+  return { href: `/schedules/${collIds[key]}/assign`, label: `${text}: ${collPerson}`, text };
+};
+// The collision links of the absence `id`: those in the cell of the days of its table row and those on its card.
+const listedCollisionsOf = (html, id) => {
+  const items = absenceListItems(html, id);
+  const marksIn = (part) => elementsWithAttribute(part, "a", "data-absence-collision").flatMap(linksOf);
+  const row = items.find((item) => item.startsWith("<tr")) ?? "";
+  return {
+    items: items.length,
+    row: marksIn(elementsOf(row, "td")[2] ?? ""),
+    card: marksIn(items.find((item) => item.startsWith("<li")) ?? ""),
+  };
+};
+// `entries` lists [the key of an absence in reportIds, the versions it must link to]. A list that says it could not check
+// fails the step, so that a missing mark is never taken for no collision.
+const listShowsCollisions = (describe, entries) =>
+  absenceListPage(
+    describe,
+    (html) =>
+      !html.includes(COLLISION_UNCHECKED) &&
+      entries.every(([absence, versions]) => {
+        const marks = versions.map(collMark);
+        return sameList(listedCollisionsOf(html, reportIds[absence]), { items: 2, row: marks, card: marks });
+      }),
+    (html) =>
+      JSON.stringify(
+        {
+          unchecked: html.includes(COLLISION_UNCHECKED),
+          absences: entries.map(([absence]) => [absence, listedCollisionsOf(html, reportIds[absence])]),
+        },
+        null,
+        1,
+      ),
+  );
+const collisionsOfVersion1 = [
+  ["collReport", ["v1"]],
+  ["collEntry", ["v1"]],
+  ["collFreeDay", []],
+  ["collDraftDay", []],
+];
+
+const approvedCollisionSteps = [
+  plannerInsertsKeepingId(
+    "the employee of the collision steps",
+    "employees",
+    () => collEmployee,
+    (id) => (collEmployeeId = id),
+  ),
+  plannerInsertsShiftRow("the shift of the collision steps", collShift, (id) => (collShiftId = id)),
+  ...["v1", "draft"].flatMap(plannerBuildsCollSchedule),
+  plannerApprovesCollSchedule("v1"),
+
+  serviceRoleInsertsAbsences(
+    "writes a report of the employee on the day of a shift of the approved schedule",
+    () => [asReport(collReportBody())],
+    keepReportIds("collReport"),
+    "that report",
+  ),
+  ...[
+    ["collEntry", "on the day of another shift of that schedule", collEntryBody],
+    ["collFreeDay", "on a day of that schedule without a shift", collFreeDayBody],
+    ["collDraftDay", "on the day of a shift of the draft", collDraftDayBody],
+  ].map(([key, what, body]) =>
+    plannerInsertsAbsences(`of the planner ${what}`, () => [body()], keepReportIds(key), "that entry"),
+  ),
+  listShowsCollisions(
+    "a link to the approved schedule on the report and on the entry that fall on a shift, and none on a day without a shift or on the day of a shift of a draft",
+    collisionsOfVersion1,
+  ),
+
+  [
+    `${planner.label}: rpc create_schedule_version makes a new version of the approved collision schedule`,
+    async () => {
+      const result = await rpc("create_schedule_version", await accessToken(planner), { p_schedule_id: collIds.v1 });
+      collIds.v2 = parseJson(result.body);
+      return result;
+    },
+    { status: 200, check: isUuidText, describe: "the id of the new draft" },
+  ],
+  listShowsCollisions("the same links while the new version is a draft", collisionsOfVersion1),
+  [
+    `${planner.label}: rpc save_schedule takes the shift of day 1 off the new version`,
+    async () => rpc("save_schedule", await accessToken(planner), saveScheduleArgs(collState("v2"), collIds.v2, true)),
+    { status: 200, check: (id) => id === collIds.v2, describe: "the id of the same schedule" },
+  ],
+  plannerApprovesCollSchedule("v2", () => [collReportBody(), collEntryBody(), collFreeDayBody()]),
+  listShowsCollisions(
+    "no link on the report whose shift the new version no longer has, and a link to the new version on the entry that still falls on a shift",
+    [
+      ["collReport", []],
+      ["collEntry", ["v2"]],
+      ["collFreeDay", []],
+      ["collDraftDay", []],
+    ],
+  ),
+];
+
 const steps = [
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/", 200),
@@ -11695,6 +11921,8 @@ const steps = [
   ...employeeReportDatabaseSteps,
   ...employeeReportRouteSteps,
   ...absenceSourceMarkSteps,
+  // After every assertion about the order of the schedule list and about the pages of the employee.
+  ...approvedCollisionSteps,
   signOut(employee),
   signOut(planner),
 
@@ -11720,6 +11948,8 @@ const steps = [
           approveRouteScheduleId,
           generateScheduleId,
           ...["R1", "R2", "X1", "C1", "C2"].map((key) => verIds[key]),
+          collIds.v1,
+          collIds.v2,
         ].join(",")})`,
       }),
     { status: 200, check: isEmptyList, describe: "an empty list" },
@@ -11739,8 +11969,8 @@ const steps = [
   ],
   // Many absences of the run still existed until the employees went (the others were removed by the steps themselves and
   // are asked for as well, which does no harm), so only the cascade can have removed those: the three of the database steps,
-  // the neighbour and the two rows with a status of the route and page steps, and the nine of the absence schedules that the
-  // neighbour steps left (the requested and the rejected ones among them).
+  // the neighbour and the two rows with a status of the route and page steps, the nine of the absence schedules that the
+  // neighbour steps left (the requested and the rejected ones among them) and the four of the collision steps.
   [
     "service role: no absence of the smoke employees is left",
     () => absencesTable("GET", { key: SUPABASE_SERVICE_ROLE_KEY, query: `?id=in.(${absenceIdsOfTheRun().join(",")})` }),

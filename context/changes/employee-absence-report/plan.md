@@ -488,27 +488,27 @@ Migracja jest addytywna: istniejące wiersze dostają `reported_by = planner`, a
 
 #### Automated
 
-- [x] 3.1 `npm test` przechodzi
-- [x] 3.2 `npm run lint` i `npx astro check` przechodzą
-- [x] 3.3 `npm run build` przechodzi
-- [x] 3.4 `npm run smoke` przechodzi z krokami oznaczenia źródła
+- [x] 3.1 `npm test` przechodzi — 5225bd8
+- [x] 3.2 `npm run lint` i `npx astro check` przechodzą — 5225bd8
+- [x] 3.3 `npm run build` przechodzi — 5225bd8
+- [x] 3.4 `npm run smoke` przechodzi z krokami oznaczenia źródła — 5225bd8
 
 #### Manual
 
-- [x] 3.5 Planista na liście (tabela i karty) rozpoznaje zgłoszenie pracownika, a po poprawieniu dat oznaczenie znika i pracownik traci przycisk usuwania
+- [x] 3.5 Planista na liście (tabela i karty) rozpoznaje zgłoszenie pracownika, a po poprawieniu dat oznaczenie znika i pracownik traci przycisk usuwania — 5225bd8
 
 ### Phase 4: Kolizja z zatwierdzonym grafikiem
 
 #### Automated
 
-- [ ] 4.1 `npm test` przechodzi z testami reguły kolizji i odczytu
-- [ ] 4.2 `npm run lint` i `npx astro check` przechodzą
-- [ ] 4.3 `npm run build` przechodzi
-- [ ] 4.4 `npm run smoke` przechodzi z krokami wskazania kolizji
+- [x] 4.1 `npm test` przechodzi z testami reguły kolizji i odczytu
+- [x] 4.2 `npm run lint` i `npx astro check` przechodzą
+- [x] 4.3 `npm run build` przechodzi
+- [x] 4.4 `npm run smoke` przechodzi z krokami wskazania kolizji
 
 #### Manual
 
-- [ ] 4.5 Zgłoszenie pracownika na dzień ze zmianą w zatwierdzonym grafiku pokazuje planiście link, który prowadzi do tego grafiku, a po zatwierdzeniu nowej wersji bez tej zmiany wskazanie znika
+- [x] 4.5 Zgłoszenie pracownika na dzień ze zmianą w zatwierdzonym grafiku pokazuje planiście link, który prowadzi do tego grafiku, a po zatwierdzeniu nowej wersji bez tej zmiany wskazanie znika
 
 ### Phase 5: Dokumentacja i wdrożenie
 
