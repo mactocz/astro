@@ -277,7 +277,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-06, S-09, S-12, S-14, S-15
 - **Blockers:** —
 - **Unknowns:**
-  - Czy zgłoszona przez pracownika nieobecność od razu liczy się w regule jak zatwierdzona (krytyczna), skoro nie wymaga akceptacji? — Owner: user. Block: no.
+  - Czy zgłoszona przez pracownika nieobecność od razu liczy się w regule jak zatwierdzona (krytyczna), skoro nie wymaga akceptacji? — rozstrzygnięte 2026-11-30: zgłoszenie pracownika liczy się jak zatwierdzone. — Owner: user. Block: no.
 - **Risk:** Dane od pracownika wchodzą do reguł bez kontroli planisty, więc ważne jest, jak je traktuje walidacja; model nieobecności jest już z S-07.
 - **Status:** in-progress
 

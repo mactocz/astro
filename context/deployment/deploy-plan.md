@@ -434,3 +434,48 @@ nie: nowy kod bez migracji kończy strony grafików błędem („Mój grafik” 
 `npx wrangler rollback` cofa kod, nie schemat. Po cofnięciu pracownicy nadal dostają tylko obowiązujące wersje
 (rozstrzyga o tym SQL), osoba usunięta z nowej wersji widzi tydzień z samymi „brak zmiany”, a zmiana daty w szkicu
 wersji kończy się błędem 500. Kolumny i funkcje mogą zostać w bazie; cofnięcie schematu to osobna, nowa migracja.
+
+## Nieobecności zgłaszane przez pracownika (S-13)
+
+Kroki wdrożenia zgłoszeń pracownika (`/my-absences`), w tej kolejności. Legenda jak wyżej. Wykonuje je autor; agent
+niczego na produkcji nie czyta ani nie zmienia. **Nie uruchamiać `npm run smoke` na produkcji.**
+
+Migracja `20261130120000_employee_absences.sql`:
+
+- dodaje `absences.reported_by` (istniejące wiersze: `planner`), trzy polityki pracownika (odczyt, zgłoszenie i
+  usunięcie własnych) oraz wyzwalacze limitu i przejęcia wpisu przez planistę;
+- niczego istniejącego nie zmienia i nic widocznego się przez nią nie pojawia, ale **od `db push`** pracownik z kontem
+  może zgłaszać nieobecności także przez PostgREST, jeszcze przed wdrożeniem kodu.
+
+**Kolejność: `db push`, potem kod.** Obecny kod działa na nowym schemacie. Odwrotnie nie: nowy kod bez migracji kończy
+strony nieobecności, `/my-absences` i obsadzanie błędem.
+
+Znane ograniczenie (przegląd implementacji, F1, pominięte): limit 10 liczy tylko zgłoszenia, które się nie skończyły,
+więc nie ogranicza narastania wpisów w czasie.
+
+### Checklista
+
+1. **[U]** Scalić PR po zielonym CI i pobrać `master`.
+2. **[U]** `npx supabase migration list` (powinna brakować tylko migracji S-13), potem `npx supabase db push`.
+3. **[U]** `npm run build`, potem `npx wrangler deploy`.
+4. **[U]** Sprawdzenie na produkcji przy włączonym `npx wrangler tail --format pretty`, na koncie pracownika, do
+   którego autor ma dostęp:
+   - pracownik na telefonie: „Mój grafik” → „Moje nieobecności”, zgłoszenie L4 na przyszły dzień, ostrzeżenie przy
+     drugim zgłoszeniu na te same dni, usunięcie;
+   - planista: na `/absences` zgłoszenie ma „Zgłoszona przez pracownika”; po zmianie dat oznaczenie znika, a pracownik
+     traci przycisk „Usuń”;
+   - planista: przy zgłoszeniu na dzień ze zmianą w zatwierdzonym grafiku testowym jest link do tego grafiku;
+   - w logach wynik `ok`, bez `exceededCpu`; czas CPU `/absences`, `/absences?all=1` (czyta po dwa zapytania na każdy
+     sprawdzany grafik, do 15), `/my-absences` i `POST /api/my-absences` wpisać niżej. Wyzwalacz powrotu do planu Paid
+     jak w „Decyzja o planie konta”;
+   - testowe nieobecności usunąć jako planista.
+
+### Wynik
+
+Do uzupełnienia po wdrożeniu.
+
+### Wycofanie
+
+`npx wrangler rollback` cofa kod, nie schemat. Polityki pracownika zostają, więc zgłoszenia nadal byłyby możliwe przez
+PostgREST; aby je zamknąć, potrzebna jest nowa migracja usuwająca polityki `insert` i `delete` pracownika. Kolumna
+`reported_by` może zostać, bo starszy kod jej nie czyta.
