@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { validateOwnAbsenceInput } from "@/lib/services/own-absence";
 import type { OwnAbsenceEntry, OwnAbsenceField, OwnAbsenceFieldErrors, OwnAbsenceInput } from "@/types";
 
@@ -68,6 +68,16 @@ export function useOwnAbsenceForm({ today }: { today: string }) {
   // Set when the server answered that the days overlap another absence; the form then asks for a confirmation. Any change
   // to a value clears it.
   const [overlap, setOverlap] = useState<PendingOverlap | null>(null);
+  // The field errors of a refusal by the server. The fields are locked while the request runs, so the first field in
+  // error can take the focus only once they are unlocked again.
+  const refusedFields = useRef<OwnAbsenceFieldErrors | null>(null);
+
+  useEffect(() => {
+    if (!pending && refusedFields.current) {
+      focusFirstInvalid(refusedFields.current);
+      refusedFields.current = null;
+    }
+  }, [pending]);
 
   function setField(name: OwnAbsenceField, value: string) {
     setValues((prev) => ({ ...prev, [name]: value }));
@@ -106,6 +116,7 @@ export function useOwnAbsenceForm({ today }: { today: string }) {
         const errors = await readFieldErrors(response);
         if (errors) {
           setFieldErrors(errors);
+          refusedFields.current = errors;
         } else {
           setServerError(SAVE_ERROR);
         }

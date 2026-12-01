@@ -501,14 +501,14 @@ Migracja jest addytywna: istniejące wiersze dostają `reported_by = planner`, a
 
 #### Automated
 
-- [x] 4.1 `npm test` przechodzi z testami reguły kolizji i odczytu
-- [x] 4.2 `npm run lint` i `npx astro check` przechodzą
-- [x] 4.3 `npm run build` przechodzi
-- [x] 4.4 `npm run smoke` przechodzi z krokami wskazania kolizji
+- [x] 4.1 `npm test` przechodzi z testami reguły kolizji i odczytu — 4ff8703
+- [x] 4.2 `npm run lint` i `npx astro check` przechodzą — 4ff8703
+- [x] 4.3 `npm run build` przechodzi — 4ff8703
+- [x] 4.4 `npm run smoke` przechodzi z krokami wskazania kolizji — 4ff8703
 
 #### Manual
 
-- [x] 4.5 Zgłoszenie pracownika na dzień ze zmianą w zatwierdzonym grafiku pokazuje planiście link, który prowadzi do tego grafiku, a po zatwierdzeniu nowej wersji bez tej zmiany wskazanie znika
+- [x] 4.5 Zgłoszenie pracownika na dzień ze zmianą w zatwierdzonym grafiku pokazuje planiście link, który prowadzi do tego grafiku, a po zatwierdzeniu nowej wersji bez tej zmiany wskazanie znika — 4ff8703
 
 ### Phase 5: Dokumentacja i wdrożenie
 

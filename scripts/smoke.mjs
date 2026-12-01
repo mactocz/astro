@@ -3988,7 +3988,7 @@ const absenceEditPage = (describe, stateName, bodyCheck, excerpt = formExcerpt) 
   });
 
 const absenceRouteSteps = [
-  // A and N through the app: the answer holds exactly the seven fields, approved, with an id the database gave (not the one
+  // A and N through the app: the answer holds exactly the eight fields, approved, with an id the database gave (not the one
   // of the body), and no note.
   plannerCreatesAbsence(
     "creates an absence",
@@ -8131,6 +8131,9 @@ const takeoverSteps = ({ key, what, changes }) => {
   ];
 };
 
+// A report on the row of the account without a role, for the steps that show the account can neither add nor remove one.
+const noRoleReportBody = () => reportBody("sick_leave", "2091-05-05", "2091-05-05", noRoleEmployeeId);
+
 const employeeReportDatabaseSteps = [
   // A sick leave or another absence that starts today is accepted, with the status approved and entered by the employee.
   employeeInsertsAbsences(
@@ -8193,6 +8196,24 @@ const employeeReportDatabaseSteps = [
       }),
     rowsHidden,
   ],
+  // The ways around the grants that PostgREST offers: an upsert over the entry of the planner names `id`, and a body may
+  // name the time of creation; neither column has a grant.
+  [
+    `${employee.label}: absences upsert over the entry of the planner is refused`,
+    async () =>
+      absencesTable("POST", {
+        token: await accessToken(employee),
+        query: "?on_conflict=id",
+        body: { id: ownAbsenceId, ...reportBody("other", "2091-01-16") },
+        prefer: "resolution=merge-duplicates",
+      }),
+    columnDenied("absences"),
+  ],
+  employeeInsertRefused(
+    "with created_at",
+    () => ({ ...reportBody("sick_leave", "2091-01-14"), created_at: "2020-01-01T00:00:00Z" }),
+    columnDenied("absences"),
+  ),
   plannerReadsOwnAbsences(
     "shows the two reports and nothing of the refused writes",
     isAbsences(() => [
@@ -8279,6 +8300,39 @@ const employeeReportDatabaseSteps = [
   // A correction by the planner takes the report over: a write that changes nothing leaves it to the employee; another
   // type, first day or last day does not.
   ...takeoverCases.flatMap(takeoverSteps),
+
+  // An account without a role, with a row linked to it, reports nothing and removes nothing, although what it tries is
+  // what the policies allow an employee: a sick leave of its own row, and the removal of a future report on that row.
+  serviceRoleInsertsAbsences(
+    "writes a report on the row of the account without a role",
+    () => [asReport(noRoleReportBody())],
+    keepReportIds("noRole"),
+    "the report",
+  ),
+  [
+    `${noRole.label}: absences insert of a sick leave for its linked row is rejected`,
+    async () =>
+      absencesTable("POST", {
+        token: await accessToken(noRole),
+        body: reportBody("sick_leave", "2091-05-07", "2091-05-07", noRoleEmployeeId),
+      }),
+    policyTurnsDown("absences"),
+  ],
+  [
+    `${noRole.label}: absences delete of the future report on its linked row removes no row`,
+    async () =>
+      absencesTable("DELETE", {
+        token: await accessToken(noRole),
+        query: `?id=eq.${reportIds.noRole}`,
+        prefer: asksForChangedRows,
+      }),
+    rowsHidden,
+  ],
+  serviceRoleRemovesAbsences(
+    "the report on the row of the account without a role",
+    () => `?id=eq.${reportIds.noRole}`,
+    isAbsences(() => [storedReport("noRole", noRoleReportBody())]),
+  ),
   plannerReadsOwnAbsences(
     "is as before the employee steps",
     isAbsences(() => [ownAbsence()]),

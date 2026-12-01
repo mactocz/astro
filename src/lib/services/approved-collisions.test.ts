@@ -322,4 +322,12 @@ describe("selectCollisionCandidates", () => {
     expect(candidatesOf(schedules, [LONG], { truncated: true }) !== null).toBe(checked);
     expect(candidatesOf(schedules, [LONG])).not.toBeNull();
   });
+
+  it("has nothing to check without an approved absence, even when the list is cut off", () => {
+    const schedules = [listed("new", day(14)), listed("old", START)];
+    const requested = absence("r", day(1), day(1), { status: "requested" });
+
+    expect(candidatesOf(schedules, [], { truncated: true })).toStrictEqual([]);
+    expect(candidatesOf(schedules, [requested], { truncated: true })).toStrictEqual([]);
+  });
 });

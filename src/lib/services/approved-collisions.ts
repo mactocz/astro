@@ -37,9 +37,10 @@ function hasDayIn(absence: Pick<Absence, "startDate" | "endDate">, from: string,
 /**
  * The schedules of the list (`listSchedules`) that have to be read to find the collisions of `absences`: the approved ones
  * that no newer version supersedes, that start at most seven days before `today` (an earlier one is over) and whose days,
- * from the first to the seventh after it, meet an approved absence. By start date, then id. Not checked when there are
- * more than `COLLISION_SCHEDULES_LIMIT` of them, or when the list was cut off and even its oldest schedule starts that
- * recently, so one that matters may be missing. The result does not depend on the order of the input, which is only read.
+ * from the first to the seventh after it, meet an approved absence. By start date, then id. Without an approved absence
+ * there is nothing to read. Otherwise not checked when there are more than `COLLISION_SCHEDULES_LIMIT` of them, or when
+ * the list was cut off and even its oldest schedule starts that recently, so one that matters may be missing. The result
+ * does not depend on the order of the input, which is only read.
  */
 export function selectCollisionCandidates<
   S extends Pick<ScheduleSummary, "id" | "startDate" | "status" | "superseded">,
@@ -49,10 +50,14 @@ export function selectCollisionCandidates<
   today: string,
 ): { checked: true; candidates: S[] } | { checked: false } {
   const earliestStart = addDays(today, -PERIOD_DAYS);
+  const approved = absences.filter(({ status }) => isAbsenceConfirmed(status));
+  // Without an approved absence nothing can collide, whatever the list holds or leaves out.
+  if (approved.length === 0) {
+    return { checked: true, candidates: [] };
+  }
   if (truncated && schedules.every(({ startDate }) => compareText(startDate, earliestStart) >= 0)) {
     return { checked: false };
   }
-  const approved = absences.filter(({ status }) => isAbsenceConfirmed(status));
   const candidates = schedules
     .filter(({ status, superseded, startDate }) => {
       if (status !== "approved" || superseded || compareText(startDate, earliestStart) < 0) {
