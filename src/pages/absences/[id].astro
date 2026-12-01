@@ -5,7 +5,7 @@ import DeleteAbsenceButton from "@/components/absences/DeleteAbsenceButton";
 import { getAbsence } from "@/lib/absences";
 import { getEmployee } from "@/lib/employees";
 import { toEmployeeOptions } from "@/lib/schedule-options";
-import { absenceStatusLabel, absenceTypeLabel, formatAbsenceRange } from "@/lib/services/absence";
+import { absenceStatusLabel, absenceTypeLabel, formatAbsenceRange, reportedByMark } from "@/lib/services/absence";
 
 const { supabase } = Astro.locals;
 if (!supabase) {
@@ -23,6 +23,10 @@ const people = employee ? toEmployeeOptions([employee]) : [];
 const summary = absence
   ? `${people.at(0)?.name ?? "Nieznany pracownik"}, ${absenceTypeLabel(absence.type)}, ${formatAbsenceRange(absence)}`
   : "";
+// A report of the employee says so, and what correcting it does (the database then counts it as an entry of the planner).
+const sourceMark = absence ? reportedByMark(absence.reportedBy) : null;
+const TAKEOVER_NOTE =
+  "Zmiana rodzaju lub dat sprawi, że wpis będzie traktowany jak wpisany przez planistę i pracownik go nie usunie.";
 
 // The project has no 404 page, so a missing absence gets its own message with this status.
 if (!absence) {
@@ -42,6 +46,14 @@ Astro.response.headers.set("Cache-Control", "no-store");
       <p data-absence-status class="mb-6 text-sm text-blue-100/80">
         Status: {absenceStatusLabel(absence.status)}
       </p>
+      {sourceMark && (
+        <div class="-mt-4 mb-6">
+          <p data-absence-source class="text-sm text-blue-100/80">
+            {sourceMark}
+          </p>
+          <p class="mt-1 text-xs text-blue-100/60">{TAKEOVER_NOTE}</p>
+        </div>
+      )}
       <AbsenceForm
         employees={people}
         absence={{

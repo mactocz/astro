@@ -1,8 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ABSENCE_LIST_LIMIT, assertCompleteRead, listAbsencesOverlapping, listAbsencesPage } from "@/lib/absences";
+import {
+  ABSENCE_LIST_LIMIT,
+  assertCompleteRead,
+  createAbsence,
+  listAbsencesOverlapping,
+  listAbsencesPage,
+  removeOwnAbsence,
+} from "@/lib/absences";
 
 const ANNA = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+const ABSENCE_ID = "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -40,18 +48,31 @@ describe("assertCompleteRead", () => {
 
 type Call = [method: string, ...args: unknown[]];
 
+interface FakeResponse {
+  data: unknown;
+  error?: unknown;
+  count?: number | null;
+}
+
 // A client that records every call of the query chain and answers with `response`: the chain ends where the caller awaits it,
-// as that of the real client does.
-function fakeClient(response: { data: unknown; error?: unknown; count?: number | null }) {
+// as that of the real client does. A function that makes more than one query gets `later` for the next ones, in order; the
+// last answer is repeated.
+function fakeClient(response: FakeResponse, ...later: FakeResponse[]) {
   const calls: Call[] = [];
+  const responses = [response, ...later];
+  let answered = 0;
   const builder: Record<string, unknown> = {};
-  for (const method of ["select", "gte", "lte", "order", "limit"]) {
+  for (const method of ["select", "insert", "delete", "eq", "gte", "lte", "order", "limit"]) {
     builder[method] = (...args: unknown[]) => {
       calls.push([method, ...args]);
       return builder;
     };
   }
-  builder.then = (resolve: (value: unknown) => unknown) => resolve({ error: null, count: null, ...response });
+  builder.then = (resolve: (value: unknown) => unknown) => {
+    const next = responses[Math.min(answered, responses.length - 1)];
+    answered += 1;
+    return resolve({ error: null, count: null, ...next });
+  };
   const client = {
     from: (table: string) => {
       calls.push(["from", table]);
@@ -67,6 +88,7 @@ function row(id: string, startDate: string, endDate: string = startDate) {
     employee_id: ANNA,
     type: "vacation",
     status: "approved",
+    reported_by: "planner",
     start_date: startDate,
     end_date: endDate,
     created_at: "2026-11-01T10:00:00.000Z",
@@ -110,6 +132,18 @@ describe("listAbsencesPage", () => {
     expect(withCutoff.calls).toContainEqual(["gte", "end_date", "2025-11-27"]);
   });
 
+  it("filters on the person only when it is asked to, beside the filter on the end date", async () => {
+    const without = fakeClient({ data: [] });
+    const ofAnna = fakeClient({ data: [] });
+
+    await listAbsencesPage(without.client);
+    await listAbsencesPage(ofAnna.client, { employeeId: ANNA, endingFrom: "2025-11-27" });
+
+    expect(without.calls.some(([method]) => method === "eq")).toBe(false);
+    expect(ofAnna.calls).toContainEqual(["eq", "employee_id", ANNA]);
+    expect(ofAnna.calls).toContainEqual(["gte", "end_date", "2025-11-27"]);
+  });
+
   it("gives the absences as they are, in the order of sortAbsences, and no truncation for a list within the limit", async () => {
     const { client } = fakeClient({
       data: [
@@ -129,10 +163,25 @@ describe("listAbsencesPage", () => {
       employeeId: ANNA,
       type: "vacation",
       status: "approved",
+      reportedBy: "planner",
       startDate: "2026-12-01",
       endDate: "2026-12-04",
       createdAt: "2026-11-01T10:00:00.000Z",
     });
+  });
+
+  it("reads who entered each absence and passes it on", async () => {
+    const { client, calls } = fakeClient({
+      data: [{ ...row("a-1", "2026-12-01"), reported_by: "employee" }, row("b-2", "2026-11-01")],
+    });
+
+    const { absences } = await listAbsencesPage(client);
+
+    expect(calls).toContainEqual(["select", expect.stringContaining("reported_by")]);
+    expect(absences.map(({ id, reportedBy }) => [id, reportedBy])).toStrictEqual([
+      ["a-1", "employee"],
+      ["b-2", "planner"],
+    ]);
   });
 
   it("drops the row beyond the limit and says the list is truncated", async () => {
@@ -231,5 +280,88 @@ describe("listAbsencesOverlapping", () => {
     await expect(listAbsencesOverlapping(client, "2026-11-02", "2026-11-09")).rejects.toThrow(
       "Reading absences failed (overlapping).",
     );
+  });
+});
+
+describe("createAbsence", () => {
+  const input = { employeeId: ANNA, type: "sick_leave" as const, startDate: "2026-12-07", endDate: "2026-12-09" };
+  const refusal = (code: string) => ({ data: null, error: { code, message: "refused", details: "", hint: "" } });
+
+  it("sends the four columns a session may write and gives the stored row", async () => {
+    const { client, calls } = fakeClient({ data: [row(ABSENCE_ID, "2026-12-07", "2026-12-09")] });
+
+    const result = await createAbsence(client, input);
+
+    expect(calls).toContainEqual([
+      "insert",
+      { employee_id: ANNA, type: "sick_leave", start_date: "2026-12-07", end_date: "2026-12-09" },
+    ]);
+    expect(result.ok).toBe(true);
+  });
+
+  it.each([
+    { code: "23503", error: "unknown_reference" },
+    { code: "PT429", error: "limit_reached" },
+  ])("answers $error for the code $code, without logging it", async ({ code, error }) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient(refusal(code));
+
+    await expect(createAbsence(client, input)).resolves.toStrictEqual({ ok: false, error });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each(["42501", "23514", "PT404", "XX000"])("answers failed for the code %s and logs it", async (code) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient(refusal(code));
+
+    await expect(createAbsence(client, input)).resolves.toStrictEqual({ ok: false, error: "failed" });
+    expect(log).toHaveBeenCalledWith(`absences create failed: ${code} refused`);
+  });
+});
+
+describe("removeOwnAbsence", () => {
+  it("is ok when the row was removed, and asks nothing more", async () => {
+    const { client, calls } = fakeClient({ data: [{ id: ABSENCE_ID }] });
+
+    await expect(removeOwnAbsence(client, ABSENCE_ID)).resolves.toStrictEqual({ ok: true });
+    expect(calls).toStrictEqual([["from", "absences"], ["delete"], ["eq", "id", ABSENCE_ID], ["select", "id"]]);
+  });
+
+  it("is ok when nothing was removed and the session sees no such row", async () => {
+    const { client, calls } = fakeClient({ data: [] }, { data: [] });
+
+    await expect(removeOwnAbsence(client, ABSENCE_ID)).resolves.toStrictEqual({ ok: true });
+    expect(calls.slice(4)).toStrictEqual([
+      ["from", "absences"],
+      ["select", "id"],
+      ["eq", "id", ABSENCE_ID],
+    ]);
+  });
+
+  it("is not_removable when nothing was removed and the session still sees the row", async () => {
+    const { client } = fakeClient({ data: [] }, { data: [{ id: ABSENCE_ID }] });
+
+    await expect(removeOwnAbsence(client, ABSENCE_ID)).resolves.toStrictEqual({ ok: false, error: "not_removable" });
+  });
+
+  it("fails when the delete fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient({ data: null, error: failure });
+
+    await expect(removeOwnAbsence(client, ABSENCE_ID)).resolves.toStrictEqual({ ok: false, error: "failed" });
+  });
+
+  it("fails when the read after a delete that removed nothing fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient({ data: [] }, { data: null, error: failure });
+
+    await expect(removeOwnAbsence(client, ABSENCE_ID)).resolves.toStrictEqual({ ok: false, error: "failed" });
+  });
+
+  it("asks the database nothing for an id that is not a UUID", async () => {
+    const { client, calls } = fakeClient({ data: [] });
+
+    await expect(removeOwnAbsence(client, "a-1")).resolves.toStrictEqual({ ok: true });
+    expect(calls).toStrictEqual([]);
   });
 });

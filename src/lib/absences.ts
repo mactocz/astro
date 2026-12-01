@@ -1,15 +1,16 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { assertExactCount, isUuid, logDatabaseError } from "@/lib/postgrest";
 import { sortAbsences } from "@/lib/services/absence";
-import type { Absence, AbsenceInput, AbsenceStatus, AbsenceType } from "@/types";
+import type { Absence, AbsenceInput, AbsenceReporter, AbsenceStatus, AbsenceType } from "@/types";
 
 // The only module that knows the table and column names of the absences, and it holds no business rule. Every function runs
 // on the client it is given, i.e. on the signed-in user's session, so row-level security decides what is visible and
-// writable (a planner only). A session may write only `employee_id`, `type`, `start_date` and `end_date` on an insert and
-// `type`, `start_date` and `end_date` on an update: `status` is never sent (the column defaults to `approved` and no
-// session has a grant on it), and the person of an absence does not change.
+// writable: everything for a planner, and for an employee their own rows only, within the limits of the database. A session
+// may write only `employee_id`, `type`, `start_date` and `end_date` on an insert and `type`, `start_date` and `end_date` on
+// an update: `status` and `reported_by` are never sent (the database sets them, `approved` and who the caller is, and no
+// session has a grant on either), and the person of an absence does not change.
 const TABLE = "absences";
-const COLUMNS = "id, employee_id, type, status, start_date, end_date, created_at";
+const COLUMNS = "id, employee_id, type, status, reported_by, start_date, end_date, created_at";
 // The most rows PostgREST answers with (`max_rows` in supabase/config.toml). It cuts a longer answer off without saying so,
 // so a read that reaches this many rows may be a truncated one and is refused: whoever judges the absences (the rules and
 // the norm) would otherwise judge an incomplete set. It is the second guard of such a read: the first one asks the database
@@ -19,21 +20,25 @@ const READ_LIMIT = 1000;
 export const ABSENCE_LIST_LIMIT = 500;
 // The only foreign key an insert can break is the one to the employee.
 const FOREIGN_KEY_VIOLATION = "23503";
+// The trigger absences_limit_employee_reports refuses a report of an employee who already holds the most there may be.
+const REPORT_LIMIT_REACHED = "PT429";
 
 interface AbsenceRow {
   id: string;
   employee_id: string;
   type: AbsenceType;
   status: AbsenceStatus;
+  reported_by: AbsenceReporter;
   start_date: string;
   end_date: string;
   created_at: string;
 }
 
 type WriteResult<Failure extends string> = { ok: true; absence: Absence } | { ok: false; error: Failure };
-export type CreateAbsenceResult = WriteResult<"unknown_reference" | "failed">;
+export type CreateAbsenceResult = WriteResult<"unknown_reference" | "limit_reached" | "failed">;
 export type UpdateAbsenceResult = WriteResult<"not_found" | "failed">;
 export type DeleteAbsenceResult = { ok: true } | { ok: false; error: "not_found" | "failed" };
+export type RemoveOwnAbsenceResult = { ok: true } | { ok: false; error: "not_removable" | "failed" };
 
 function toAbsences(data: unknown): Absence[] {
   return (data as AbsenceRow[]).map((row) => ({
@@ -41,13 +46,14 @@ function toAbsences(data: unknown): Absence[] {
     employeeId: row.employee_id,
     type: row.type,
     status: row.status,
+    reportedBy: row.reported_by,
     startDate: row.start_date,
     endDate: row.end_date,
     createdAt: row.created_at,
   }));
 }
 
-// The columns of a new absence. No status: the database sets `approved`.
+// The columns of a new absence. No status and no reporter: the database sets both.
 function toInsertRow(input: AbsenceInput) {
   return {
     employee_id: input.employeeId,
@@ -94,13 +100,18 @@ export function assertCompleteRead(rowCount: number, exactCount: number | null, 
  * The newest absences the session may see (at most `limit`, the latest start first, then `id`; the database orders and cuts
  * them) in the order of `sortAbsences`, and `truncated`, true when more exist than were returned (one row beyond the limit is
  * read to tell). With `endingFrom` (`YYYY-MM-DD`) only the absences that end on or after that day are read: those that are
- * over by then are left out, which is the page's default view of the last twelve months. Throws when the database fails, and
+ * over by then are left out, which is the page's default view of the last twelve months. With `employeeId` only those of
+ * that person are read (row-level security still decides what the session sees). Throws when the database fails, and
  * a RangeError for a `limit` that is not a whole number from 1 up to below the read limit of 1000 rows, as the answer would
  * be cut off silently beyond it.
  */
 export async function listAbsencesPage(
   supabase: SupabaseClient,
-  { endingFrom, limit = ABSENCE_LIST_LIMIT }: { endingFrom?: string; limit?: number } = {},
+  {
+    endingFrom,
+    employeeId,
+    limit = ABSENCE_LIST_LIMIT,
+  }: { endingFrom?: string; employeeId?: string; limit?: number } = {},
 ): Promise<{ absences: Absence[]; truncated: boolean }> {
   if (!Number.isInteger(limit) || limit < 1 || limit >= READ_LIMIT) {
     throw new RangeError(`The limit must be a whole number from 1 to ${READ_LIMIT - 1}, got ${limit}`);
@@ -108,6 +119,9 @@ export async function listAbsencesPage(
   let query = supabase.from(TABLE).select(COLUMNS);
   if (endingFrom !== undefined) {
     query = query.gte("end_date", endingFrom);
+  }
+  if (employeeId !== undefined) {
+    query = query.eq("employee_id", employeeId);
   }
   // One row more than the limit tells whether there is anything beyond it.
   const { data, error } = await query
@@ -156,14 +170,17 @@ export async function getAbsence(supabase: SupabaseClient, id: string): Promise<
 
 /**
  * Stores a new absence (the input is already validated and normalised) and returns the stored row, which is `approved`.
- * `unknown_reference` when no employee has the id of the input.
+ * `unknown_reference` when no employee has the id of the input, and `limit_reached` when the session is an employee's and
+ * the person already holds the most reports that have not ended.
  */
 export async function createAbsence(supabase: SupabaseClient, input: AbsenceInput): Promise<CreateAbsenceResult> {
   const { data, error } = await supabase.from(TABLE).insert(toInsertRow(input)).select(COLUMNS);
   if (error) {
-    return error.code === FOREIGN_KEY_VIOLATION
-      ? { ok: false, error: "unknown_reference" }
-      : writeFailure("create", error);
+    if (error.code === FOREIGN_KEY_VIOLATION) {
+      return { ok: false, error: "unknown_reference" };
+    }
+    // A refusal the caller words for the person, not a failure of the database.
+    return error.code === REPORT_LIMIT_REACHED ? { ok: false, error: "limit_reached" } : writeFailure("create", error);
   }
   const absence = toAbsences(data).at(0);
   return absence ? { ok: true, absence } : { ok: false, error: "failed" };
@@ -207,4 +224,29 @@ export async function deleteAbsence(supabase: SupabaseClient, id: string): Promi
     return writeFailure("delete", error);
   }
   return Array.isArray(data) && data.length > 0 ? { ok: true } : { ok: false, error: "not_found" };
+}
+
+/**
+ * An employee's removal of an absence of their own. `ok` when the row was removed, and also when the session does not see
+ * one with this id (it is gone already, or it is somebody else's; an id that is not a UUID is no row at all).
+ * `not_removable` when the session still sees the row after the attempt: the database lets an employee remove only a report
+ * of their own that does not start before today.
+ */
+export async function removeOwnAbsence(supabase: SupabaseClient, id: string): Promise<RemoveOwnAbsenceResult> {
+  if (!isUuid(id)) {
+    return { ok: true };
+  }
+  const removed = await supabase.from(TABLE).delete().eq("id", id).select("id");
+  if (removed.error) {
+    return writeFailure("remove_own", removed.error);
+  }
+  if (Array.isArray(removed.data) && removed.data.length > 0) {
+    return { ok: true };
+  }
+  // A delete that the policies turn into a no-op answers without an error, so a read tells whether the row is still there.
+  const left = await supabase.from(TABLE).select("id").eq("id", id);
+  if (left.error) {
+    return writeFailure("remove_own_check", left.error);
+  }
+  return left.data.length > 0 ? { ok: false, error: "not_removable" } : { ok: true };
 }

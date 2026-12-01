@@ -22,6 +22,10 @@ const OPEN_PATHS: Readonly<Record<string, OpenLayer>> = {
   "/dashboard": "any-role",
   // Open to the planner too: the page only tells them that it is the employee's, and reads nothing for them.
   [EMPLOYEE_HOME]: "any-role",
+  // The employee's own absences (S-13): the page, with the same message for the planner, and its route, which turns every
+  // role but the employee away itself. The absences of everybody (/absences, /api/absences) stay planner-only.
+  "/my-absences": "any-role",
+  "/api/my-absences": "any-role",
 };
 
 // A Map, not property access on the object, so an inherited key such as __proto__ can never match.

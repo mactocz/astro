@@ -18,6 +18,7 @@ import {
   isAbsenceJudged,
   lowerFirst,
   rangesOverlap,
+  reportedByMark,
   sortAbsences,
   validateAbsenceInput,
 } from "@/lib/services/absence";
@@ -105,6 +106,13 @@ describe("absenceStatusLabel", () => {
     const labels = (Object.keys(statuses) as AbsenceStatus[]).map(absenceStatusLabel);
 
     expect(new Set(labels).size).toBe(labels.length);
+  });
+});
+
+describe("reportedByMark", () => {
+  it("marks a report of the employee and says nothing of an entry of the planner", () => {
+    expect(reportedByMark("employee")).toBe("Zgłoszona przez pracownika");
+    expect(reportedByMark("planner")).toBeNull();
   });
 });
 
@@ -467,6 +475,7 @@ describe("absenceInterval", () => {
       employeeId: ANNA,
       type: "sick_leave",
       status: "approved",
+      reportedBy: "employee",
       startDate: "2026-11-03",
       endDate: "2026-11-04",
       createdAt: "2026-11-01T10:00:00Z",
@@ -943,6 +952,7 @@ describe("sortAbsences", () => {
       employeeId: ANNA,
       type: "vacation",
       status: "approved",
+      reportedBy: "planner",
       startDate,
       endDate,
       createdAt: "2026-11-01T10:00:00Z",
@@ -1445,6 +1455,7 @@ describe("absencesOfRoster", () => {
       employeeId,
       type: "vacation",
       status: "approved",
+      reportedBy: "planner",
       startDate: "2026-11-03",
       endDate: "2026-11-05",
       createdAt: "2026-11-01T10:00:00.000Z",

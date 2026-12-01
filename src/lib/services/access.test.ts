@@ -47,7 +47,7 @@ const layers: Record<string, { paths: string[]; outcomes: Record<ActorName, Acce
     outcomes: { anonymous: allowed, "signed in without a role": allowed, employee: allowed, planner: allowed },
   },
   "any-role": {
-    paths: ["/dashboard", "/my-schedule"],
+    paths: ["/dashboard", "/my-schedule", "/my-absences", "/api/my-absences"],
     outcomes: {
       anonymous: unauthenticated,
       "signed in without a role": forbidden,
@@ -99,6 +99,8 @@ describe("decideAccess trailing slash", () => {
     "/access-denied",
     "/dashboard",
     "/my-schedule",
+    "/my-absences",
+    "/api/my-absences",
     "/employees",
     "/absences",
     "/api/absences",
@@ -210,9 +212,13 @@ describe("decideAccess default deny", () => {
     "/absences/0b5e2d6e-7c1a-4f8e-9a53-2d1f6c3b8e90",
     "/api/absences",
     "/api/absences/0b5e2d6e-7c1a-4f8e-9a53-2d1f6c3b8e90",
-    // Only the exact path of the employee's schedule is open, not its neighbours.
+    // Only the exact paths of the employee's pages and route are open, not their neighbours.
     "/my-schedules",
     "/my-schedule/x",
+    "/my-absence",
+    "/my-absences/new",
+    "/api/my-absences/0b5e2d6e-7c1a-4f8e-9a53-2d1f6c3b8e90",
+    "/api/my-absence",
     "/favicon.ico",
     "/robots.txt",
     "/_image",

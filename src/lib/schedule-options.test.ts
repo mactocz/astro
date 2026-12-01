@@ -168,6 +168,7 @@ describe("toAbsenceOptions", () => {
       employeeId,
       type: "sick_leave",
       status: "approved",
+      reportedBy: "planner",
       startDate: "2026-11-03",
       endDate: "2026-11-05",
       createdAt: "2026-11-01T10:00:00.000Z",
@@ -178,7 +179,7 @@ describe("toAbsenceOptions", () => {
   // Different values in every field, so that each option has to carry its own; out of order on purpose.
   const absences = [
     absence("a-2", "e-2", { type: "vacation", status: "requested", startDate: "2026-11-09", endDate: "2026-11-09" }),
-    absence("a-1", "e-1"),
+    absence("a-1", "e-1", { reportedBy: "employee" }),
   ];
 
   it("gives exactly the person, the type, the status and the two days of each absence", () => {
@@ -194,13 +195,16 @@ describe("toAbsenceOptions", () => {
     }
   });
 
-  it("lets neither the id of the row nor its creation time through", () => {
+  it("lets neither the id of the row, its creation time nor who entered it through", () => {
     const text = JSON.stringify(toAbsenceOptions(absences));
 
     expect(text).not.toContain("a-1");
     expect(text).not.toContain("a-2");
     expect(text).not.toContain("createdAt");
     expect(text).not.toContain("2026-11-01T10:00");
+    expect(text).not.toContain("reportedBy");
+    expect(text).not.toContain('"planner"');
+    expect(text).not.toContain('"employee"');
   });
 
   it("keeps the order of the list it is given", () => {

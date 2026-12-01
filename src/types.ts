@@ -177,16 +177,39 @@ export interface AbsenceInput {
   endDate: string;
 }
 
+/** Who entered an absence: the planner, or the employee it is about. */
+export type AbsenceReporter = "planner" | "employee";
+
 export interface Absence extends AbsenceInput {
   id: string;
-  /** The planner's session only writes an approved absence; a requested one comes from the leave request flow. */
+  /** No session writes it: what a session adds is approved; a requested one comes from the leave request flow. */
   status: AbsenceStatus;
+  /** Set by the database, never by a session; a correction by the planner makes it `planner`. */
+  reportedBy: AbsenceReporter;
   /** ISO timestamp set by the database. */
   createdAt: string;
 }
 
 export type AbsenceField = "employeeId" | "type" | "startDate" | "endDate";
 export type AbsenceFieldErrors = Partial<Record<AbsenceField, string>>;
+
+/** What an employee may report themselves: a sick leave or another absence. Leave is agreed with the planner. */
+export type OwnAbsenceType = Extract<AbsenceType, "sick_leave" | "other">;
+
+/** What an employee enters to report an absence. The person is not part of it: it is the one the session belongs to. */
+export interface OwnAbsenceInput {
+  type: OwnAbsenceType;
+  /** The first day as `YYYY-MM-DD`, not before the day of the report in Europe/Warsaw. */
+  startDate: string;
+  /** The last day as `YYYY-MM-DD`, not before `startDate`. */
+  endDate: string;
+}
+
+export type OwnAbsenceField = keyof OwnAbsenceInput;
+export type OwnAbsenceFieldErrors = Partial<Record<OwnAbsenceField, string>>;
+
+/** An absence as its owner is told about it: no ids, no creation time, nothing about the account. */
+export type OwnAbsenceEntry = Pick<Absence, "type" | "status" | "reportedBy" | "startDate" | "endDate">;
 
 /** An absence as the schedule page gives it to the island: no id, no creation time, nothing about the account. */
 export interface AbsenceOption {

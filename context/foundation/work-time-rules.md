@@ -103,6 +103,7 @@ Decyzja:
 - zatwierdzona nieobecność (status `approved`; każdy rodzaj: urlop, zwolnienie lekarskie L4, inna nieobecność) obniża normę tygodniową o 8 h × etat za każdy odrębny dzień spośród siedmiu dni grafiku, który przypada od poniedziałku do piątku, nie jest świętem i jest objęty taką nieobecnością;
 - kilka nieobecności w jednym dniu liczy się raz, sobota i niedziela niczego nie obniżają, a dzień, który obniżyło już święto (art. 130 § 2), nie obniża normy drugi raz;
 - nieobecność niezatwierdzona (`requested`) i odrzucona (`rejected`) normy nie obniża;
+- obniżenie obejmuje także zgłoszenie pracownika (zwolnienie lekarskie L4 albo inna nieobecność, S-13): takie zgłoszenie nie wymaga akceptacji planisty, ma od razu status `approved` i obniża normę jak wpis planisty (rozstrzygnięte 2026-11-30);
 - norma nie spada poniżej 0 (wtedy każda praca w tygodniu jest ponad normą);
 - to samo liczenie zasila ostrzeżenie `weekly_norm` (S-05) i kolumnę "Godziny" (S-06), więc nigdy nie pokazują dwóch norm dla jednego tygodnia.
 
