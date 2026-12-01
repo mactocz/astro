@@ -386,29 +386,29 @@ Migracja nie zmienia danych: nie ma nowych kolumn, a istniejące wiersze zostaj�
 
 #### Automated
 
-- [x] 2.1 `npm test` przechodzi
-- [x] 2.2 `npm run lint` i `npx astro check` przechodzą
-- [x] 2.3 `npm run build` przechodzi
-- [x] 2.4 `npm run smoke` przechodzi z krokami wniosku pracownika
+- [x] 2.1 `npm test` przechodzi — 944c530
+- [x] 2.2 `npm run lint` i `npx astro check` przechodzą — 944c530
+- [x] 2.3 `npm run build` przechodzi — 944c530
+- [x] 2.4 `npm run smoke` przechodzi z krokami wniosku pracownika — 944c530
 
 #### Manual
 
-- [x] 2.5 Na szerokości 360 px pracownik składa wniosek, widzi „Status: Wnioskowana”, dostaje ostrzeżenie przy nakładaniu i usuwa wniosek
-- [x] 2.6 W szkicu grafiku zmiana w dniu wniosku daje ostrzeżenie i znacznik „(niezatwierdzona)”, a norma tej osoby się nie zmienia
+- [x] 2.5 Na szerokości 360 px pracownik składa wniosek, widzi „Status: Wnioskowana”, dostaje ostrzeżenie przy nakładaniu i usuwa wniosek — 944c530
+- [x] 2.6 W szkicu grafiku zmiana w dniu wniosku daje ostrzeżenie i znacznik „(niezatwierdzona)”, a norma tej osoby się nie zmienia — 944c530
 
 ### Phase 3: Planista
 
 #### Automated
 
-- [ ] 3.1 `npm test` przechodzi
-- [ ] 3.2 `npm run lint` i `npx astro check` przechodzą
-- [ ] 3.3 `npm run build` przechodzi
-- [ ] 3.4 `npm run smoke` przechodzi z krokami licznika, widoku i strony wniosku
+- [x] 3.1 `npm test` przechodzi
+- [x] 3.2 `npm run lint` i `npx astro check` przechodzą
+- [x] 3.3 `npm run build` przechodzi
+- [x] 3.4 `npm run smoke` przechodzi z krokami licznika, widoku i strony wniosku
 
 #### Manual
 
-- [ ] 3.5 Planista widzi liczbę na panelu i liście, otwiera widok wniosków i stronę wniosku bez formularza
-- [ ] 3.6 Po usunięciu wniosku licznik maleje, a pracownik nie widzi już karty
+- [x] 3.5 Planista widzi liczbę na panelu i liście, otwiera widok wniosków i stronę wniosku bez formularza
+- [x] 3.6 Po usunięciu wniosku licznik maleje, a pracownik nie widzi już karty
 
 ### Phase 4: Dokumentacja i wdrożenie
 

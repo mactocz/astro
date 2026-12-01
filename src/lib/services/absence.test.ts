@@ -14,6 +14,7 @@ import {
   formatAbsenceMarker,
   formatAbsenceRange,
   formatDayAndMonth,
+  formatPendingRequests,
   isAbsenceConfirmed,
   isAbsenceJudged,
   isPendingVacationRequest,
@@ -155,6 +156,17 @@ describe("isPendingVacationRequest", () => {
 
   it.each(cases)("answers $pending for the type $type with the status $status", ({ type, status, pending }) => {
     expect(isPendingVacationRequest({ type, status })).toBe(pending);
+  });
+});
+
+describe("formatPendingRequests", () => {
+  it.each<[number | null, string | null]>([
+    [1, "Nierozpatrzone wnioski urlopowe: 1"],
+    [12, "Nierozpatrzone wnioski urlopowe: 12"],
+    [0, null],
+    [null, "Nie udało się sprawdzić wniosków urlopowych."],
+  ])("writes the count %j as %j", (count, text) => {
+    expect(formatPendingRequests(count)).toBe(text);
   });
 });
 

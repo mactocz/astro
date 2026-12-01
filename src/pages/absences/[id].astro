@@ -5,7 +5,15 @@ import DeleteAbsenceButton from "@/components/absences/DeleteAbsenceButton";
 import { getAbsence } from "@/lib/absences";
 import { getEmployee } from "@/lib/employees";
 import { toEmployeeOptions } from "@/lib/schedule-options";
-import { absenceStatusLabel, absenceTypeLabel, formatAbsenceRange, reportedByMark } from "@/lib/services/absence";
+import {
+  absenceDayCount,
+  absenceStatusLabel,
+  absenceTypeLabel,
+  formatAbsenceDays,
+  formatAbsenceRange,
+  isPendingVacationRequest,
+  reportedByMark,
+} from "@/lib/services/absence";
 
 const { supabase } = Astro.locals;
 if (!supabase) {
@@ -20,9 +28,24 @@ const absence = id === undefined ? null : await getAbsence(supabase, id);
 // never an e-mail address) and not the whole roster.
 const employee = absence ? await getEmployee(supabase, absence.employeeId) : null;
 const people = employee ? toEmployeeOptions([employee]) : [];
-const summary = absence
-  ? `${people.at(0)?.name ?? "Nieznany pracownik"}, ${absenceTypeLabel(absence.type)}, ${formatAbsenceRange(absence)}`
-  : "";
+const person = people.at(0)?.name ?? "Nieznany pracownik";
+const summary = absence ? `${person}, ${absenceTypeLabel(absence.type)}, ${formatAbsenceRange(absence)}` : "";
+// A leave request that waits for a decision (S-14) is shown and may be removed, not edited: the database refuses another
+// type or other days, so the page has no form for it. These are the lines it shows instead, null for any other absence.
+const request =
+  absence && isPendingVacationRequest(absence)
+    ? {
+        type: absenceTypeLabel(absence.type),
+        days: `${formatAbsenceRange(absence)} (${formatAbsenceDays(absenceDayCount(absence))})`,
+      }
+    : null;
+const heading = request ? "Wniosek o urlop" : "Edytuj nieobecność";
+// The sentences are strings, not wrapped markup, so the page carries each on one line and the smoke test can look for it.
+const REQUEST_LOCKED_NOTE =
+  "Wniosku nie można edytować. Akceptacji i odrzucenia jeszcze nie ma: aby przyznać urlop, najpierw dodaj nieobecność przyciskiem „Dodaj nieobecność” na liście, a potem usuń ten wniosek.";
+const removalNote = request
+  ? "Usunięty wniosek znika także z listy pracownika."
+  : "Usuń wpis, który dodano przez pomyłkę.";
 // A report of the employee says so, and what correcting it does (the database then counts it as an entry of the planner).
 const sourceMark = absence ? reportedByMark(absence.reportedBy) : null;
 const TAKEOVER_NOTE =
@@ -36,12 +59,19 @@ if (!absence) {
 Astro.response.headers.set("Cache-Control", "no-store");
 ---
 
-<PlannerLayout title={absence ? "Edytuj nieobecność" : "Nie znaleziono nieobecności"}>
+<PlannerLayout title={absence ? heading : "Nie znaleziono nieobecności"}>
   {absence ? (
     <div class="mx-auto w-full max-w-lg rounded-2xl border border-white/10 bg-white/10 p-6 backdrop-blur-xl sm:p-8">
       <h1 class="mb-2 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-2xl font-bold text-transparent">
-        Edytuj nieobecność
+        {heading}
       </h1>
+      {request && (
+        <div class="mb-1 text-sm break-words text-blue-100/80">
+          <p class="font-semibold text-white">{person}</p>
+          <p class="mt-1">{request.type}</p>
+          <p class="mt-1">{request.days}</p>
+        </div>
+      )}
       {/* The status is shown, not edited (no session may write it), so that a planner never changes an absence blind. */}
       <p data-absence-status class="mb-6 text-sm text-blue-100/80">
         Status: {absenceStatusLabel(absence.status)}
@@ -51,26 +81,36 @@ Astro.response.headers.set("Cache-Control", "no-store");
           <p data-absence-source class="text-sm text-blue-100/80">
             {sourceMark}
           </p>
-          <p class="mt-1 text-xs text-blue-100/60">{TAKEOVER_NOTE}</p>
+          {!request && <p class="mt-1 text-xs text-blue-100/60">{TAKEOVER_NOTE}</p>}
         </div>
       )}
-      <AbsenceForm
-        employees={people}
-        absence={{
-          id: absence.id,
-          employeeId: absence.employeeId,
-          type: absence.type,
-          startDate: absence.startDate,
-          endDate: absence.endDate,
-        }}
-        client:load
-      />
+      {request ? (
+        // With no form there is no "Anuluj", so the page offers its own way back to the list the note speaks of.
+        <>
+          <p class="text-sm text-amber-200">{REQUEST_LOCKED_NOTE}</p>
+          <a href="/absences" class="mt-3 inline-block py-1 text-sm text-purple-300 hover:underline">
+            Wróć do listy nieobecności
+          </a>
+        </>
+      ) : (
+        <AbsenceForm
+          employees={people}
+          absence={{
+            id: absence.id,
+            employeeId: absence.employeeId,
+            type: absence.type,
+            startDate: absence.startDate,
+            endDate: absence.endDate,
+          }}
+          client:load
+        />
+      )}
       <section aria-labelledby="delete-heading" class="mt-8 border-t border-white/10 pt-6">
         <h2 id="delete-heading" class="mb-1 text-sm font-medium text-blue-100/60">
           Usuwanie
         </h2>
-        <p class="mb-3 text-xs text-blue-100/50">Usuń wpis, który dodano przez pomyłkę.</p>
-        <DeleteAbsenceButton absenceId={absence.id} summary={summary} client:load />
+        <p class="mb-3 text-xs text-blue-100/50">{removalNote}</p>
+        <DeleteAbsenceButton absenceId={absence.id} summary={summary} isRequest={request !== null} client:load />
       </section>
     </div>
   ) : (

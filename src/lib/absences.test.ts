@@ -3,10 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ABSENCE_LIST_LIMIT,
   assertCompleteRead,
+  countPendingRequests,
   createAbsence,
   listAbsencesOverlapping,
   listAbsencesPage,
   removeOwnAbsence,
+  updateAbsence,
 } from "@/lib/absences";
 
 const ANNA = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
@@ -62,7 +64,7 @@ function fakeClient(response: FakeResponse, ...later: FakeResponse[]) {
   const responses = [response, ...later];
   let answered = 0;
   const builder: Record<string, unknown> = {};
-  for (const method of ["select", "insert", "delete", "eq", "gte", "lte", "order", "limit"]) {
+  for (const method of ["select", "insert", "update", "delete", "eq", "gte", "lte", "order", "limit"]) {
     builder[method] = (...args: unknown[]) => {
       calls.push([method, ...args]);
       return builder;
@@ -184,6 +186,25 @@ describe("listAbsencesPage", () => {
     ]);
   });
 
+  it("filters on the type and the status of a leave request only when it is asked for the requests", async () => {
+    const without = fakeClient({ data: [] });
+    const requests = fakeClient({ data: [] });
+
+    await listAbsencesPage(without.client);
+    await listAbsencesPage(requests.client, { pendingRequestsOnly: true });
+
+    expect(without.calls.some(([method]) => method === "eq")).toBe(false);
+    expect(requests.calls).toStrictEqual([
+      ["from", "absences"],
+      ["select", expect.any(String)],
+      ["eq", "type", "vacation"],
+      ["eq", "status", "requested"],
+      ["order", "start_date", { ascending: false }],
+      ["order", "id", { ascending: true }],
+      ["limit", 501],
+    ]);
+  });
+
   it("drops the row beyond the limit and says the list is truncated", async () => {
     const { client } = fakeClient({
       data: [row("a-1", "2026-12-01"), row("b-2", "2026-11-01"), row("c-3", "2026-10-01")],
@@ -226,6 +247,41 @@ describe("listAbsencesPage", () => {
       expect(calls).toStrictEqual([]);
     },
   );
+});
+
+describe("countPendingRequests", () => {
+  it("asks for the exact count of the leave requests of any days, without their rows", async () => {
+    const { client, calls } = fakeClient({ data: null, count: 3 });
+
+    await expect(countPendingRequests(client)).resolves.toBe(3);
+    expect(calls).toStrictEqual([
+      ["from", "absences"],
+      ["select", "id", { count: "exact", head: true }],
+      ["eq", "type", "vacation"],
+      ["eq", "status", "requested"],
+    ]);
+  });
+
+  it("gives 0 when the database counts none", async () => {
+    const { client } = fakeClient({ data: null, count: 0 });
+
+    await expect(countPendingRequests(client)).resolves.toBe(0);
+  });
+
+  it("throws when the database gives no count, which must not pass for no request", async () => {
+    const { client } = fakeClient({ data: null, count: null });
+
+    await expect(countPendingRequests(client)).rejects.toThrow(
+      "Reading absences failed (count_requests): the database gave no exact count.",
+    );
+  });
+
+  it("throws when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient({ data: null, error: failure });
+
+    await expect(countPendingRequests(client)).rejects.toThrow("Reading absences failed (count_requests).");
+  });
 });
 
 describe("listAbsencesOverlapping", () => {
@@ -316,6 +372,40 @@ describe("createAbsence", () => {
 
     await expect(createAbsence(client, input)).resolves.toStrictEqual({ ok: false, error: "failed" });
     expect(log).toHaveBeenCalledWith(`absences create failed: ${code} refused`);
+  });
+});
+
+describe("updateAbsence", () => {
+  const input = { type: "sick_leave" as const, startDate: "2026-12-07", endDate: "2026-12-09" };
+  const refusal = (code: string) => ({ data: null, error: { code, message: "refused", details: "", hint: "" } });
+
+  it("sends the three columns a session may change and gives the stored row", async () => {
+    const { client, calls } = fakeClient({ data: [row(ABSENCE_ID, "2026-12-07", "2026-12-09")] });
+
+    const result = await updateAbsence(client, ABSENCE_ID, input);
+
+    expect(calls).toContainEqual(["update", { type: "sick_leave", start_date: "2026-12-07", end_date: "2026-12-09" }]);
+    expect(calls).toContainEqual(["eq", "id", ABSENCE_ID]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("answers request_pending for the code PT409, without logging it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient(refusal("PT409"));
+
+    await expect(updateAbsence(client, ABSENCE_ID, input)).resolves.toStrictEqual({
+      ok: false,
+      error: "request_pending",
+    });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each(["42501", "23514", "PT429", "XX000"])("answers failed for the code %s and logs it", async (code) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient(refusal(code));
+
+    await expect(updateAbsence(client, ABSENCE_ID, input)).resolves.toStrictEqual({ ok: false, error: "failed" });
+    expect(log).toHaveBeenCalledWith(`absences update failed: ${code} refused`);
   });
 });
 

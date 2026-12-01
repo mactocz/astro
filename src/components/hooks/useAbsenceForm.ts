@@ -10,6 +10,8 @@ const SESSION_ERROR = "Sesja wygasła lub brak uprawnień. Zaloguj się ponownie
 const SAVE_ERROR = "Nie udało się zapisać. Spróbuj ponownie.";
 const NOT_FOUND_ERROR = "Nie znaleziono tej nieobecności. Mogła zostać usunięta. Wróć do listy i odśwież ją.";
 const UNKNOWN_EMPLOYEE_ERROR = "Nie znaleziono wybranego pracownika. Odśwież stronę i spróbuj ponownie.";
+// The one 409 of these routes (`request_pending`): the page of such a request has no form, so this one is out of date.
+const REQUEST_PENDING_ERROR = "To jest nierozpatrzony wniosek o urlop i nie można go edytować. Odśwież stronę.";
 
 // A new absence starts empty: the person and the type are picked, never defaulted, so that no absence is entered by accident.
 function initialValues(absence?: EditedAbsence): AbsenceFormValues {
@@ -51,6 +53,9 @@ async function readRefusal(
 function failureMessage(status: number): string {
   if (status === 401 || status === 403) {
     return SESSION_ERROR;
+  }
+  if (status === 409) {
+    return REQUEST_PENDING_ERROR;
   }
   return status === 404 ? NOT_FOUND_ERROR : SAVE_ERROR;
 }

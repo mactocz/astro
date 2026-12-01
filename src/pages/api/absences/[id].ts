@@ -9,7 +9,8 @@ export const prerender = false;
 // Access is decided by the middleware gate (planner-only by default), so only planners get this far. The body carries the
 // four fields, as the form sends them, but only the type and the two days are written: the person of an absence does not
 // change (that is removing it and adding another) and the status is never written by a session. The answer shows the
-// stored row, so an `employeeId` that differs from the stored one is ignored, not refused.
+// stored row, so an `employeeId` that differs from the stored one is ignored, not refused. A leave request that waits for
+// a decision keeps its type and days: a change of one of them gets 409 `request_pending`.
 export const PUT: APIRoute = async (context) => {
   const parsed = await readJsonBody(context.request);
   if (!parsed.ok) {
@@ -37,6 +38,9 @@ export const PUT: APIRoute = async (context) => {
   }
   if (result.error === "not_found") {
     return jsonResponse(404, { error: "not_found" });
+  }
+  if (result.error === "request_pending") {
+    return jsonResponse(409, { error: "request_pending" });
   }
   return jsonResponse(500, { error: "failed" });
 };

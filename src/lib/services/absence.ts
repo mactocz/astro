@@ -112,6 +112,18 @@ export function isPendingVacationRequest({ type, status }: Pick<Absence, "type" 
   return type === "vacation" && status === "requested";
 }
 
+/**
+ * What the planner is told about the leave requests that wait for a decision: their number, nothing (null) when there is
+ * none, and for a `count` of null, which stands for a read that failed, that they could not be checked. The panel and the
+ * list of absences say the same.
+ */
+export function formatPendingRequests(count: number | null): string | null {
+  if (count === null) {
+    return "Nie udało się sprawdzić wniosków urlopowych.";
+  }
+  return count === 0 ? null : `Nierozpatrzone wnioski urlopowe: ${count}`;
+}
+
 function parseEmployeeId(value: unknown): string | undefined {
   // UUIDs compare case-insensitively in the database, so the id is kept in lower case here.
   return typeof value === "string" && isUuid(value) ? value.toLowerCase() : undefined;

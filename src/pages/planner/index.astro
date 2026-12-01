@@ -1,5 +1,26 @@
 ---
 import PlannerLayout from "@/layouts/PlannerLayout.astro";
+import { countPendingRequests } from "@/lib/absences";
+import { formatPendingRequests } from "@/lib/services/absence";
+
+const { supabase } = Astro.locals;
+if (!supabase) {
+  // The access gate lets nobody through without a configured client, so this is a misconfiguration.
+  throw new Error("The Supabase client is missing; check SUPABASE_URL and SUPABASE_KEY.");
+}
+
+// The leave requests that wait for a decision (S-14), said on the card of the absences. A read that failed is said too, as
+// no line must not pass for no request.
+const pendingCount = await countPendingRequests(supabase).catch((error: unknown) => {
+  // The data module logs a database error, but not an answer without a count.
+  // eslint-disable-next-line no-console -- the only trace of the failure, visible in `wrangler tail`
+  console.error(`absences request count failed: ${error instanceof Error ? error.message : "unknown error"}`);
+  return null;
+});
+const requestsNote = formatPendingRequests(pendingCount);
+
+// What waits for the planner is not for a cache to keep.
+Astro.response.headers.set("Cache-Control", "no-store");
 ---
 
 <PlannerLayout title="Panel planisty" showBackLink={false}>
@@ -38,8 +59,10 @@ import PlannerLayout from "@/layouts/PlannerLayout.astro";
     >
       <h2 class="text-lg font-semibold text-white">Nieobecności</h2>
       <p class="mt-1 text-sm text-blue-100/80">
-        Urlopy, zwolnienia lekarskie (L4) i inne nieobecności osób z zespołu. Wpisuj je, poprawiaj i usuwaj.
+        Urlopy, zwolnienia lekarskie (L4), inne nieobecności i wnioski o urlop osób z zespołu. Wpisy poprawiaj i usuwaj,
+        wnioski przeglądaj.
       </p>
+      {requestsNote && <p class="mt-2 text-sm font-medium text-amber-200">{requestsNote}</p>}
     </a>
   </div>
 </PlannerLayout>

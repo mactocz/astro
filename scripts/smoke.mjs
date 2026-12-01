@@ -14,11 +14,13 @@
 // leave that was decided), and loses a report to a correction by the planner, who may remove a request but not change its
 // type or days, while an account without a role and an anonymous caller get nothing, that the absence API routes and
 // pages open for the planner only (the routes keep to the validation and their status codes, a removal is idempotent, and
-// the list and the forms show what the database holds, with no e-mail address), that the list of the planner links an
-// approved absence that falls on a shift of an approved schedule to that schedule (not on a day without a shift, not for
-// a draft, and not once a new version without the shift has taken its place), that the function mark_account_active
-// records the activation of the caller's own row only (an account without a role, an anonymous caller and another
-// employee change nothing, the first activation stays), that the employee, shift and schedule API
+// the list and the forms show what the database holds, with no e-mail address), that the panel and the list of the planner
+// say how many leave requests wait (the number the table holds), that "?requests=1" lists exactly those, that the page of a
+// request has no form and offers only its removal, and that the route refuses to change its days, that the list of the
+// planner links an approved absence that falls on a shift of an approved schedule to that schedule (not on a day without a
+// shift, not for a draft, and not once a new version without the shift has taken its place), that the function
+// mark_account_active records the activation of the caller's own row only (an account without a role, an anonymous caller
+// and another employee change nothing, the first activation stays), that the employee, shift and schedule API
 // routes keep to the role gate, the validation and their status codes (the routes that add and remove one assignment of
 // a schedule are idempotent, and the save of a schedule answers 409 with the number of assignments it would remove until
 // the body confirms the removal), that the view behind the schedule list counts the people and the required staffing of
@@ -9277,6 +9279,255 @@ const absenceSourceMarkSteps = [
   ),
 ];
 
+// The leave requests as the planner is shown them (S-14). The panel and the list say how many wait, "?requests=1" lists
+// them whatever their days, and the page of a request has no form and offers only its removal. The requests of the absence
+// schedules (req and mixReq stay until the final cleanup) and, locally, those of the author are in the table as well, so the
+// number on a page is compared with what the service role reads right before it. These steps follow the ones above in the
+// same pair of sessions, on the row `own`, which holds the one entry of the planner alone when they start and when they end.
+const REQUESTS_VIEW_NOTE = "Pokazano nierozpatrzone wnioski urlopowe, także z minionymi dniami.";
+const requestsViewLink = { href: "/absences", text: "Wróć do listy nieobecności" };
+const requestsListLink = { href: "/absences?requests=1", text: "Pokaż wnioski" };
+const requestsCountText = (count) => `Nierozpatrzone wnioski urlopowe: ${count}`;
+const REQUEST_LOCKED_NOTE =
+  "Wniosku nie można edytować. Akceptacji i odrzucenia jeszcze nie ma: aby przyznać urlop, najpierw dodaj nieobecność przyciskiem „Dodaj nieobecność” na liście, a potem usuń ten wniosek.";
+const REQUEST_REMOVAL_NOTE = "Usunięty wniosek znika także z listy pracownika.";
+const viewedRequest = myReport("vacation", "2091-12-01", "2091-12-03");
+const viewedRequestRange = `01.12${EN_DASH}03.12.2091`;
+const viewedRequestId = () => reportIds.viewed;
+// A request whose days are long over, which only the service role can write.
+const pastRequestBody = () => reportBody("vacation", "2021-06-07", "2021-06-09");
+
+// The number of leave requests the table holds, as the service role last read it, and that number before the removal.
+let pendingRequestCount;
+let requestCountBeforeRemoval;
+const readsPendingRequests = async () => {
+  const result = await absencesTable("GET", {
+    key: SUPABASE_SERVICE_ROLE_KEY,
+    query: "?type=eq.vacation&status=eq.requested&select=id",
+  });
+  pendingRequestCount = parseJson(result.body)?.length;
+  return result;
+};
+
+// The card "Nieobecności" of the panel; after its description it says the number of the requests.
+const absencesCardOf = (html) =>
+  elementsOf(html, "a").find((link) => attributeOf(tagsOf(link, "a")[0], "href") === "/absences") ?? "";
+const showsCardCount = (html) =>
+  pendingRequestCount > 0 &&
+  hasAbsencesCard(html) &&
+  sameList(textsOf(absencesCardOf(html), "p").slice(1), [requestsCountText(pendingRequestCount)]);
+// The note of the list about the requests: its text and its link.
+const requestsNotesOf = (html) =>
+  elementsWithAttribute(html, "p", "data-absence-requests-note").map((note) => ({
+    text: textsOf(note, "span"),
+    links: linksOf(note).map(({ href, text }) => ({ href, text })),
+  }));
+const showsRequestsNote = (html) =>
+  pendingRequestCount > 0 &&
+  sameList(requestsNotesOf(html), [{ text: [requestsCountText(pendingRequestCount)], links: [requestsListLink] }]);
+
+// A page of the planner, with the requests of the table counted right before it.
+const plannerSeesRequests = (name, path, bodyCheck, describe) => [
+  `${planner.label}: GET ${name}`,
+  async () => {
+    await readsPendingRequests();
+    return request(planner, path);
+  },
+  {
+    status: 200,
+    cacheControl: "no-store",
+    bodyCheck,
+    describe,
+    excerpt: (html) =>
+      JSON.stringify(
+        {
+          counted: pendingRequestCount,
+          card: textsOf(absencesCardOf(html), "p"),
+          requestsNotes: requestsNotesOf(html),
+          viewNotes: viewNotesOf(html),
+          viewLinks: viewLinksOf(html),
+          rows: listedRowIds(html).length,
+          request: absenceListItems(html, viewedRequestId()).flatMap(linksOf),
+        },
+        null,
+        1,
+      ),
+  },
+];
+
+// The one link of the request in the list, as a table row and as a card: "Podgląd", as it cannot be edited.
+const listsViewedRequest = (html) => {
+  const view = {
+    href: `/absences/${viewedRequestId()}`,
+    label: `Podgląd: ${myPeople.own.name}, Urlop, ${viewedRequestRange}`,
+    text: "Podgląd",
+  };
+  const items = absenceListItems(html, viewedRequestId());
+  return items.length === 2 && items.every((item) => sameList(linksOf(item), [view]));
+};
+// A view of the whole list: its note and link, the number of the requests above it, the request with its "Podgląd" and the
+// entry of the planner still with "Edytuj".
+const showsListWithRequests = (viewNote, viewLink) => (html) => {
+  const plannerEntryLinks = absenceListItems(html, ownAbsenceId).flatMap((item) => linksOf(item));
+  return (
+    showsAbsenceListFrame(html) &&
+    sameList(viewNotesOf(html), [viewNote]) &&
+    sameList(viewLinksOf(html), [viewLink]) &&
+    showsRequestsNote(html) &&
+    listsViewedRequest(html) &&
+    plannerEntryLinks.length === 2 &&
+    plannerEntryLinks.every((link) => link.text === "Edytuj")
+  );
+};
+// The view of the requests: every leave request and nothing else, so neither a requested absence of another type, nor a
+// rejected or an approved vacation; no note about the requests and nothing about collisions.
+const showsRequestsView = (html) => {
+  const ids = listedRowIds(html);
+  return (
+    showsAbsenceListFrame(html) &&
+    sameList(viewNotesOf(html), [REQUESTS_VIEW_NOTE]) &&
+    sameList(viewLinksOf(html), [requestsViewLink]) &&
+    requestsNotesOf(html).length === 0 &&
+    elementsWithAttribute(html, "p", "data-absence-collision-note").length === 0 &&
+    elementsWithAttribute(html, "a", "data-absence-collision").length === 0 &&
+    hasNoTruncatedNote(html) &&
+    ids.length === pendingRequestCount &&
+    elementsOf(html, "tr")
+      .filter((row) => row.includes("data-absence-id="))
+      .every((row) => linksOf(row).at(-1)?.text === "Podgląd") &&
+    listsViewedRequest(html) &&
+    [reportIds.viewedPast, absAbsenceIds.req, absAbsenceIds.mixReq].every((id) => ids.includes(id)) &&
+    [requestedAbsenceId, requestedApiAbsenceId, rejectedApiAbsenceId, absAbsenceIds.rej, ownAbsenceId].every(
+      (id) => isUuidText(id) && isNotInList(html, id),
+    )
+  );
+};
+// The page of the request: what it asks for in words, one status line, no field of a form and only the button that
+// removes it.
+const showsRequestPage = (html) =>
+  sameList(textsOf(html, "h1"), ["Wniosek o urlop"]) &&
+  textsOf(html, "title")[0] === "Wniosek o urlop" &&
+  ["input", "select", "textarea", "label"].every((name) => tagsOf(html, name).length === 0) &&
+  sameList(statusLineOf(html), ["Status: Wnioskowana"]) &&
+  [myPeople.own.name, "Urlop", `${viewedRequestRange} (3 dni)`, REQUEST_LOCKED_NOTE, REQUEST_REMOVAL_NOTE].every(
+    (text) => textsOf(html, "p").includes(text),
+  ) &&
+  sameList(elementsWithAttribute(html, "p", "data-absence-source").map(textOf), [REPORTED_MARK]) &&
+  !html.includes(TAKEOVER_NOTE) &&
+  textsOf(html, "button").includes("Usuń wniosek") &&
+  ["Zapisz", "Usuń nieobecność", "Tak, usuń"].every((text) => !textsOf(html, "button").includes(text)) &&
+  linksOf(html).some(({ href, text }) => href === "/absences" && text === "Wróć do listy nieobecności") &&
+  !html.includes(ownEmployee.email);
+const countsOneLess = () => pendingRequestCount === requestCountBeforeRemoval - 1;
+
+const plannerRequestSteps = [
+  employeeReportsThroughApp("stores a leave request for the planner to look at", "viewed", viewedRequest),
+  serviceRoleInsertsAbsences(
+    "writes a leave request of the employee of 2021",
+    () => [asRequest(pastRequestBody())],
+    keepReportIds("viewedPast"),
+    "that request",
+  ),
+  plannerSeesRequests(
+    "/planner says how many leave requests wait, on the card of the absences",
+    "/planner",
+    showsCardCount,
+    "the card with the number the service role counts",
+  ),
+  plannerSeesRequests(
+    '/absences says how many leave requests wait and links to them; the request is a row with "Podgląd"',
+    "/absences",
+    (html) => showsListWithRequests(RECENT_VIEW_NOTE, recentViewLink)(html) && isNotInList(html, reportIds.viewedPast),
+    "the default view with the note about the requests, and without the request of 2021",
+  ),
+  plannerSeesRequests(
+    "/absences?all=1 says the same about the leave requests",
+    "/absences?all=1",
+    showsListWithRequests(ALL_VIEW_NOTE, allViewLink),
+    "the full view with the note about the requests",
+  ),
+  plannerSeesRequests(
+    "/absences?requests=true is the default view: only the value 1 asks for the requests",
+    "/absences?requests=true",
+    showsListWithRequests(RECENT_VIEW_NOTE, recentViewLink),
+    "the default view with the note about the requests",
+  ),
+  plannerSeesRequests(
+    "/absences?requests=1 lists the leave requests, those of past days among them, and nothing else",
+    "/absences?requests=1",
+    showsRequestsView,
+    `as many rows as the table has leave requests, each with "Podgląd", the note "${REQUESTS_VIEW_NOTE}" and the link back`,
+  ),
+  plannerSeesRequests(
+    "/absences?requests=1&all=1 is the view of the requests",
+    "/absences?requests=1&all=1",
+    showsRequestsView,
+    "the same view of the requests",
+  ),
+  serviceRoleRemovesAbsences(
+    "the leave request of 2021",
+    () => `?id=eq.${reportIds.viewedPast}`,
+    isAbsences(() => [storedRequest("viewedPast", pastRequestBody())]),
+  ),
+  visitAbsencePage("/absences/<id> of a leave request shows it with no form", () => `/absences/${viewedRequestId()}`, {
+    status: 200,
+    bodyCheck: showsRequestPage,
+    describe:
+      'the heading "Wniosek o urlop", the person, the type, the days, one status line, the two notes, no field and the button "Usuń wniosek"',
+    excerpt: (html) =>
+      JSON.stringify({ h1: textsOf(html, "h1"), p: textsOf(html, "p"), buttons: textsOf(html, "button") }, null, 1),
+  }),
+  plannerPutsAbsence(
+    "/api/absences/<id> refuses another last day for a leave request",
+    () => `/api/absences/${viewedRequestId()}`,
+    () => ({ json: { employeeId: ownEmployeeId, ...viewedRequest, endDate: "2091-12-04" } }),
+    { status: 409, check: isOnlyError("request_pending"), describe: "the error request_pending and nothing else" },
+  ),
+  plannerReadsOwnAbsences(
+    "shows the leave request as it was asked after the refused change",
+    isAbsences(() => [ownAbsence(), storedMyReport("viewed", viewedRequest)]),
+    "the planner's entry and the unchanged request",
+  ),
+  [
+    "service role: absences read lists the leave requests before the removal",
+    async () => {
+      const result = await readsPendingRequests();
+      requestCountBeforeRemoval = pendingRequestCount;
+      return result;
+    },
+    {
+      status: 200,
+      check: (rows) => rows.some((row) => row.id === viewedRequestId()),
+      describe: "the leave requests, the one of these steps among them",
+    },
+  ],
+  plannerDeletesAbsence(
+    "/api/absences/<id> removes that leave request",
+    () => `/api/absences/${viewedRequestId()}`,
+    wasWritten,
+  ),
+  plannerSeesRequests(
+    "/planner counts one leave request less after the removal",
+    "/planner",
+    (html) => countsOneLess() && showsCardCount(html),
+    "the card with the number before the removal less one",
+  ),
+  plannerSeesRequests(
+    "/absences counts one leave request less and no longer lists the removed one",
+    "/absences",
+    (html) => countsOneLess() && showsRequestsNote(html) && isNotInList(html, viewedRequestId()),
+    "the note with the number before the removal less one, and no row of the removed request",
+  ),
+  employeeVisitsMyAbsences("the entry of the planner alone after the planner removed the request", () => [
+    plannerEntryCard(),
+  ]),
+  plannerReadsOwnAbsences(
+    "is as before the leave request steps of the planner",
+    isAbsences(() => [ownAbsence()]),
+    "the planner's entry alone",
+  ),
+];
+
 // The mark of an absence that collides with an approved schedule (S-13), on the list of the planner: under the days of an
 // approved absence, a link to each approved schedule that has a shift of the person on those days. These steps use a person
 // of their own, in no other fixture, one shift and two schedules around the day of the run: `approved`, which starts in
@@ -12386,6 +12637,7 @@ const steps = [
   ...employeeReportRouteSteps,
   ...employeeRequestRouteSteps,
   ...absenceSourceMarkSteps,
+  ...plannerRequestSteps,
   // After every assertion about the order of the schedule list and about the pages of the employee.
   ...approvedCollisionSteps,
   signOut(employee),
