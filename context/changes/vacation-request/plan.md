@@ -400,22 +400,22 @@ Migracja nie zmienia danych: nie ma nowych kolumn, a istniejące wiersze zostaj�
 
 #### Automated
 
-- [x] 3.1 `npm test` przechodzi
-- [x] 3.2 `npm run lint` i `npx astro check` przechodzą
-- [x] 3.3 `npm run build` przechodzi
-- [x] 3.4 `npm run smoke` przechodzi z krokami licznika, widoku i strony wniosku
+- [x] 3.1 `npm test` przechodzi — 0b19754
+- [x] 3.2 `npm run lint` i `npx astro check` przechodzą — 0b19754
+- [x] 3.3 `npm run build` przechodzi — 0b19754
+- [x] 3.4 `npm run smoke` przechodzi z krokami licznika, widoku i strony wniosku — 0b19754
 
 #### Manual
 
-- [x] 3.5 Planista widzi liczbę na panelu i liście, otwiera widok wniosków i stronę wniosku bez formularza
-- [x] 3.6 Po usunięciu wniosku licznik maleje, a pracownik nie widzi już karty
+- [x] 3.5 Planista widzi liczbę na panelu i liście, otwiera widok wniosków i stronę wniosku bez formularza — 0b19754
+- [x] 3.6 Po usunięciu wniosku licznik maleje, a pracownik nie widzi już karty — 0b19754
 
 ### Phase 4: Dokumentacja i wdrożenie
 
 #### Automated
 
-- [ ] 4.1 `npm test`, `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [ ] 4.2 Pełny `npm run smoke` przechodzi na lokalnym stacku i preview
+- [x] 4.1 `npm test`, `npm run lint`, `npx astro check` i `npm run build` przechodzą
+- [x] 4.2 Pełny `npm run smoke` przechodzi na lokalnym stacku i preview
 - [ ] 4.3 CI na PR jest zielone
 
 #### Manual

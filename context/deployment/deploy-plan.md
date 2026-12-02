@@ -493,3 +493,51 @@ planisty i wypchnąć z niej starsze wpisy.
 PostgREST; aby je zamknąć, potrzebna jest nowa migracja usuwająca polityki `insert` i `delete` pracownika. Kolumna
 `reported_by` może zostać, bo starszy kod jej nie czyta. Istniejące zgłoszenia też zostają: liczą się w regułach jak
 wpisy planisty, ale bez oznaczenia, a pracownik nie usunie ich w aplikacji; w razie potrzeby usuwa je planista.
+
+## Wniosek o urlop (S-14)
+
+Kroki wdrożenia wniosków urlopowych, w tej kolejności. Legenda jak wyżej. Wykonuje je autor; agent niczego na
+produkcji nie czyta ani nie zmienia. **Nie uruchamiać `npm run smoke` na produkcji.**
+
+Migracja `20261201120000_vacation_requests.sql`:
+
+- nie dodaje kolumn ani grantów: dodaje wyzwalacz, który urlopowi pracownika nadaje status `requested`, zastępuje
+  polityki zgłoszenia i usunięcia pracownika, zmienia limit (osobno 10 wniosków i 10 pozostałych zgłoszeń) i dodaje
+  wyzwalacz, który odrzuca zmianę rodzaju lub dat wniosku przez planistę;
+- nie zmienia danych, ale **od `db push`** pracownik z kontem może przez PostgREST złożyć wniosek, jeszcze przed
+  wdrożeniem kodu; obecny kod pokaże go planiście jako „Wnioskowana” z linkiem „Edytuj”, a próba zmiany skończy się
+  ogólnym błędem.
+
+**Kolejność: `db push`, potem kod.** Obecny kod działa na nowym schemacie. Nowy kod bez migracji pokazałby pracownikowi
+wniosek o urlop w formularzu, a każde złożenie kończyłoby się błędem.
+
+Znane ograniczenia:
+
+- do S-15 wniosku nie można zaakceptować ani odrzucić; planista może go tylko usunąć, a pracownik widzi wtedy, że
+  wniosek zniknął;
+- powiadomieniem jest tylko licznik w aplikacji (panel i lista nieobecności);
+- licznik obejmuje też wnioski z minionymi dniami; pracownik ich nie usunie, robi to planista.
+
+### Checklista
+
+1. **[U]** Scalić PR po zielonym CI i pobrać `master`.
+2. **[U]** `npx supabase migration list` (powinna brakować tylko migracji S-14), potem `npx supabase db push`.
+3. **[U]** `npm run build`, potem `npx wrangler deploy`.
+4. **[U]** Sprawdzenie na produkcji przy włączonym `npx wrangler tail --format pretty`, na koncie pracownika, do
+   którego autor ma dostęp:
+   - pracownik na telefonie: „Moje nieobecności”, wniosek o urlop na przyszłe dni, „Status: Wnioskowana”;
+   - planista: liczba wniosków na `/planner` i `/absences`, „Pokaż wnioski”, strona wniosku bez formularza;
+   - pracownik usuwa wniosek (albo robi to planista) i licznik maleje;
+   - w logach wynik `ok`, bez `exceededCpu`; czas CPU `/planner`, `/absences`, `/absences?requests=1`, `/my-absences`
+     i `POST /api/my-absences` wpisać niżej. Wyzwalacz powrotu do planu Paid jak w „Decyzja o planie konta”;
+   - testowe wnioski usunięte.
+
+### Wynik
+
+Do uzupełnienia po wdrożeniu.
+
+### Wycofanie
+
+`npx wrangler rollback` cofa kod, nie schemat. Po cofnięciu pracownik złoży wniosek już tylko z pominięciem aplikacji;
+aby to zamknąć, potrzebna jest nowa migracja przywracająca poprzednią politykę `insert`. Złożone wnioski zostają:
+starszy kod pokazuje je planiście jako „Wnioskowana” i pozwala je usunąć.

@@ -288,9 +288,9 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **PRD refs:** FR-006, FR-014
 - **Prerequisites:** S-07, S-11
 - **Parallel with:** S-06, S-09, S-12, S-13, S-15
-- **Blockers:** Własny nadawca poczty e-mail, jeśli powiadomienie ma iść pocztą (zob. niewiadoma).
+- **Blockers:** —
 - **Unknowns:**
-  - Jak planista jest powiadamiany o wniosku: e-mailem czy wskaźnikiem w aplikacji? — Owner: user. Block: no.
+  - Jak planista jest powiadamiany o wniosku: e-mailem czy wskaźnikiem w aplikacji? — rozstrzygnięte 2026-12-01: licznik w aplikacji, bez e-maila. — Owner: user. Block: no.
 - **Risk:** Wniosek ma stany ("złożony", zaakceptowany, odrzucony), które dotykają reguł; PRD świadomie podniosło ten zakres do koniecznych, więc wchodzi w osobnym wycinku z decyzją o akceptacji w S-15.
 - **Status:** in-progress
 
@@ -302,7 +302,8 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Prerequisites:** S-14
 - **Parallel with:** S-06, S-09, S-12, S-13
 - **Blockers:** —
-- **Unknowns:** —
+- **Unknowns:**
+  - Czy zdjąć planiście usuwanie nierozpatrzonego wniosku, żeby każdy wniosek kończył się decyzją ze śladem (usunięty wniosek po prostu znika pracownikowi, bez "Odrzucona")? — Owner: user. Block: no.
 - **Risk:** Akceptacja zmienia wagę kolizji z ostrzeżenia na krytyczne i może unieważnić już ułożony grafik, więc wpływ na grafik musi być pokazany przy decyzji (wymaganie PRD).
 - **Status:** proposed
 
