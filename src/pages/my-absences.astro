@@ -4,14 +4,16 @@ import RemoveOwnAbsenceButton from "@/components/absences/RemoveOwnAbsenceButton
 import PlannerLayout from "@/layouts/PlannerLayout.astro";
 import { ABSENCE_LIST_LIMIT, listAbsencesPage } from "@/lib/absences";
 import { findEmployeeIdByUserId } from "@/lib/employees";
+import { isPendingVacationRequest } from "@/lib/services/absence";
 import { EMPLOYEE_HOME } from "@/lib/services/access";
 import { warsawDate } from "@/lib/services/my-schedule";
 import { canRemoveOwnAbsence, describeOwnAbsence } from "@/lib/services/own-absence";
 import { addDays } from "@/lib/services/schedule";
 
-// The employee's own absences (S-13), laid out for a phone: the form that reports one on top, and under it those of the
-// last twelve months, the ongoing and the future ones, whoever entered them. Only the form and the remove buttons are
-// islands. Everything is read for the person the session belongs to, so nothing of anybody else can reach this page.
+// The employee's own absences (S-13), laid out for a phone: the form that reports one or asks for leave (S-14) on top, and
+// under it those of the last twelve months, the ongoing and the future ones, whoever entered them, each with its status.
+// Only the form and the remove buttons are islands. Everything is read for the person the session belongs to, so nothing of
+// anybody else can reach this page.
 const { supabase, user, role } = Astro.locals;
 if (!supabase || !user) {
   // The access gate lets nobody through without a configured client and a signed-in user.
@@ -38,6 +40,7 @@ const cards = absences.map((absence) => {
     status: `Status: ${status}`,
     source,
     removable: canRemoveOwnAbsence(absence, today),
+    isRequest: isPendingVacationRequest(absence),
     summary: `${type}, ${days}`,
   };
 });
@@ -82,7 +85,7 @@ const headingClass = "mb-3 text-lg font-semibold text-white";
         <>
           <section aria-labelledby="report-heading" class:list={[panelClass, "mb-6 p-4"]}>
             <h2 id="report-heading" class:list={[headingClass]}>
-              Zgłoś nieobecność
+              Zgłoś nieobecność lub wniosek o urlop
             </h2>
             <OwnAbsenceForm client:load today={today} />
           </section>
@@ -103,7 +106,12 @@ const headingClass = "mb-3 text-lg font-semibold text-white";
                     <p class="mt-1 text-xs text-blue-100/60">{card.source}</p>
                     {card.removable && (
                       <div class="mt-3">
-                        <RemoveOwnAbsenceButton client:load absenceId={card.id} summary={card.summary} />
+                        <RemoveOwnAbsenceButton
+                          client:load
+                          absenceId={card.id}
+                          summary={card.summary}
+                          isRequest={card.isRequest}
+                        />
                       </div>
                     )}
                   </li>

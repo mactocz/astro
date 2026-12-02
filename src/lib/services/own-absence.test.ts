@@ -47,16 +47,17 @@ function absence(
 }
 
 describe("OWN_ABSENCE_TYPES", () => {
-  it("offers a sick leave and another absence, never leave", () => {
+  it("offers a sick leave, another absence and, last, leave as a request", () => {
     expect(OWN_ABSENCE_TYPES).toStrictEqual([
       { value: "sick_leave", label: "Zwolnienie lekarskie (L4)" },
       { value: "other", label: "Inna nieobecność" },
+      { value: "vacation", label: "Urlop (wniosek)" },
     ]);
   });
 });
 
 describe("validateOwnAbsenceInput", () => {
-  it.each(["sick_leave", "other"])("takes a %s", (type) => {
+  it.each(["sick_leave", "other", "vacation"])("takes a %s", (type) => {
     expect(validate({ type })).toStrictEqual({ ok: true, value: { ...validInput, type } });
   });
 
@@ -66,9 +67,9 @@ describe("validateOwnAbsenceInput", () => {
     expect(result).toStrictEqual({ ok: true, value: validInput });
   });
 
-  it.each(["vacation", "", "Sick_leave", undefined, null, 1])("refuses the type %j", (type) => {
+  it.each(["holiday", "", "Sick_leave", "Vacation", undefined, null, 1])("refuses the type %j", (type) => {
     expect(errorsOf({ type })).toStrictEqual({
-      type: "Wybierz rodzaj nieobecności: zwolnienie lekarskie (L4) albo inną nieobecność.",
+      type: "Wybierz rodzaj: zwolnienie lekarskie (L4), inną nieobecność albo urlop (wniosek).",
     });
   });
 
@@ -109,14 +110,32 @@ describe("validateOwnAbsenceInput", () => {
 });
 
 describe("canRemoveOwnAbsence", () => {
+  // Every type with every status, of an own row that starts today: only a leave that was decided stays.
   it.each([
-    { reportedBy: "employee" as const, startDate: TODAY, expected: true },
-    { reportedBy: "employee" as const, startDate: "2027-01-04", expected: true },
-    { reportedBy: "employee" as const, startDate: YESTERDAY, expected: false },
-    { reportedBy: "planner" as const, startDate: TODAY, expected: false },
-    { reportedBy: "planner" as const, startDate: "2027-01-04", expected: false },
-  ])("is $expected for a row of $reportedBy that starts on $startDate", ({ reportedBy, startDate, expected }) => {
-    expect(canRemoveOwnAbsence({ reportedBy, startDate }, TODAY)).toBe(expected);
+    { type: "sick_leave", status: "approved", expected: true },
+    { type: "sick_leave", status: "requested", expected: true },
+    { type: "sick_leave", status: "rejected", expected: true },
+    { type: "other", status: "approved", expected: true },
+    { type: "other", status: "requested", expected: true },
+    { type: "other", status: "rejected", expected: true },
+    { type: "vacation", status: "requested", expected: true },
+    { type: "vacation", status: "approved", expected: false },
+    { type: "vacation", status: "rejected", expected: false },
+  ] as const)("is $expected for an own $type with the status $status", ({ type, status, expected }) => {
+    expect(canRemoveOwnAbsence({ reportedBy: "employee", startDate: TODAY, type, status }, TODAY)).toBe(expected);
+  });
+
+  it.each([
+    { type: "sick_leave", status: "approved" },
+    { type: "vacation", status: "requested" },
+  ] as const)("takes an own $type from today on, not from yesterday and not of the planner", ({ type, status }) => {
+    const own = { reportedBy: "employee", type, status } as const;
+
+    expect(canRemoveOwnAbsence({ ...own, startDate: TODAY }, TODAY)).toBe(true);
+    expect(canRemoveOwnAbsence({ ...own, startDate: "2027-01-04" }, TODAY)).toBe(true);
+    expect(canRemoveOwnAbsence({ ...own, startDate: YESTERDAY }, TODAY)).toBe(false);
+    expect(canRemoveOwnAbsence({ ...own, reportedBy: "planner", startDate: TODAY }, TODAY)).toBe(false);
+    expect(canRemoveOwnAbsence({ ...own, reportedBy: "planner", startDate: "2027-01-04" }, TODAY)).toBe(false);
   });
 });
 

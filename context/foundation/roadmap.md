@@ -56,7 +56,7 @@ Planista (kierownik zespołu z pracą zmianową) traci wiele godzin na ręczne u
 | S-11 | employee-own-schedule       | (pracownik) zalogować się i zobaczyć własne zmiany na telefonie   | S-10, S-08    | FR-014                                           | done |
 | S-12 | schedule-new-version        | utworzyć nową wersję zatwierdzonego grafiku                       | S-08, S-11    | FR-021                                           | done |
 | S-13 | employee-absence-report     | zgłosić nieobecność inną niż urlop; widoczność wzajemna           | S-07, S-11    | FR-004, FR-005, FR-014                           | done |
-| S-14 | vacation-request            | (pracownik) złożyć wniosek urlopowy i widzieć jego status         | S-07, S-11    | FR-006, FR-014                                   | proposed |
+| S-14 | vacation-request            | (pracownik) złożyć wniosek urlopowy i widzieć jego status         | S-07, S-11    | FR-006, FR-014                                   | in-progress |
 | S-15 | vacation-decision           | zaakceptować lub odrzucić wniosek urlopowy z wpływem na grafik    | S-14          | FR-007, US-01                                    | proposed |
 
 ## Streams
@@ -288,11 +288,11 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **PRD refs:** FR-006, FR-014
 - **Prerequisites:** S-07, S-11
 - **Parallel with:** S-06, S-09, S-12, S-13, S-15
-- **Blockers:** Własny nadawca poczty e-mail, jeśli powiadomienie ma iść pocztą (zob. niewiadoma).
+- **Blockers:** —
 - **Unknowns:**
-  - Jak planista jest powiadamiany o wniosku: e-mailem czy wskaźnikiem w aplikacji? — Owner: user. Block: no.
+  - Jak planista jest powiadamiany o wniosku: e-mailem czy wskaźnikiem w aplikacji? — rozstrzygnięte 2026-12-01: licznik w aplikacji, bez e-maila. — Owner: user. Block: no.
 - **Risk:** Wniosek ma stany ("złożony", zaakceptowany, odrzucony), które dotykają reguł; PRD świadomie podniosło ten zakres do koniecznych, więc wchodzi w osobnym wycinku z decyzją o akceptacji w S-15.
-- **Status:** proposed
+- **Status:** in-progress
 
 ### S-15: Decyzja o wniosku urlopowym
 
@@ -302,7 +302,10 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Prerequisites:** S-14
 - **Parallel with:** S-06, S-09, S-12, S-13
 - **Blockers:** —
-- **Unknowns:** —
+- **Unknowns:**
+  - Czy zdjąć planiście usuwanie nierozpatrzonego wniosku, żeby każdy wniosek kończył się decyzją ze śladem (usunięty wniosek po prostu znika pracownikowi, bez "Odrzucona")? — Owner: user. Block: no.
+  - Odrzucony wniosek nie liczy się do limitu 10 wniosków, a pracownik go nie usunie: czy ograniczyć narastanie takich wierszy (odczyt zasilający reguły odmawia przy 1000)? Każdy z nich wymaga najpierw decyzji planisty. — Owner: user. Block: no.
+  - Zdanie "Akceptacji i odrzucenia jeszcze nie ma..." na stronie wniosku (i jego kopia w `scripts/smoke.mjs`) przestanie być prawdziwe: czym je zastąpić? — Owner: user. Block: no.
 - **Risk:** Akceptacja zmienia wagę kolizji z ostrzeżenia na krytyczne i może unieważnić już ułożony grafik, więc wpływ na grafik musi być pokazany przy decyzji (wymaganie PRD).
 - **Status:** proposed
 

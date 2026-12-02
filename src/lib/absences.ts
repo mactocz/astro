@@ -1,14 +1,15 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { assertExactCount, isUuid, logDatabaseError } from "@/lib/postgrest";
-import { sortAbsences } from "@/lib/services/absence";
+import { PENDING_REQUEST, sortAbsences } from "@/lib/services/absence";
 import type { Absence, AbsenceInput, AbsenceReporter, AbsenceStatus, AbsenceType } from "@/types";
 
 // The only module that knows the table and column names of the absences, and it holds no business rule. Every function runs
 // on the client it is given, i.e. on the signed-in user's session, so row-level security decides what is visible and
-// writable: everything for a planner, and for an employee their own rows only, within the limits of the database. A session
-// may write only `employee_id`, `type`, `start_date` and `end_date` on an insert and `type`, `start_date` and `end_date` on
-// an update: `status` and `reported_by` are never sent (the database sets them, `approved` and who the caller is, and no
-// session has a grant on either), and the person of an absence does not change.
+// writable: everything for a planner, and for an employee their own rows only, within the limits of the database. A
+// session may write only `employee_id`, `type`, `start_date` and `end_date` on an insert and `type`, `start_date` and
+// `end_date` on an update: `status` and `reported_by` are never sent (no session has a grant on either; the database sets
+// who the caller is, and the status: `approved`, except `requested` for a vacation of an employee, which is a leave
+// request), and the person of an absence does not change.
 const TABLE = "absences";
 const COLUMNS = "id, employee_id, type, status, reported_by, start_date, end_date, created_at";
 // The most rows PostgREST answers with (`max_rows` in supabase/config.toml). It cuts a longer answer off without saying so,
@@ -22,6 +23,8 @@ export const ABSENCE_LIST_LIMIT = 500;
 const FOREIGN_KEY_VIOLATION = "23503";
 // The trigger absences_limit_employee_reports refuses a report of an employee who already holds the most there may be.
 const REPORT_LIMIT_REACHED = "PT429";
+// The trigger absences_keep_pending_requests refuses a change of the type or the days of a leave request that waits.
+const REQUEST_PENDING = "PT409";
 
 interface AbsenceRow {
   id: string;
@@ -36,7 +39,7 @@ interface AbsenceRow {
 
 type WriteResult<Failure extends string> = { ok: true; absence: Absence } | { ok: false; error: Failure };
 export type CreateAbsenceResult = WriteResult<"unknown_reference" | "limit_reached" | "failed">;
-export type UpdateAbsenceResult = WriteResult<"not_found" | "failed">;
+export type UpdateAbsenceResult = WriteResult<"not_found" | "request_pending" | "failed">;
 export type DeleteAbsenceResult = { ok: true } | { ok: false; error: "not_found" | "failed" };
 export type RemoveOwnAbsenceResult = { ok: true } | { ok: false; error: "not_removable" | "failed" };
 
@@ -101,17 +104,19 @@ export function assertCompleteRead(rowCount: number, exactCount: number | null, 
  * them) in the order of `sortAbsences`, and `truncated`, true when more exist than were returned (one row beyond the limit is
  * read to tell). With `endingFrom` (`YYYY-MM-DD`) only the absences that end on or after that day are read: those that are
  * over by then are left out, which is the page's default view of the last twelve months. With `employeeId` only those of
- * that person are read (row-level security still decides what the session sees). Throws when the database fails, and
- * a RangeError for a `limit` that is not a whole number from 1 up to below the read limit of 1000 rows, as the answer would
- * be cut off silently beyond it.
+ * that person are read (row-level security still decides what the session sees). With `pendingRequestsOnly` only the leave
+ * requests that wait for a decision are read, in the same order and with the same limit. Throws when the database fails,
+ * and a RangeError for a `limit` that is not a whole number from 1 up to below the read limit of 1000 rows, as the answer
+ * would be cut off silently beyond it.
  */
 export async function listAbsencesPage(
   supabase: SupabaseClient,
   {
     endingFrom,
     employeeId,
+    pendingRequestsOnly = false,
     limit = ABSENCE_LIST_LIMIT,
-  }: { endingFrom?: string; employeeId?: string; limit?: number } = {},
+  }: { endingFrom?: string; employeeId?: string; pendingRequestsOnly?: boolean; limit?: number } = {},
 ): Promise<{ absences: Absence[]; truncated: boolean }> {
   if (!Number.isInteger(limit) || limit < 1 || limit >= READ_LIMIT) {
     throw new RangeError(`The limit must be a whole number from 1 to ${READ_LIMIT - 1}, got ${limit}`);
@@ -123,6 +128,9 @@ export async function listAbsencesPage(
   if (employeeId !== undefined) {
     query = query.eq("employee_id", employeeId);
   }
+  if (pendingRequestsOnly) {
+    query = query.eq("type", PENDING_REQUEST.type).eq("status", PENDING_REQUEST.status);
+  }
   // One row more than the limit tells whether there is anything beyond it.
   const { data, error } = await query
     .order("start_date", { ascending: false })
@@ -133,6 +141,26 @@ export async function listAbsencesPage(
   }
   const absences = toAbsences(data);
   return { absences: sortAbsences(absences.slice(0, limit)), truncated: absences.length > limit };
+}
+
+/**
+ * How many leave requests that wait for a decision the session may see, whatever their days. The database counts them and
+ * returns no row. Throws when the database fails and when it gives no count, because a missing count must not pass for no
+ * request.
+ */
+export async function countPendingRequests(supabase: SupabaseClient): Promise<number> {
+  const { error, count } = await supabase
+    .from(TABLE)
+    .select("id", { count: "exact", head: true })
+    .eq("type", PENDING_REQUEST.type)
+    .eq("status", PENDING_REQUEST.status);
+  if (error) {
+    throw readFailure("count_requests", error);
+  }
+  if (count === null) {
+    throw new Error("Reading absences failed (count_requests): the database gave no exact count.");
+  }
+  return count;
 }
 
 /**
@@ -169,9 +197,10 @@ export async function getAbsence(supabase: SupabaseClient, id: string): Promise<
 }
 
 /**
- * Stores a new absence (the input is already validated and normalised) and returns the stored row, which is `approved`.
+ * Stores a new absence (the input is already validated and normalised) and returns the stored row, which is `approved`,
+ * except for a vacation of an employee's session: that one is a leave request and comes back as `requested`.
  * `unknown_reference` when no employee has the id of the input, and `limit_reached` when the session is an employee's and
- * the person already holds the most reports that have not ended.
+ * the person already holds the most reports, or for a vacation the most requests, that have not ended.
  */
 export async function createAbsence(supabase: SupabaseClient, input: AbsenceInput): Promise<CreateAbsenceResult> {
   const { data, error } = await supabase.from(TABLE).insert(toInsertRow(input)).select(COLUMNS);
@@ -190,7 +219,8 @@ export async function createAbsence(supabase: SupabaseClient, input: AbsenceInpu
  * Changes the type and the two days of an absence and returns the stored row. The person and the status stay as they are
  * (the database gives a session no grant on either), so an `employeeId` in the input is ignored: moving an absence to
  * somebody else is removing it and adding another. `not_found` when no row is visible with this id (missing, or hidden by
- * RLS).
+ * RLS). `request_pending` when the row is a leave request that waits for a decision and the change would give it another
+ * type or other days, which the database refuses.
  */
 export async function updateAbsence(
   supabase: SupabaseClient,
@@ -204,7 +234,8 @@ export async function updateAbsence(
   // nothing and still answers without an error, so the returned rows are what tells the two outcomes from a change.
   const { data, error } = await supabase.from(TABLE).update(toUpdateRow(input)).eq("id", id).select(COLUMNS);
   if (error) {
-    return writeFailure("update", error);
+    // A refusal the caller words for the person, not a failure of the database.
+    return error.code === REQUEST_PENDING ? { ok: false, error: "request_pending" } : writeFailure("update", error);
   }
   const absence = toAbsences(data).at(0);
   return absence ? { ok: true, absence } : { ok: false, error: "not_found" };

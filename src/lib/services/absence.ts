@@ -103,6 +103,30 @@ export function absenceStatusRank(status: AbsenceStatus): number {
   return EFFECT_RANKS[STATUS_EFFECTS[status]];
 }
 
+/** The type and the status of a leave request that waits: what is judged below and what the data module filters by. */
+export const PENDING_REQUEST = { type: "vacation", status: "requested" } as const;
+
+/**
+ * True for a leave request (S-14): a vacation with the status `requested`, which waits for the decision of the
+ * planner. It is the one meaning of the word, the same as in the database; a requested absence of another type is not
+ * a request.
+ */
+export function isPendingVacationRequest({ type, status }: Pick<Absence, "type" | "status">): boolean {
+  return type === PENDING_REQUEST.type && status === PENDING_REQUEST.status;
+}
+
+/**
+ * What the planner is told about the leave requests that wait for a decision: their number, nothing (null) when there is
+ * none, and for a `count` of null, which stands for a read that failed, that they could not be checked. The panel and the
+ * list of absences say the same.
+ */
+export function formatPendingRequests(count: number | null): string | null {
+  if (count === null) {
+    return "Nie udało się sprawdzić wniosków urlopowych.";
+  }
+  return count === 0 ? null : `Nierozpatrzone wnioski urlopowe: ${count}`;
+}
+
 function parseEmployeeId(value: unknown): string | undefined {
   // UUIDs compare case-insensitively in the database, so the id is kept in lower case here.
   return typeof value === "string" && isUuid(value) ? value.toLowerCase() : undefined;

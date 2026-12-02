@@ -182,7 +182,7 @@ export type AbsenceReporter = "planner" | "employee";
 
 export interface Absence extends AbsenceInput {
   id: string;
-  /** No session writes it: what a session adds is approved; a requested one comes from the leave request flow. */
+  /** No session writes it, the database sets it: `requested` for a vacation an employee asks for, else `approved`. */
   status: AbsenceStatus;
   /** Set by the database, never by a session; a correction by the planner makes it `planner`. */
   reportedBy: AbsenceReporter;
@@ -193,10 +193,17 @@ export interface Absence extends AbsenceInput {
 export type AbsenceField = "employeeId" | "type" | "startDate" | "endDate";
 export type AbsenceFieldErrors = Partial<Record<AbsenceField, string>>;
 
-/** What an employee may report themselves: a sick leave or another absence. Leave is agreed with the planner. */
-export type OwnAbsenceType = Extract<AbsenceType, "sick_leave" | "other">;
+/**
+ * What an employee may enter themselves: a sick leave or another absence, which work at once, and a vacation, which is a
+ * leave request (S-14) that waits for the decision of the planner. The types are named one by one, so that a type added
+ * to `AbsenceType` is not offered to employees by itself.
+ */
+export type OwnAbsenceType = Extract<AbsenceType, "sick_leave" | "other" | "vacation">;
 
-/** What an employee enters to report an absence. The person is not part of it: it is the one the session belongs to. */
+/**
+ * What an employee enters to report an absence or to ask for leave. The person is not part of it: it is the one the session
+ * belongs to. Neither is the status, which the database sets.
+ */
 export interface OwnAbsenceInput {
   type: OwnAbsenceType;
   /** The first day as `YYYY-MM-DD`, not before the day of the report in Europe/Warsaw. */

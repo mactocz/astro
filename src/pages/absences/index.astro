@@ -1,6 +1,6 @@
 ---
 import PlannerLayout from "@/layouts/PlannerLayout.astro";
-import { ABSENCE_LIST_LIMIT, listAbsencesPage } from "@/lib/absences";
+import { ABSENCE_LIST_LIMIT, countPendingRequests, listAbsencesPage } from "@/lib/absences";
 import { getApprovalShifts } from "@/lib/approvals";
 import { listAssignments } from "@/lib/assignments";
 import { listEmployees } from "@/lib/employees";
@@ -12,6 +12,8 @@ import {
   absenceTypeLabel,
   formatAbsenceDays,
   formatAbsenceRange,
+  formatPendingRequests,
+  isPendingVacationRequest,
   reportedByMark,
 } from "@/lib/services/absence";
 import {
@@ -28,16 +30,29 @@ if (!supabase) {
   throw new Error("The Supabase client is missing; check SUPABASE_URL and SUPABASE_KEY.");
 }
 
-// Two views of the list. The default one shows the absences that ended in the last twelve months or are still going on (the
-// day today is read in UTC, as every date of the rules is); "?all=1" shows every absence, and any other value of the
-// parameter is the default view. Both are read from the database newest first and cut at ABSENCE_LIST_LIMIT rows.
-const showAll = Astro.url.searchParams.get("all") === "1";
+// Three views of the list. The default one shows the absences that ended in the last twelve months or are still going on
+// (the day today is read in UTC, as every date of the rules is); "?all=1" shows every absence; "?requests=1" (S-14), which
+// wins over "all", the leave requests that wait for a decision, past days included. Any other value of a parameter is the
+// default view. Each is read from the database newest first and cut at ABSENCE_LIST_LIMIT rows.
+const requestsOnly = Astro.url.searchParams.get("requests") === "1";
+const showAll = !requestsOnly && Astro.url.searchParams.get("all") === "1";
 const today = new Date().toISOString().slice(0, 10);
-const endingFrom = showAll ? undefined : addDays(today, -365);
-const [{ absences, truncated }, employees] = await Promise.all([
-  listAbsencesPage(supabase, { endingFrom }),
+const endingFrom = requestsOnly || showAll ? undefined : addDays(today, -365);
+// The other two views say how many requests wait; null means they could not be counted, which is said as well, as no note
+// must not pass for no request. The view of the requests lists them, so it counts nothing.
+const countRequests = () =>
+  countPendingRequests(supabase).catch((error: unknown) => {
+    // The only trace of an answer without a count; a database error is logged by the data module too, so it shows twice.
+    // eslint-disable-next-line no-console -- the trace of the failure, visible in `wrangler tail`
+    console.error(`absences request count failed: ${error instanceof Error ? error.message : "unknown error"}`);
+    return null;
+  });
+const [{ absences, truncated }, employees, pendingCount] = await Promise.all([
+  listAbsencesPage(supabase, { endingFrom, pendingRequestsOnly: requestsOnly }),
   listEmployees(supabase),
+  requestsOnly ? 0 : countRequests(),
 ]);
+const requestsNote = formatPendingRequests(pendingCount);
 
 // The people by name only ("Last name First name"): the list never shows an e-mail address. An absence always has its person
 // in the roster (the foreign key), so the placeholder is for a row that this session cannot match to one.
@@ -50,6 +65,10 @@ const names = new Map(toEmployeeOptions(employees).map(({ id, name }) => [id, na
 // of each, the assignments and the hours of its shifts as approved are read, and both reads refuse a cut-off answer.
 // "Today" here is the day in Poland, as for the schedules of the employees, not the UTC day of the views above.
 const findCollisions = async (): Promise<Record<string, ApprovedCollision[]> | null> => {
+  // Only an approved absence collides, so the view of the requests reads no schedule and has nothing to say about it.
+  if (requestsOnly) {
+    return {};
+  }
   try {
     const polishToday = warsawDate(new Date());
     const selection = selectCollisionCandidates(await listSchedules(supabase), absences, polishToday);
@@ -77,13 +96,15 @@ const collisions = await findCollisions();
 const UNCHECKED_COLLISIONS_NOTE = "Nie udało się sprawdzić kolizji z zatwierdzonymi grafikami.";
 
 // What each row says, worked out once: the type and the status as words (never a colour alone), the days with their number
-// ("24.11–26.11.2026 (3 dni)"), and the range alone for the label of the edit link, which names the absence and not its length.
-// A report of the employee also says so under its status, so that the planner does not enter it a second time. Under the
-// days, a link to each approved schedule it collides with, whose label names the person.
+// ("24.11–26.11.2026 (3 dni)"), and the range alone for the label of the link to the absence, which names it and not its
+// length. That link reads "Edytuj", or "Podgląd" for a leave request that waits, which cannot be edited. A report of the
+// employee also says so under its status, so that the planner does not enter it a second time. Under the days, a link to
+// each approved schedule it collides with, whose label names the person.
 const rows = absences.map((absence) => {
   const person = names.get(absence.employeeId) ?? UNKNOWN_PERSON;
   const type = absenceTypeLabel(absence.type);
   const range = formatAbsenceRange(absence);
+  const action = isPendingVacationRequest(absence) ? "Podgląd" : "Edytuj";
   return {
     id: absence.id,
     person,
@@ -91,7 +112,8 @@ const rows = absences.map((absence) => {
     days: `${range} (${formatAbsenceDays(absenceDayCount(absence))})`,
     status: absenceStatusLabel(absence.status),
     source: reportedByMark(absence.reportedBy),
-    editLabel: `Edytuj: ${person}, ${type}, ${range}`,
+    action,
+    actionLabel: `${action}: ${person}, ${type}, ${range}`,
     collisions: (collisions?.[absence.id] ?? []).map(({ scheduleId, startDate }) => {
       const text = `Koliduje z zatwierdzonym grafikiem ${formatPeriod(startDate)}`;
       return { href: `/schedules/${scheduleId}/assign`, text, label: `${text}: ${person}` };
@@ -99,15 +121,20 @@ const rows = absences.map((absence) => {
   };
 });
 
-// The page says which view is on and links to the other one. An empty default view cannot tell an empty table from one whose
+// The page says which view is on and links to another one. An empty default view cannot tell an empty table from one whose
 // absences are all older, so it says only what it shows.
-const viewNote = showAll
-  ? "Pokazano wszystkie nieobecności."
-  : "Pokazano nieobecności zakończone w ostatnich 12 miesiącach lub trwające.";
-const viewLink = showAll
-  ? { href: "/absences", text: "Pokaż tylko ostatnie 12 miesięcy" }
-  : { href: "/absences?all=1", text: "Pokaż starsze" };
-const emptyText = showAll ? "Nie wpisano jeszcze żadnej nieobecności." : "Brak nieobecności z ostatnich 12 miesięcy.";
+let viewNote = "Pokazano nieobecności zakończone w ostatnich 12 miesiącach lub trwające.";
+let viewLink = { href: "/absences?all=1", text: "Pokaż starsze" };
+let emptyText = "Brak nieobecności z ostatnich 12 miesięcy.";
+if (requestsOnly) {
+  viewNote = "Pokazano nierozpatrzone wnioski urlopowe, także z minionymi dniami.";
+  viewLink = { href: "/absences", text: "Wróć do listy nieobecności" };
+  emptyText = "Nie ma nierozpatrzonych wniosków urlopowych.";
+} else if (showAll) {
+  viewNote = "Pokazano wszystkie nieobecności.";
+  viewLink = { href: "/absences", text: "Pokaż tylko ostatnie 12 miesięcy" };
+  emptyText = "Nie wpisano jeszcze żadnej nieobecności.";
+}
 const truncatedNote = truncated ? `Lista jest obcięta do najnowszych ${ABSENCE_LIST_LIMIT} nieobecności.` : null;
 
 // The names of employees and the kinds of their absences (an L4 is health data): no cache may keep this page.
@@ -126,6 +153,17 @@ Astro.response.headers.set("Cache-Control", "no-store");
       Dodaj nieobecność
     </a>
   </div>
+
+  {requestsNote && (
+    <p data-absence-requests-note class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+      <span class="text-amber-200">{requestsNote}</span>
+      {pendingCount !== null && (
+        <a href="/absences?requests=1" class="text-purple-300 transition-colors hover:text-purple-100 hover:underline">
+          Pokaż wnioski
+        </a>
+      )}
+    </p>
+  )}
 
   {collisions === null && (
     <p data-absence-collision-note class="mb-4 text-sm text-amber-200">
@@ -202,10 +240,10 @@ Astro.response.headers.set("Cache-Control", "no-store");
                 <td class="px-4 py-3 text-right">
                   <a
                     href={`/absences/${row.id}`}
-                    aria-label={row.editLabel}
+                    aria-label={row.actionLabel}
                     class="text-purple-300 transition-colors hover:text-purple-100 hover:underline"
                   >
-                    Edytuj
+                    {row.action}
                   </a>
                 </td>
               </tr>
@@ -238,10 +276,10 @@ Astro.response.headers.set("Cache-Control", "no-store");
             )}
             <a
               href={`/absences/${row.id}`}
-              aria-label={row.editLabel}
+              aria-label={row.actionLabel}
               class="mt-3 inline-block py-1 text-sm text-purple-300 transition-colors hover:text-purple-100 hover:underline"
             >
-              Edytuj
+              {row.action}
             </a>
           </li>
         ))}

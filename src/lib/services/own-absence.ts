@@ -6,6 +6,7 @@ import {
   formatAbsenceDays,
   formatAbsenceRange,
   isAbsenceJudged,
+  isPendingVacationRequest,
   parseAbsenceDate,
   sortAbsences,
 } from "@/lib/services/absence";
@@ -19,22 +20,26 @@ import type {
   OwnAbsenceType,
 } from "@/types";
 
-// The absences an employee reports themselves (S-13): the rules shared by the form and the API route. The database repeats
-// what protects the data (the two types, the first day from today on, whose row it is, what may be removed), so these
-// functions say it in words before a request gets that far. "Today" is always handed in as `YYYY-MM-DD`: the day in
-// Europe/Warsaw (`warsawDate`), as the database takes it. Dates are compared as canonical `YYYY-MM-DD` text, so nothing here
-// depends on a clock or a time zone.
+// The absences an employee reports themselves (S-13) and the leave they ask for (S-14): the rules shared by the form and the
+// API route. The database repeats what protects the data (the types and the status each one gets, the first day from today
+// on, whose row it is, what may be removed), so these functions say it in words before a request gets that far. "Today" is
+// always handed in as `YYYY-MM-DD`: the day in Europe/Warsaw (`warsawDate`), as the database takes it. Dates are compared
+// as canonical `YYYY-MM-DD` text, so nothing here depends on a clock or a time zone.
 
-/** The types an employee may report, in the order the form lists them. */
+/**
+ * The types an employee may enter, in the order the form lists them. Leave is last and says that it is a request: unlike
+ * the other two it waits for the decision of the planner.
+ */
 export const OWN_ABSENCE_TYPES: readonly { value: OwnAbsenceType; label: string }[] = [
   { value: "sick_leave", label: absenceTypeLabel("sick_leave") },
   { value: "other", label: absenceTypeLabel("other") },
+  { value: "vacation", label: `${absenceTypeLabel("vacation")} (wniosek)` },
 ];
 
 // One message per field, shown next to the form field and returned by the API. The date fields are worded as in the form of
 // the planner, but for the first day before today, which only an employee is held to.
 const FIELD_ERRORS = {
-  type: "Wybierz rodzaj nieobecności: zwolnienie lekarskie (L4) albo inną nieobecność.",
+  type: "Wybierz rodzaj: zwolnienie lekarskie (L4), inną nieobecność albo urlop (wniosek).",
   startDate: ABSENCE_FIELD_ERRORS.startDate,
   startDateBeforeToday:
     "Data początku nie może być wcześniejsza niż dzisiaj. Wcześniejszą nieobecność wpisze planista.",
@@ -43,12 +48,12 @@ const FIELD_ERRORS = {
 } as const;
 
 /**
- * Validates and normalises a raw report with the keys `type` (`sick_leave` or `other`), `startDate` and `endDate`
- * (`RRRR-MM-DD`, 2020-01-01 to 2099-12-31, the end not before the start, both days included), where the first day is not
- * before `today`. Anything that is not an object counts as empty fields. Every invalid field is reported at once, each with
- * one message; an end before the start is only compared when both dates are well formed. Other keys, such as an
- * `employeeId`, a `status` or a `reportedBy`, are left out of the value instead of being passed through, and the input is
- * not changed.
+ * Validates and normalises a raw report or leave request with the keys `type` (`sick_leave`, `other` or `vacation`),
+ * `startDate` and `endDate` (`RRRR-MM-DD`, 2020-01-01 to 2099-12-31, the end not before the start, both days included),
+ * where the first day is not before `today`. Anything that is not an object counts as empty fields. Every invalid field is
+ * reported at once, each with one message; an end before the start is only compared when both dates are well formed. Other
+ * keys, such as an `employeeId`, a `status` or a `reportedBy`, are left out of the value instead of being passed through,
+ * and the input is not changed.
  */
 export function validateOwnAbsenceInput(
   raw: unknown,
@@ -82,14 +87,18 @@ export function validateOwnAbsenceInput(
 }
 
 /**
- * True when an employee may remove their absence: it is a report of their own (the planner has not entered or corrected it)
- * and it does not start before `today`.
+ * True when an employee may remove their absence: they entered it themselves (the planner has not entered or corrected it),
+ * it does not start before `today` and, for a vacation, it is still a request: a leave that was decided stays.
  */
 export function canRemoveOwnAbsence(
-  { reportedBy, startDate }: Pick<Absence, "reportedBy" | "startDate">,
+  { reportedBy, startDate, type, status }: Pick<Absence, "reportedBy" | "startDate" | "type" | "status">,
   today: string,
 ): boolean {
-  return reportedBy === "employee" && compareText(startDate, today) >= 0;
+  return (
+    reportedBy === "employee" &&
+    compareText(startDate, today) >= 0 &&
+    (type !== "vacation" || isPendingVacationRequest({ type, status }))
+  );
 }
 
 /**
