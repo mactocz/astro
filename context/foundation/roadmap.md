@@ -3,7 +3,7 @@ project: Shiftly
 version: 1
 status: draft
 created: 2026-10-16
-updated: 2026-12-01
+updated: 2026-12-02
 prd_version: 1
 main_goal: quality
 top_blocker: decisions
@@ -56,7 +56,7 @@ Planista (kierownik zespołu z pracą zmianową) traci wiele godzin na ręczne u
 | S-11 | employee-own-schedule       | (pracownik) zalogować się i zobaczyć własne zmiany na telefonie   | S-10, S-08    | FR-014                                           | done |
 | S-12 | schedule-new-version        | utworzyć nową wersję zatwierdzonego grafiku                       | S-08, S-11    | FR-021                                           | done |
 | S-13 | employee-absence-report     | zgłosić nieobecność inną niż urlop; widoczność wzajemna           | S-07, S-11    | FR-004, FR-005, FR-014                           | done |
-| S-14 | vacation-request            | (pracownik) złożyć wniosek urlopowy i widzieć jego status         | S-07, S-11    | FR-006, FR-014                                   | in-progress |
+| S-14 | vacation-request            | (pracownik) złożyć wniosek urlopowy i widzieć jego status         | S-07, S-11    | FR-006, FR-014                                   | done |
 | S-15 | vacation-decision           | zaakceptować lub odrzucić wniosek urlopowy z wpływem na grafik    | S-14          | FR-007, US-01                                    | proposed |
 
 ## Streams
@@ -292,7 +292,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Unknowns:**
   - Jak planista jest powiadamiany o wniosku: e-mailem czy wskaźnikiem w aplikacji? — rozstrzygnięte 2026-12-01: licznik w aplikacji, bez e-maila. — Owner: user. Block: no.
 - **Risk:** Wniosek ma stany ("złożony", zaakceptowany, odrzucony), które dotykają reguł; PRD świadomie podniosło ten zakres do koniecznych, więc wchodzi w osobnym wycinku z decyzją o akceptacji w S-15.
-- **Status:** in-progress
+- **Status:** done
 
 ### S-15: Decyzja o wniosku urlopowym
 
@@ -306,6 +306,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
   - Czy zdjąć planiście usuwanie nierozpatrzonego wniosku, żeby każdy wniosek kończył się decyzją ze śladem (usunięty wniosek po prostu znika pracownikowi, bez "Odrzucona")? — Owner: user. Block: no.
   - Odrzucony wniosek nie liczy się do limitu 10 wniosków, a pracownik go nie usunie: czy ograniczyć narastanie takich wierszy (odczyt zasilający reguły odmawia przy 1000)? Każdy z nich wymaga najpierw decyzji planisty. — Owner: user. Block: no.
   - Zdanie "Akceptacji i odrzucenia jeszcze nie ma..." na stronie wniosku (i jego kopia w `scripts/smoke.mjs`) przestanie być prawdziwe: czym je zastąpić? — Owner: user. Block: no.
+  - Czas CPU osobno dla `/planner` i `/absences`: po S-14 zapisano tylko łączne p50 9,66 ms (limit planu Workers Free: 10 ms) i p99 38,33 ms, więc nie wiadomo, które trasy są blisko limitu; zmierzyć przy S-15, zanim dołoży do tych stron pracę. — Owner: user. Block: no.
 - **Risk:** Akceptacja zmienia wagę kolizji z ostrzeżenia na krytyczne i może unieważnić już ułożony grafik, więc wpływ na grafik musi być pokazany przy decyzji (wymaganie PRD).
 - **Status:** proposed
 
@@ -380,3 +381,4 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **S-11: Pracownik może zalogować się i przejrzeć na telefonie własne zmiany z zatwierdzonego grafiku.** — Archived 2026-11-29 → `context/archive/2026-11-28-employee-own-schedule/`. Lesson: —.
 - **S-12: Planista może utworzyć nową wersję zatwierdzonego grafiku (kopię), poprawić ją i zatwierdzić; pracownik widzi tylko najnowszą zatwierdzoną wersję danego okresu.** — Archived 2026-11-30 → `context/archive/2026-11-29-schedule-new-version/`. Lesson: —.
 - **S-13: Pracownik może zgłosić nieobecność inną niż urlop (np. L4) bez akceptacji planisty, a planista i pracownik widzą nawzajem swoje wpisy, bez dublowania.** — Archived 2026-12-01 → `context/archive/2026-11-30-employee-absence-report/`. Lesson: —.
+- **S-14: Pracownik może złożyć wniosek o urlop i widzieć jego status, planista jest powiadamiany o nowym wniosku, a wniosek w stanie "złożony" jest ostrzeżeniem w grafiku.** — Archived 2026-12-02 → `context/archive/2026-12-01-vacation-request/`. Lesson: —.

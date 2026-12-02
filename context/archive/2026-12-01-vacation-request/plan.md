@@ -420,6 +420,6 @@ Migracja nie zmienia danych: nie ma nowych kolumn, a istniejące wiersze zostaj�
 
 #### Manual
 
-- [ ] 4.4 Migracja zastosowana na hostowanym projekcie przed wdrożeniem Workera
-- [ ] 4.5 Na produkcji pracownik składa i usuwa wniosek, a planista widzi go w liczniku
-- [ ] 4.6 Czas CPU zmienionych stron mieści się w limicie i jest zapisany w `deploy-plan.md`
+- [x] 4.4 Migracja zastosowana na hostowanym projekcie przed wdrożeniem Workera — 9c336be
+- [x] 4.5 Na produkcji pracownik składa i usuwa wniosek, a planista widzi go w liczniku — 9c336be
+- [x] 4.6 Czas CPU zmienionych stron mieści się w limicie i jest zapisany w `deploy-plan.md` — 9c336be

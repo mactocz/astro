@@ -532,12 +532,26 @@ Znane ograniczenia:
      i `POST /api/my-absences` wpisać niżej. Wyzwalacz powrotu do planu Paid jak w „Decyzja o planie konta”;
    - testowe wnioski usunięte.
 
-### Wynik
+### Wynik (wdrożone 2026-12-02)
 
-Do uzupełnienia po wdrożeniu.
+- PR #27 scalony 2026-12-02 (`9c336be`), CI na `master` zielone (sprawdził agent w GitHub Actions); `db push` przed
+  wdrożeniem Workera i wdrożenie wykonane przez autora; wersji Workera nie zapisano.
+- Przepływ na produkcji (potwierdzenie autora): pracownik składa i usuwa wniosek o urlop, a planista widzi go w
+  liczniku. Osobno nie zapisano sprawdzenia widoku na telefonie, statusu „Wnioskowana”, spadku licznika po usunięciu,
+  widoku „Pokaż wnioski” ani strony wniosku bez formularza.
+- Testowe wnioski z produkcji usunięte (potwierdzenie autora, 2026-12-02).
+- Czas CPU z `wrangler tail`: p50 9,66 ms, p99 38,33 ms, bez `exceededCpu` i błędów 5xx. Wartości podane przez autora;
+  nie zapisano, których tras dotyczą ani liczby żądań. Mediana mieści się w limicie 10 ms planu Workers Free z zapasem
+  0,34 ms (po S-13: 8,23 ms), a p99 przekracza go prawie czterokrotnie, choć jest niższe niż po S-13 (55,33 ms). Nie
+  wiadomo, czy różnica mediany wynika z S-14 (nowy odczyt na `/planner` i `/absences`), czy z innego zestawu żądań.
+- Punkt 4.6 planu przyjęty przez autora jak przy S-13: kryterium „mieści się w limicie” spełnia mediana, nie ogon
+  rozkładu. Bez `exceededCpu` zostajemy na planie Free; wyzwalacz powrotu do Paid jak w „Decyzja o planie konta”.
+- Zalecenie (nie decyzja autora): przy S-15 zmierzyć czas CPU osobno dla `/planner` i `/absences`, bo zapas mediany
+  jest mały, a S-15 dołoży do tych stron kolejną pracę.
 
 ### Wycofanie
 
 `npx wrangler rollback` cofa kod, nie schemat. Po cofnięciu pracownik złoży wniosek już tylko z pominięciem aplikacji;
 aby to zamknąć, potrzebna jest nowa migracja przywracająca poprzednią politykę `insert`. Złożone wnioski zostają:
-starszy kod pokazuje je planiście jako „Wnioskowana” i pozwala je usunąć.
+starszy kod pokazuje je planiście jako „Wnioskowana” i pozwala je usunąć. Pokaże przy nich także formularz edycji;
+zapis ze zmianą rodzaju lub dat skończy się ogólnym błędem, bo wyzwalacz zostaje.
