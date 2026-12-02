@@ -534,10 +534,11 @@ Znane ograniczenia:
 
 ### Wynik (wdrożone 2026-12-02)
 
-- PR #27 scalony 2026-12-02 (`9c336be`), CI na `master` zielone; `db push` przed wdrożeniem Workera i wdrożenie
-  wykonane przez autora; wersji Workera nie zapisano.
+- PR #27 scalony 2026-12-02 (`9c336be`), CI na `master` zielone (sprawdził agent w GitHub Actions); `db push` przed
+  wdrożeniem Workera i wdrożenie wykonane przez autora; wersji Workera nie zapisano.
 - Przepływ na produkcji (potwierdzenie autora): pracownik składa i usuwa wniosek o urlop, a planista widzi go w
-  liczniku. Osobno nie zapisano sprawdzenia widoku „Pokaż wnioski” ani strony wniosku bez formularza.
+  liczniku. Osobno nie zapisano sprawdzenia widoku na telefonie, statusu „Wnioskowana”, spadku licznika po usunięciu,
+  widoku „Pokaż wnioski” ani strony wniosku bez formularza.
 - Testowe wnioski z produkcji usunięte (potwierdzenie autora, 2026-12-02).
 - Czas CPU z `wrangler tail`: p50 9,66 ms, p99 38,33 ms, bez `exceededCpu` i błędów 5xx. Wartości podane przez autora;
   nie zapisano, których tras dotyczą ani liczby żądań. Mediana mieści się w limicie 10 ms planu Workers Free z zapasem
@@ -552,4 +553,5 @@ Znane ograniczenia:
 
 `npx wrangler rollback` cofa kod, nie schemat. Po cofnięciu pracownik złoży wniosek już tylko z pominięciem aplikacji;
 aby to zamknąć, potrzebna jest nowa migracja przywracająca poprzednią politykę `insert`. Złożone wnioski zostają:
-starszy kod pokazuje je planiście jako „Wnioskowana” i pozwala je usunąć.
+starszy kod pokazuje je planiście jako „Wnioskowana” i pozwala je usunąć. Pokaże przy nich także formularz edycji;
+zapis ze zmianą rodzaju lub dat skończy się ogólnym błędem, bo wyzwalacz zostaje.
