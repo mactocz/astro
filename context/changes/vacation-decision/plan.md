@@ -378,15 +378,15 @@ Migracja nie zmienia danych, a aplikacja nie dawała dotąd sposobu na zaakcepto
 
 #### Automated
 
-- [ ] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
-- [ ] 1.2 `npm test` przechodzi
-- [ ] 1.3 `npm run lint` i `npx astro check` przechodzą
-- [ ] 1.4 `npm run build` przechodzi
-- [ ] 1.5 `npm run smoke` przechodzi z nowymi krokami bazy i tras (lokalny stack i preview)
+- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
+- [x] 1.2 `npm test` przechodzi
+- [x] 1.3 `npm run lint` i `npx astro check` przechodzą
+- [x] 1.4 `npm run build` przechodzi
+- [x] 1.5 `npm run smoke` przechodzi z nowymi krokami bazy i tras (lokalny stack i preview)
 
 #### Manual
 
-- [ ] 1.6 Istniejące nieobecności w lokalnej bazie są bez zmian, a urlop wpisany przez planistę nadal da się edytować i usunąć w aplikacji
+- [x] 1.6 Istniejące nieobecności w lokalnej bazie są bez zmian, a urlop wpisany przez planistę nadal da się edytować i usunąć w aplikacji
 
 ### Phase 2: Strona wniosku z wpływem na grafik
 

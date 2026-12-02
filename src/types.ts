@@ -166,6 +166,9 @@ export type AbsenceType = "vacation" | "sick_leave" | "other";
 /** Where an absence stands: asked for but not decided, approved or rejected. Only an approved one lowers the weekly norm. */
 export type AbsenceStatus = "requested" | "approved" | "rejected";
 
+/** What the planner may decide about a leave request that waits (S-15): the status it gets, once and for good. */
+export type LeaveDecision = Extract<AbsenceStatus, "approved" | "rejected">;
+
 /** What the planner enters: the person, the kind and the first and last day (both included, `YYYY-MM-DD`). */
 export interface AbsenceInput {
   /** The id of an employee. */
@@ -182,7 +185,10 @@ export type AbsenceReporter = "planner" | "employee";
 
 export interface Absence extends AbsenceInput {
   id: string;
-  /** No session writes it, the database sets it: `requested` for a vacation an employee asks for, else `approved`. */
+  /**
+   * No session writes the column, the database does. A new absence gets `requested` when it is a vacation an employee asks
+   * for, else `approved`; later only the function `decide_leave_request` changes it, from `requested` to the decision.
+   */
   status: AbsenceStatus;
   /** Set by the database, never by a session; a correction by the planner makes it `planner`. */
   reportedBy: AbsenceReporter;

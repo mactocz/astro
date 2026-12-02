@@ -5,6 +5,8 @@ import {
   assertCompleteRead,
   countPendingRequests,
   createAbsence,
+  decideLeaveRequest,
+  deleteAbsence,
   listAbsencesOverlapping,
   listAbsencesPage,
   removeOwnAbsence,
@@ -78,6 +80,10 @@ function fakeClient(response: FakeResponse, ...later: FakeResponse[]) {
   const client = {
     from: (table: string) => {
       calls.push(["from", table]);
+      return builder;
+    },
+    rpc: (name: string, args: unknown) => {
+      calls.push(["rpc", name, args]);
       return builder;
     },
   };
@@ -389,13 +395,13 @@ describe("updateAbsence", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("answers request_pending for the code PT409, without logging it", async () => {
+  it("answers request_locked for the code PT409, without logging it", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { client } = fakeClient(refusal("PT409"));
 
     await expect(updateAbsence(client, ABSENCE_ID, input)).resolves.toStrictEqual({
       ok: false,
-      error: "request_pending",
+      error: "request_locked",
     });
     expect(log).not.toHaveBeenCalled();
   });
@@ -406,6 +412,89 @@ describe("updateAbsence", () => {
 
     await expect(updateAbsence(client, ABSENCE_ID, input)).resolves.toStrictEqual({ ok: false, error: "failed" });
     expect(log).toHaveBeenCalledWith(`absences update failed: ${code} refused`);
+  });
+});
+
+describe("deleteAbsence", () => {
+  const refusal = (code: string) => ({ data: null, error: { code, message: "refused", details: "", hint: "" } });
+
+  it("removes the row with the id and is ok when it comes back", async () => {
+    const { client, calls } = fakeClient({ data: [{ id: ABSENCE_ID }] });
+
+    await expect(deleteAbsence(client, ABSENCE_ID)).resolves.toStrictEqual({ ok: true });
+    expect(calls).toStrictEqual([["from", "absences"], ["delete"], ["eq", "id", ABSENCE_ID], ["select", "id"]]);
+  });
+
+  it("is not_found when no row was removed", async () => {
+    const { client } = fakeClient({ data: [] });
+
+    await expect(deleteAbsence(client, ABSENCE_ID)).resolves.toStrictEqual({ ok: false, error: "not_found" });
+  });
+
+  it("answers request_locked for the code PT409, without logging it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient(refusal("PT409"));
+
+    await expect(deleteAbsence(client, ABSENCE_ID)).resolves.toStrictEqual({ ok: false, error: "request_locked" });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each(["42501", "PT404", "XX000"])("answers failed for the code %s and logs it", async (code) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient(refusal(code));
+
+    await expect(deleteAbsence(client, ABSENCE_ID)).resolves.toStrictEqual({ ok: false, error: "failed" });
+    expect(log).toHaveBeenCalledWith(`absences delete failed: ${code} refused`);
+  });
+
+  it("asks the database nothing for an id that is not a UUID", async () => {
+    const { client, calls } = fakeClient({ data: [] });
+
+    await expect(deleteAbsence(client, "a-1")).resolves.toStrictEqual({ ok: false, error: "not_found" });
+    expect(calls).toStrictEqual([]);
+  });
+});
+
+describe("decideLeaveRequest", () => {
+  const refusal = (code: string) => ({ data: null, error: { code, message: "refused", details: "", hint: "" } });
+
+  it.each(["approved", "rejected"] as const)("calls the function with the id and %s", async (decision) => {
+    const { client, calls } = fakeClient({ data: null });
+
+    await expect(decideLeaveRequest(client, ABSENCE_ID, decision)).resolves.toStrictEqual({ ok: true });
+    expect(calls).toStrictEqual([["rpc", "decide_leave_request", { p_absence_id: ABSENCE_ID, p_decision: decision }]]);
+  });
+
+  it.each([
+    { code: "PT404", error: "not_found" },
+    { code: "PT409", error: "already_decided" },
+  ])("answers $error for the code $code, without logging it", async ({ code, error }) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient(refusal(code));
+
+    await expect(decideLeaveRequest(client, ABSENCE_ID, "approved")).resolves.toStrictEqual({ ok: false, error });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each(["42501", "PT422", "XX000"])("answers failed for the code %s and logs it", async (code) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { client } = fakeClient(refusal(code));
+
+    await expect(decideLeaveRequest(client, ABSENCE_ID, "rejected")).resolves.toStrictEqual({
+      ok: false,
+      error: "failed",
+    });
+    expect(log).toHaveBeenCalledWith(`absences decide failed: ${code} refused`);
+  });
+
+  it("is not_found for an id that is not a UUID, and asks the database nothing", async () => {
+    const { client, calls } = fakeClient({ data: null });
+
+    await expect(decideLeaveRequest(client, "a-1", "approved")).resolves.toStrictEqual({
+      ok: false,
+      error: "not_found",
+    });
+    expect(calls).toStrictEqual([]);
   });
 });
 

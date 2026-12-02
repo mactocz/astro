@@ -11,6 +11,7 @@ import type {
   AbsenceReporter,
   AbsenceStatus,
   AbsenceType,
+  LeaveDecision,
 } from "@/types";
 
 // The absences of employees (S-07): the entry rules shared by the form and the API route, and the date helpers the live rules
@@ -107,12 +108,27 @@ export function absenceStatusRank(status: AbsenceStatus): number {
 export const PENDING_REQUEST = { type: "vacation", status: "requested" } as const;
 
 /**
- * True for a leave request (S-14): a vacation with the status `requested`, which waits for the decision of the
- * planner. It is the one meaning of the word, the same as in the database; a requested absence of another type is not
- * a request.
+ * True for a leave request that waits (S-14): a vacation with the status `requested`, which waits for the decision of
+ * the planner. The same meaning as in the database; a requested absence of another type is not a request.
  */
 export function isPendingVacationRequest({ type, status }: Pick<Absence, "type" | "status">): boolean {
   return type === PENDING_REQUEST.type && status === PENDING_REQUEST.status;
+}
+
+/**
+ * True for a leave request, one that waits or one that was decided (S-15): a vacation that waits or that the employee
+ * entered. A leave the planner entered is no request. The same meaning as in the database, where the planner neither
+ * changes the type or the days of such a row nor removes it.
+ */
+export function isLeaveRequest({ type, status, reportedBy }: Pick<Absence, "type" | "status" | "reportedBy">): boolean {
+  return type === PENDING_REQUEST.type && (status === PENDING_REQUEST.status || reportedBy === "employee");
+}
+
+const LEAVE_DECISIONS: readonly LeaveDecision[] = ["approved", "rejected"];
+
+/** The value itself when it is a decision about a leave request, `approved` or `rejected`, otherwise undefined. */
+export function parseLeaveDecision(raw: unknown): LeaveDecision | undefined {
+  return LEAVE_DECISIONS.find((decision) => decision === raw);
 }
 
 /**
