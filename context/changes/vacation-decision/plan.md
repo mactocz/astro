@@ -23,7 +23,7 @@ Dwie definicje obowiązują w całym planie:
 
 ## Desired End State
 
-- Na `/absences/<id>` czekającego wniosku planista widzi kolidujące zmiany tej osoby w szkicach i zatwierdzonych grafikach, z obsadą po jej zdjęciu, oraz przyciski „Zaakceptuj” i „Odrzuć” z potwierdzeniem.
+- Na `/absences/<id>` czekającego wniosku planista widzi kolidujące zmiany tej osoby w szkicach i zatwierdzonych grafikach, z obsadą po jej zdjęciu (bez innych osób z zatwierdzoną nieobecnością w czasie zmiany), oraz przyciski „Zaakceptuj” i „Odrzuć” z potwierdzeniem.
 - Akceptacja zostawia przypisania w grafikach: szkic dostaje krytyczne naruszenie, zatwierdzony grafik poprawia się nową wersją.
 - Decyzja jest ostateczna i działa też dla minionych dni. Wniosku (czekającego i rozstrzygniętego) planista nie zmieni i nie usunie, także z pominięciem aplikacji.
 - Pracownik widzi „Status: Zatwierdzona” albo „Status: Odrzucona”; czekający wniosek nadal może wycofać.
@@ -40,7 +40,9 @@ Weryfikacja: `npm test`, `npm run lint`, `npx astro check`, `npm run build`, `np
 - Klucz service-role (sprzątanie smoke, kaskada z `employees`) nie ma roli planisty, więc warunek `public.is_planner()` w wyzwalaczu go nie dotyka.
 - `schedule_assignments` wiąże się z `schedule_staffing` złożonym kluczem obcym (`20261124152716_schedule_assignments.sql:19-22`), więc obsadę i przypisania wielu grafików da się odczytać jednym zapytaniem z zagnieżdżeniem. Do potwierdzenia na lokalnym stacku krokiem smoke.
 - Wersje jednej serii mają ten sam `start_date`, a widok `schedule_summaries` liczy `superseded` (`20261129120000_schedule_versions.sql`).
+- `schedule_approval_shifts` ma klucz obcy bezpośrednio do `schedules` (`20261127084657_schedule_approval.sql:99`), więc zagnieżdża się pod grafikiem, nie pod `schedule_approvals`.
 - Kolizję liczy się tak jak reguła `absence`: `shiftInterval` (`src/lib/services/work-hours.ts`), `absenceInterval` i `rangesOverlap` (`src/lib/services/absence.ts:220-237`).
+- `listAbsencesOverlapping` (`src/lib/absences.ts:173-185`) daje nieobecności wszystkich osób z kontrolą kompletności odczytu, więc nadaje się do sprawdzenia, kto jeszcze jest nieobecny.
 - `approve_schedule` porównuje nieobecności razem ze statusem (`20261127084657_schedule_approval.sql:403-425`), więc otwarty grafik po decyzji dostanie `schedule_changed`. Nic nie trzeba zmieniać.
 
 ## What We're NOT Doing
@@ -56,7 +58,7 @@ Weryfikacja: `npm test`, `npm run lint`, `npx astro check`, `npm run build`, `np
 
 ## Implementation Approach
 
-Od bazy na zewnątrz, jak w S-14. Status zapisuje jedna funkcja SQL `decide_leave_request`, która zna tylko przejście „Wnioskowana” → „Zatwierdzona” lub „Odrzucona”; żadna sesja nadal nie ma grantu na `status`. Dwa wyzwalacze trzymają wniosek przed zmianą i usunięciem przez planistę. Wpływ na grafik to czysta funkcja nad jednym odczytem grafików z okna wniosku, liczona tylko na stronie wniosku, bez silnika reguł. Dopisek u pracownika to ten sam rachunek kolizji nad jego własnymi nieobecnościami.
+Od bazy na zewnątrz, jak w S-14. Status zapisuje jedna funkcja SQL `decide_leave_request`, która zna tylko przejście „Wnioskowana” → „Zatwierdzona” lub „Odrzucona”; żadna sesja nadal nie ma grantu na `status`. Dwa wyzwalacze trzymają wniosek przed zmianą i usunięciem przez planistę. Wpływ na grafik to czysta funkcja nad grafikami z okna wniosku, w których ta osoba ma zmiany, liczona tylko na stronie wniosku, bez silnika reguł. Dopisek u pracownika to ten sam rachunek kolizji nad jego własnymi nieobecnościami.
 
 Fazy 1 i 2 razem spełniają FR-007. Gdyby zabrakło czasu przed 2026-12-06, odciąć można tylko fazę 3.
 
@@ -82,7 +84,7 @@ Planista dostaje w bazie i w API jedyną drogę decyzji, a wniosek przestaje by�
 
 **Contract**:
 
-- Funkcja `public.decide_leave_request(p_absence_id uuid, p_decision text) returns void`, `security definer`, `set search_path = ''`, `execute` tylko dla `authenticated`. Kolejność odmów: `42501` nie planista (pierwsza instrukcja); `PT422` decyzja inna niż `approved` / `rejected`; wiersz czytany `for update`; `PT404` brak wiersza; `PT409` to nie jest czekający wniosek. Potem zmienia wyłącznie `status`. Komunikaty zaczynają się od `decide_leave_request:`.
+- Funkcja `public.decide_leave_request(p_absence_id uuid, p_decision text) returns void`, `security definer`, `set search_path = ''`, `execute` tylko dla `authenticated`. Kolejność odmów: `42501` nie planista (pierwsza instrukcja); `PT422` decyzja `NULL` albo inna niż `approved` / `rejected` (samo `not in` przepuściłoby `NULL`); wiersz czytany `for update`; `PT404` brak wiersza; `PT409` to nie jest czekający wniosek. Potem zmienia wyłącznie `status`. Komunikaty zaczynają się od `decide_leave_request:`.
 - Wyzwalacz i funkcja `absences_keep_pending_requests` usunięte. Nowa funkcja `public.absences_keep_leave_requests()` (`security invoker`) rzuca `PT409` z komunikatem `absences: a leave request cannot be changed or removed`.
 - Dwa wyzwalacze `before update` i `before delete` na `absences`, oba z warunkiem: `public.is_planner()` i stary wiersz jest wnioskiem urlopowym (`old.type = 'vacation' and (old.status = 'requested' or old.reported_by = 'employee')`). Wyzwalacz zmiany działa tylko, gdy różni się któreś z `type`, `start_date`, `end_date`, więc sama zmiana statusu i zapis bez zmian przechodzą.
 - Polityki, granty i kolumny bez zmian. Komentarz w stylu istniejących migracji.
@@ -110,7 +112,7 @@ Planista dostaje w bazie i w API jedyną drogę decyzji, a wniosek przestaje by�
 **Contract**:
 
 - `POST /api/absences/[id]/decision`, ciało `{ decision: "approved" | "rejected" }`: 200 `{ ok: true }`, 415 lub 400 złe ciało, 422 `invalid_body`, 404 `not_found`, 409 `already_decided`, 503 `not_configured`, 500 `failed`; wszystkie z `no-store`, `prerender = false`.
-- `PUT` i `DELETE /api/absences/[id]` odpowiadają 409 `{ error: "request_locked" }` dla wniosku. `DELETE` nadal odpowiada 200 dla wiersza, którego nie ma.
+- `PUT /api/absences/[id]`, który zmieniłby rodzaj lub dni wniosku, oraz `DELETE` wniosku odpowiadają 409 `{ error: "request_locked" }`; zapis bez zmian odpowiada 200 jak dziś. Odmawia baza, trasa nie sprawdza tego sama. `DELETE` nadal odpowiada 200 dla wiersza, którego nie ma.
 - Hooki przy 409 `request_locked`: „To jest wniosek o urlop i nie można go zmienić. Odśwież stronę.” oraz „To jest wniosek o urlop i nie można go usunąć. Odśwież stronę.”
 - `access.ts` bez zmian (domyślna odmowa); przypadek nowej ścieżki w `access.test.ts`.
 
@@ -122,11 +124,11 @@ Planista dostaje w bazie i w API jedyną drogę decyzji, a wniosek przestaje by�
 
 **Contract**:
 
-- Funkcja przez RPC: planista akceptuje i odrzuca (wiersz zachowuje `reported_by = employee`); druga decyzja 409 / `PT409`; nieznane id 404 / `PT404`; inna decyzja 422 / `PT422`; decyzja o wpisie planisty i o czekającym L4 z klucza service-role 409; pracownik i konto bez roli 403 / `42501`; anonim odmowa. Po każdej odmowie wiersz bez zmian.
+- Funkcja przez RPC: planista akceptuje i odrzuca (wiersz zachowuje `reported_by = employee`); druga decyzja 409 / `PT409`; nieznane id 404 / `PT404`; inna decyzja i `NULL` 422 / `PT422`; decyzja o wpisie planisty i o czekającym L4 z klucza service-role 409; pracownik i konto bez roli 403 / `42501`; anonim odmowa. Po każdej odmowie wiersz bez zmian.
 - Planista nie zmienia rodzaju ani dni i nie usuwa wniosku czekającego, zaakceptowanego i odrzuconego (409 / `PT409`); zapis bez zmian przechodzi; własny urlop planisty nadal da się zmienić i usunąć. Kroki `:8189-8193` i `:8559-8563` dostają nowy komunikat i odmowę.
 - Dotychczasowe asercje 42501 na zapis `status` przechodzą bez zmian.
 - Po akceptacji limit wniosków zwalnia miejsce, a pracownik nie usunie wiersza.
-- Trasy: macierz bramki (`deniedAbsenceCalls`) z nową ścieżką; odpowiedzi trasy decyzji; `PUT` i `DELETE` wniosku 409 `request_locked`. W `plannerRequestSteps` usunięcie (`:9590-9615`) zastępuje decyzja przez API: licznik maleje o jeden, a pracownik widzi kartę „Status: Zatwierdzona” bez „Usuń”.
+- Trasy: macierz bramki (`deniedAbsenceCalls`) z nową ścieżką; odpowiedzi trasy decyzji; `PUT` zmieniający wniosek i `DELETE` wniosku 409 `request_locked`. W `plannerRequestSteps` usunięcie (`:9590-9615`) zastępuje decyzja przez API: licznik maleje o jeden, a pracownik widzi kartę „Status: Zatwierdzona” bez „Usuń”.
 - Każdy blok sprząta swoje wnioski kluczem service-role.
 
 ### Success Criteria:
@@ -165,10 +167,12 @@ Planista widzi, co urlop zrobi z grafikami, i decyduje na tej samej stronie.
 
 - Okno odczytu: grafiki ze `start_date` od `startDate - 7` do `endDate` wniosku (zmiana nocna ostatniego dnia wcześniejszego grafiku może wejść w pierwszy dzień urlopu).
 - Wynik: lista grafików (id, `startDate`, etykieta, status, wersja), każdy z kolidującymi zmianami (dzień rozpoczęcia, nazwa, godziny, czy kończy się następnego dnia, wymagana obsada, obsada po zdjęciu tej osoby). Grafik bez kolidującej zmiany nie wchodzi do wyniku.
+- Wynik podaje też liczbę kolidujących zmian jako liczbę różnych par dzień + zmiana, więc ta sama zmiana z obowiązującej wersji i ze szkicu nowej liczy się raz.
 - Kolizja jak w regule `absence`: wspólna chwila zmiany i całych dni urlopu; zmiana kończąca się o 00:00 w pierwszym dniu urlopu nie koliduje.
 - Godziny i nazwy: zatwierdzony grafik z migawki zatwierdzenia, szkic ze słownika. Zastąpione wersje nie wchodzą; szkic nowej wersji i obowiązująca wersja wchodzą oba. Zmiana bez godzin w migawce jest pomijana.
 - Minione grafiki z okna wchodzą (decyzja może dotyczyć minionych dni).
-- Opis obsady: „po zdjęciu tej osoby: 1 z 2, brakuje 1”, „2 z 2, komplet”, „3 z 2, nadmiar 1” po tym samym początku.
+- Obsada po zdjęciu: przypisani w komórce bez tej osoby i bez osób, których zatwierdzona nieobecność (każdego rodzaju) nakłada się na tę zmianę. Czekające wnioski innych osób nie są odejmowane. Funkcja dostaje te nieobecności jako wejście.
+- Opis obsady: „po zdjęciu tej osoby: 1 z 2, brakuje 1”, „2 z 2, komplet”, „3 z 2, nadmiar 1” po tym samym początku; gdy odjęto też innych, na końcu „(nieobecne także: N)”.
 - Uwaga o terminie (dzień w Warszawie): „Dni tego wniosku już minęły.” gdy `endDate < dziś`; „Część dni tego wniosku już minęła.” gdy tylko `startDate < dziś`.
 - Porządek: grafiki po `startDate`, potem id; zmiany po dniu, godzinie rozpoczęcia, id zmiany. Test `expectDeterministic`, noce na obu krawędziach, daty przy granicy 2020 i 2099.
 
@@ -176,9 +180,16 @@ Planista widzi, co urlop zrobi z grafikami, i decyduje na tej samej stronie.
 
 **File**: `src/lib/vacation-impact.ts`, `src/lib/vacation-impact.test.ts` (nowe)
 
-**Intent**: Jeden moduł czyta dane podglądu na sesji planisty w dwóch zapytaniach.
+**Intent**: Jeden moduł czyta dane podglądu na sesji planisty, zaczynając od zmian tej osoby.
 
-**Contract**: Najpierw `schedule_summaries` z okna, bez `superseded`, po `start_date`, najwyżej 30 (`IMPACT_SCHEDULES_LIMIT`) i jeden ponad, żeby wykryć obcięcie. Potem jednym zapytaniem dla tych id: `schedule_staffing` z `shifts` i `schedule_assignments` oraz `schedule_approval_shifts`. Rzuca przy błędzie i gdy druga odpowiedź ma mniej grafików niż pytano. Bez grafików w oknie drugie zapytanie nie idzie.
+**Contract**:
+
+1. Przypisania tej osoby (`schedule_assignments` po `employee_id`) w grafikach z okna dat, filtrowane przez `schedule_staffing` → `schedules.start_date`, z dokładną liczbą i `assertExactCount`. Bez przypisań dalsze zapytania nie idą. Filtr po zagnieżdżonej kolumnie potwierdza smoke.
+2. `schedule_summaries` tylko dla tych grafików, bez `superseded`, w porządku (`start_date`, `id`), najwyżej 30 (`IMPACT_SCHEDULES_LIMIT`) i jeden ponad, żeby wykryć obcięcie.
+3. Jednym zapytaniem dla tych id: `schedule_staffing` z `shifts` i `schedule_assignments` oraz `schedule_approval_shifts`. Rzuca, gdy brakuje grafiku albo któregoś z przypisań z kroku 1 (dla zachowanych grafików).
+4. `listAbsencesOverlapping` od dnia przed wnioskiem do dnia po nim (tak daleko sięgają kolidujące zmiany); liczą się tylko zatwierdzone.
+
+Każdy błąd i niepełny odczyt rzuca, więc strona pokazuje, że wpływu nie udało się sprawdzić.
 
 #### 3. Strona wniosku i decyzja
 
@@ -192,7 +203,7 @@ Planista widzi, co urlop zrobi z grafikami, i decyduje na tej samej stronie.
 - Czekający: „Wniosku nie można edytować ani usunąć: możesz go zaakceptować albo odrzucić.”, uwaga o terminie. Rozstrzygnięty: „Wniosek jest rozpatrzony: nie można go zmienić ani usunąć.”
 - Sekcja „Wpływ na grafik” (`data-impact`, renderowana na serwerze) dla czekającego i zaakceptowanego, nie dla odrzuconego: grupy po grafikach z linkiem do `/schedules/<id>/assign`, okresem, „Szkic” lub „Zatwierdzony” i numerem wersji powyżej 1. Gdy jest zatwierdzony grafik: „W zatwierdzonym grafiku zmiana zostaje, dopóki nie zatwierdzisz nowej wersji.” Bez kolizji: „Ta osoba nie ma zmian w dniach wniosku w szkicach ani w zatwierdzonych grafikach.” Po obcięciu: „Nie sprawdzono wszystkich grafików: pokazano pierwsze 30.” Po błędzie: „Nie udało się sprawdzić wpływu na grafik. Odśwież stronę, aby zaakceptować wniosek.” (błąd idzie też do logu).
 - Wyspa decyzji tylko dla czekającego: „Zaakceptuj” i „Odrzuć”, każdy z potwierdzeniem w dwóch krokach według wzorca `DeleteAbsenceButton` (fokus na „Anuluj”, powrót fokusu, `aria-disabled` w locie).
-- Pytanie akceptacji: „Zaakceptować wniosek: <osoba, rodzaj, dni>? Kolidujące zmiany: N. Przypisania zostają w grafikach. Decyzji nie można cofnąć, a wniosku nie będzie można zmienić ani usunąć.” Po obcięciu dochodzi „Nie sprawdzono wszystkich grafików.” Pytanie odrzucenia: „Odrzucić wniosek: …? Decyzji nie można cofnąć, a wniosku nie będzie można zmienić ani usunąć.” Przyciski „Tak, zaakceptuj”, „Tak, odrzuć”, „Anuluj”.
+- Pytanie akceptacji: „Zaakceptować wniosek: <osoba, rodzaj, dni>? Kolidujące zmiany: N. Przypisania zostają w grafikach. Decyzji nie można cofnąć, a wniosku nie będzie można zmienić ani usunąć.” N to liczba z reguły wpływu (różne pary dzień + zmiana), nie liczba wierszy listy. Po obcięciu dochodzi „Nie sprawdzono wszystkich grafików.” Pytanie odrzucenia: „Odrzucić wniosek: …? Decyzji nie można cofnąć, a wniosku nie będzie można zmienić ani usunąć.” Przyciski „Tak, zaakceptuj”, „Tak, odrzuć”, „Anuluj”.
 - „Zaakceptuj” jest nieaktywne, gdy wpływu nie udało się sprawdzić (obcięcie go nie wyłącza); „Odrzuć” działa zawsze.
 - Po 200 strona ładuje się ponownie. 409: „Ten wniosek jest już rozpatrzony. Odśwież stronę.” 404: „Tego wniosku już nie ma: pracownik mógł go wycofać. Odśwież stronę.” Inne i brak odpowiedzi: „Nie udało się zapisać decyzji. Odśwież stronę i sprawdź status.”
 - `Cache-Control: no-store` zostaje; adres e-mail nie trafia na stronę.
@@ -207,7 +218,7 @@ Planista widzi, co urlop zrobi z grafikami, i decyduje na tej samej stronie.
 
 - Link wiersza to „Podgląd” dla każdego wniosku (`isLeaveRequest`), „Edytuj” dla pozostałych. Widok `?requests=1`, licznik i sprawdzanie kolizji bez zmian (zaakceptowany urlop obejmuje je sam).
 - Opis karty „Nieobecności”: „Urlopy, zwolnienia lekarskie (L4), inne nieobecności i wnioski o urlop osób z zespołu. Wpisy poprawiaj i usuwaj, wnioski rozpatruj.”
-- Smoke: `showsRequestPage` w nowym brzmieniu; fikstura z grafikiem szkicowym i zatwierdzonym, w której podgląd pokazuje dokładne zmiany i obsadę, a nie pokazuje grafiku, gdzie osoba jest tylko na liście; strony zaakceptowanego i odrzuconego; po akceptacji szkic ma krytyczne naruszenie `absence`.
+- Smoke: `showsRequestPage` w nowym brzmieniu; fikstura z grafikiem szkicowym i zatwierdzonym, w której podgląd pokazuje dokładne zmiany i obsadę (także z inną osobą z tej samej komórki, która ma zatwierdzoną nieobecność), a nie pokazuje grafiku, gdzie osoba jest tylko na liście; strony zaakceptowanego i odrzuconego; po akceptacji szkic ma krytyczne naruszenie `absence`.
 
 ### Success Criteria:
 
@@ -238,14 +249,14 @@ Pracownik widzi przy zmianie, że wypada w czasie jego zatwierdzonej nieobecnoś
 
 #### 1. Reguła i strona
 
-**File**: `src/lib/services/my-schedule.ts`, `src/lib/services/my-schedule.test.ts`, `src/types.ts`, `src/pages/my-schedule.astro`
+**File**: `src/lib/services/my-schedule.ts`, `src/lib/services/my-schedule.test.ts`, `src/lib/services/absence.ts`, `src/types.ts`, `src/pages/my-schedule.astro`
 
 **Intent**: Policzyć kolizję zmiany z własnymi nieobecnościami i opisać ją słowami pod zmianą.
 
 **Contract**:
 
 - `buildMyWeeks` przyjmuje opcjonalnie nieobecności pracownika; `MyScheduleShift` dostaje rodzaj kolidującej nieobecności albo `null`.
-- Liczy się tylko zatwierdzona nieobecność (`isAbsenceConfirmed`), każdego rodzaju i od każdego autora; kolizja jak w regule `absence`. Przy kilku wygrywa ta, która zaczyna się wcześniej, potem dłuższa, potem po rodzaju. Zmiana bez godzin nie ma dopisku.
+- Liczy się tylko zatwierdzona nieobecność (`isAbsenceConfirmed`), każdego rodzaju i od każdego autora; kolizja jak w regule `absence`. Przy kilku wygrywa najsilniejsza według `compareStrength` z `src/lib/services/absence.ts` (wyeksportowany, bez drugiej kopii kolejności). Zmiana bez godzin nie ma dopisku.
 - Dopisek (`data-shift-absence`): „W tym czasie masz zatwierdzoną nieobecność: urlop.” (rodzaj małą literą, „L4” zostaje). Tekst, nie sam kolor. Suma godzin i dni bez zmian.
 - Strona czyta nieobecności powiązanego pracownika (`listAbsencesPage` z `employeeId` i `endingFrom` równym początkowi odczytu grafików), w obu widokach. Planista i konto bez powiązania: bez odczytu.
 - Gdy odczyt się nie uda albo jest obcięty, grafik się pokazuje z uwagą „Nie udało się sprawdzić Twoich nieobecności.”
@@ -327,7 +338,7 @@ Zapisać nowe zasady i wydać zmianę na produkcję.
 
 - Definicja wniosku i parsowanie decyzji (`absence.test.ts`).
 - Moduł danych (`absences.test.ts`): kody funkcji decyzji, `request_locked` przy zmianie i usunięciu.
-- Wpływ na grafik (`vacation-impact.test.ts`): noce na krawędziach, migawka a słownik, obsada, porządek, uwaga o terminie; odczyt: obcięcie i niepełna odpowiedź.
+- Wpływ na grafik (`vacation-impact.test.ts`): noce na krawędziach, migawka a słownik, obsada (także bez innych nieobecnych), porządek, uwaga o terminie; odczyt: brak przypisań, obcięcie, niepełna odpowiedź i brakujące przypisanie.
 - Dopisek (`my-schedule.test.ts`): statusy, rodzaje, noce, wybór jednej z kilku nieobecności.
 
 ### Integration Tests:
@@ -345,7 +356,7 @@ Zapisać nowe zasady i wydać zmianę na produkcję.
 
 ## Performance Considerations
 
-Mediana CPU na produkcji to 9,66 ms przy limicie 10 ms planu Workers Free, p99 38,33 ms (`context/deployment/deploy-plan.md`). Dlatego podgląd liczy się tylko na stronie jednego wniosku, bez silnika reguł, a `/absences` i `/planner` nie dostają nowych odczytów. Strona wniosku robi najwyżej dwa dodatkowe zapytania (razem około 5 z 50 podzapytań), `/my-schedule` jedno.
+Mediana CPU na produkcji to 9,66 ms przy limicie 10 ms planu Workers Free, p99 38,33 ms (`context/deployment/deploy-plan.md`). Dlatego podgląd liczy się tylko na stronie jednego wniosku, bez silnika reguł, a `/absences` i `/planner` nie dostają nowych odczytów. Strona wniosku robi najwyżej cztery dodatkowe zapytania (razem około 7 z 50 podzapytań) i czyta w całości tylko grafiki, w których ta osoba ma zmiany; `/my-schedule` jedno.
 
 ## Migration Notes
 

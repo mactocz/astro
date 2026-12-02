@@ -12,13 +12,14 @@ Pracownik składa wniosek (S-14), a reguły, norma i zatwierdzanie już rozumiej
 
 ## Desired End State
 
-Na stronie wniosku planista widzi kolidujące zmiany (szkice i zatwierdzone grafiki) z obsadą po zdjęciu tej osoby i klika „Zaakceptuj” lub „Odrzuć”. Wynik jest ostateczny i widoczny dla pracownika, a wniosku nie da się już zmienić ani usunąć. „Mój grafik” oznacza zmianę, która wypada w czasie zatwierdzonej nieobecności.
+Na stronie wniosku planista widzi kolidujące zmiany (szkice i zatwierdzone grafiki) z obsadą po zdjęciu tej osoby i innych nieobecnych, i klika „Zaakceptuj” lub „Odrzuć”. Wynik jest ostateczny i widoczny dla pracownika, a wniosku nie da się już zmienić ani usunąć. „Mój grafik” oznacza zmianę, która wypada w czasie zatwierdzonej nieobecności.
 
 ## Key Decisions Made
 
 | Decision                     | Choice                                                                | Why (1 sentence)                                                |
 | ---------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------- |
 | Wpływ na grafik              | Kolidujące zmiany w szkicach i zatwierdzonych, z obsadą po zdjęciu    | Widać kolizję i dziurę w obsadzie bez uruchamiania reguł.       |
+| Inni nieobecni w obsadzie    | Zatwierdzona nieobecność innej osoby też ją zdejmuje                  | „Komplet” nie może znaczyć osoby, która nie przyjdzie.          |
 | Akceptacja przy kolizjach    | Wolno po potwierdzeniu, przypisania zostają                           | Nic nie znika z grafiku bez wiedzy planisty.                    |
 | Zmiana decyzji               | Niemożliwa                                                            | Pracownik nie zobaczy odwróconego statusu.                      |
 | Usuwanie wniosku             | Żadnego: ani czekającego, ani rozstrzygniętego                        | Pełna historia wniosków po obu stronach.                        |
@@ -38,7 +39,7 @@ Na stronie wniosku planista widzi kolidujące zmiany (szkice i zatwierdzone graf
 
 ## Architecture / Approach
 
-Baza trzyma granice: funkcja `security definer` robi jedyne przejście statusu, dwa wyzwalacze blokują planiście zmianę i usunięcie wniosku. Wpływ to czysta funkcja nad dwoma zapytaniami o grafiki z okna wniosku, liczona tylko na stronie wniosku. Dopisek u pracownika liczy kolizję tak samo jak reguła `absence`.
+Baza trzyma granice: funkcja `security definer` robi jedyne przejście statusu, dwa wyzwalacze blokują planiście zmianę i usunięcie wniosku. Wpływ to czysta funkcja nad grafikami z okna wniosku, w których osoba ma zmiany (czytanie zaczyna się od jej przypisań), liczona tylko na stronie wniosku. Dopisek u pracownika liczy kolizję tak samo jak reguła `absence`.
 
 ## Phases at a Glance
 
@@ -58,7 +59,7 @@ Baza trzyma granice: funkcja `security definer` robi jedyne przejście statusu, 
 - Zaakceptowany urlop zostaje krytyczną kolizją: gdy pracownik wróci wcześniej, grafiku z jego zmianą w te dni nie da się zatwierdzić.
 - Odrzucone wpisy zostają na zawsze i mogą z czasem zapełnić listę nieobecności (limit 500).
 - Po decyzji przy tym samym wpisie nie widać, kto i kiedy zdecydował.
-- Podgląd to stan z chwili otwarcia strony i obejmuje najwyżej 30 grafików z okna; po obcięciu akceptacja nadal działa, z jawną uwagą.
+- Podgląd to stan z chwili otwarcia strony i obejmuje najwyżej 30 grafików, w których osoba ma zmiany w oknie; po obcięciu akceptacja nadal działa, z jawną uwagą.
 - Mediana CPU jest tuż pod limitem (9,66 z 10 ms); nowych stron nie zmierzymy przed wdrożeniem.
 - Wniosek, który planista obszedł wcześniej własnym wpisem urlopu, po akceptacji da dwa nakładające się wpisy (reguły to znoszą).
 

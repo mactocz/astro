@@ -1,7 +1,7 @@
 ---
 change_id: vacation-decision
 title: Vacation decision
-status: planned
+status: plan_reviewed
 created: 2026-12-02
 updated: 2026-12-02
 archived_at: null
