@@ -103,13 +103,16 @@ export function absenceStatusRank(status: AbsenceStatus): number {
   return EFFECT_RANKS[STATUS_EFFECTS[status]];
 }
 
+/** The type and the status of a leave request that waits: what is judged below and what the data module filters by. */
+export const PENDING_REQUEST = { type: "vacation", status: "requested" } as const;
+
 /**
  * True for a leave request (S-14): a vacation with the status `requested`, which waits for the decision of the
  * planner. It is the one meaning of the word, the same as in the database; a requested absence of another type is not
  * a request.
  */
 export function isPendingVacationRequest({ type, status }: Pick<Absence, "type" | "status">): boolean {
-  return type === "vacation" && status === "requested";
+  return type === PENDING_REQUEST.type && status === PENDING_REQUEST.status;
 }
 
 /**

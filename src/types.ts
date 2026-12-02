@@ -195,9 +195,10 @@ export type AbsenceFieldErrors = Partial<Record<AbsenceField, string>>;
 
 /**
  * What an employee may enter themselves: a sick leave or another absence, which work at once, and a vacation, which is a
- * leave request (S-14) that waits for the decision of the planner.
+ * leave request (S-14) that waits for the decision of the planner. The types are named one by one, so that a type added
+ * to `AbsenceType` is not offered to employees by itself.
  */
-export type OwnAbsenceType = AbsenceType;
+export type OwnAbsenceType = Extract<AbsenceType, "sick_leave" | "other" | "vacation">;
 
 /**
  * What an employee enters to report an absence or to ask for leave. The person is not part of it: it is the one the session

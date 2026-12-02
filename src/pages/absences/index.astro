@@ -42,8 +42,8 @@ const endingFrom = requestsOnly || showAll ? undefined : addDays(today, -365);
 // must not pass for no request. The view of the requests lists them, so it counts nothing.
 const countRequests = () =>
   countPendingRequests(supabase).catch((error: unknown) => {
-    // The data module logs a database error, but not an answer without a count.
-    // eslint-disable-next-line no-console -- the only trace of the failure, visible in `wrangler tail`
+    // The only trace of an answer without a count; a database error is logged by the data module too, so it shows twice.
+    // eslint-disable-next-line no-console -- the trace of the failure, visible in `wrangler tail`
     console.error(`absences request count failed: ${error instanceof Error ? error.message : "unknown error"}`);
     return null;
   });

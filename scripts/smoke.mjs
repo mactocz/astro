@@ -8160,6 +8160,16 @@ const farRequestBodies = (count) =>
   Array.from({ length: count }, (_, index) => reportBody("vacation", `2091-09-${String(index + 1).padStart(2, "0")}`));
 const sickBesideRequestsBody = () => reportBody("sick_leave", "2091-10-01");
 const requestBesideReportsBody = () => reportBody("vacation", "2091-09-21");
+// Block 9: what the removal and the two limits keep apart besides. A request on another person's row and an absence of
+// the employee that is requested but no vacation can only be written by the service role, as can a rejected leave.
+const othersRequestBody = () => reportBody("vacation", "2091-08-03", "2091-08-07", noRoleEmployeeId);
+const rejectedLeaveBody = () => ({
+  ...asReport(reportBody("vacation", "2091-07-20", "2091-07-24")),
+  status: "rejected",
+});
+const mixedVacationBody = () => reportBody("vacation", "2091-12-08");
+const mixedOtherBody = () => reportBody("other", "2091-12-09");
+const requestedOtherBody = () => ({ ...asReport(reportBody("other", "2091-12-20")), status: "requested" });
 // Block 8: the planner and a request.
 const pendingDays = { type: "vacation", start_date: "2091-11-05", end_date: "2091-11-07" };
 const pendingRequestBody = () => reportBody(pendingDays.type, pendingDays.start_date, pendingDays.end_date);
@@ -8564,6 +8574,82 @@ const employeeReportDatabaseSteps = [
       () => [storedAbsence(reportIds.plannerLeave, plannerLeaveBody())],
       "exactly the vacation that was removed",
     ),
+  ),
+
+  // An employee removes no request of another person. The read policy hides that row from them as well, so this step
+  // shows what they get, not which of the two policies stops them.
+  serviceRoleInsertsAbsences(
+    "writes a leave request on the row of the account without a role",
+    () => [asRequest(othersRequestBody())],
+    keepReportIds("othersRequest"),
+    "that request",
+  ),
+  employeeDeletesReport("of another person's leave request removes no row", () => reportIds.othersRequest, rowsHidden),
+  serviceRoleRemovesAbsences(
+    "the leave request of the other person, which is still there",
+    () => `?id=eq.${reportIds.othersRequest}`,
+    isAbsences(() => [storedAbsence(reportIds.othersRequest, asRequest(othersRequestBody()))]),
+  ),
+  // A rejected leave stays like an approved one.
+  serviceRoleInsertsAbsences(
+    "writes a rejected leave of a far week that the employee asked for",
+    () => [rejectedLeaveBody()],
+    keepReportIds("rejected"),
+    "the rejected leave",
+  ),
+  employeeDeletesReport("of its own leave that was rejected removes no row", () => reportIds.rejected, rowsHidden),
+  serviceRoleRemovesAbsences(
+    "the rejected leave, which is still there",
+    () => `?id=eq.${reportIds.rejected}`,
+    isAbsences(() => [storedAbsence(reportIds.rejected, rejectedLeaveBody())]),
+  ),
+  // A vacation and another absence of one insert get each their own status.
+  insertsAbsences(
+    employee.label,
+    asEmployee,
+    "sends a vacation and another absence in one request",
+    () => [mixedVacationBody(), mixedOtherBody()],
+    keepReportIds(),
+    "a request and an approved report",
+    () => [asRequest(mixedVacationBody()), asReport(mixedOtherBody())],
+  ),
+  serviceRoleRemovesAbsences(
+    "the two rows of the mixed insert",
+    ownReportsQuery,
+    isAbsencesLike(() => [asRequest(mixedVacationBody()), asReport(mixedOtherBody())]),
+  ),
+  // An absence of the employee that is requested but no vacation counts with the reports and not with the requests.
+  serviceRoleInsertsAbsences(
+    "writes a requested absence of another type that the employee entered",
+    () => [requestedOtherBody()],
+    keepReportIds(),
+    "that absence",
+  ),
+  employeeInsertsRequests(
+    "asks for ten leaves beside a requested absence of another type",
+    () => farRequestBodies(10),
+    keepReportIds(),
+    "the ten requests",
+  ),
+  employeeInsertsAbsences(
+    "reports nine absences beside a requested one, which makes ten reports",
+    () => farReportBodies(9),
+    keepReportIds(),
+    "the nine reports",
+  ),
+  employeeInsertRefused(
+    "of a report beyond nine and a requested absence of another type",
+    () => reportBody("other", "2091-03-20"),
+    reportLimitReached,
+  ),
+  serviceRoleRemovesAbsences(
+    "the requested absence, the ten requests and the nine reports",
+    ownReportsQuery,
+    isAbsencesLike(() => [
+      requestedOtherBody(),
+      ...farRequestBodies(10).map(asRequest),
+      ...farReportBodies(9).map(asReport),
+    ]),
   ),
 
   // An account without a role, with a row linked to it, reports nothing and removes nothing, although what it tries is

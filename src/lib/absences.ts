@@ -1,6 +1,6 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { assertExactCount, isUuid, logDatabaseError } from "@/lib/postgrest";
-import { sortAbsences } from "@/lib/services/absence";
+import { PENDING_REQUEST, sortAbsences } from "@/lib/services/absence";
 import type { Absence, AbsenceInput, AbsenceReporter, AbsenceStatus, AbsenceType } from "@/types";
 
 // The only module that knows the table and column names of the absences, and it holds no business rule. Every function runs
@@ -25,9 +25,6 @@ const FOREIGN_KEY_VIOLATION = "23503";
 const REPORT_LIMIT_REACHED = "PT429";
 // The trigger absences_keep_pending_requests refuses a change of the type or the days of a leave request that waits.
 const REQUEST_PENDING = "PT409";
-// What the database filters a leave request by: the two values of `isPendingVacationRequest`.
-const REQUEST_TYPE: AbsenceType = "vacation";
-const REQUEST_STATUS: AbsenceStatus = "requested";
 
 interface AbsenceRow {
   id: string;
@@ -132,7 +129,7 @@ export async function listAbsencesPage(
     query = query.eq("employee_id", employeeId);
   }
   if (pendingRequestsOnly) {
-    query = query.eq("type", REQUEST_TYPE).eq("status", REQUEST_STATUS);
+    query = query.eq("type", PENDING_REQUEST.type).eq("status", PENDING_REQUEST.status);
   }
   // One row more than the limit tells whether there is anything beyond it.
   const { data, error } = await query
@@ -155,8 +152,8 @@ export async function countPendingRequests(supabase: SupabaseClient): Promise<nu
   const { error, count } = await supabase
     .from(TABLE)
     .select("id", { count: "exact", head: true })
-    .eq("type", REQUEST_TYPE)
-    .eq("status", REQUEST_STATUS);
+    .eq("type", PENDING_REQUEST.type)
+    .eq("status", PENDING_REQUEST.status);
   if (error) {
     throw readFailure("count_requests", error);
   }
