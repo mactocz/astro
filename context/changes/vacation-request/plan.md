@@ -414,9 +414,9 @@ Migracja nie zmienia danych: nie ma nowych kolumn, a istniejące wiersze zostaj�
 
 #### Automated
 
-- [x] 4.1 `npm test`, `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [x] 4.2 Pełny `npm run smoke` przechodzi na lokalnym stacku i preview
-- [ ] 4.3 CI na PR jest zielone
+- [x] 4.1 `npm test`, `npm run lint`, `npx astro check` i `npm run build` przechodzą — 6bfd369
+- [x] 4.2 Pełny `npm run smoke` przechodzi na lokalnym stacku i preview — 6bfd369
+- [x] 4.3 CI na PR jest zielone — 6bfd369
 
 #### Manual
 
