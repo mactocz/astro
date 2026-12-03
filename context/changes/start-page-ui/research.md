@@ -9,6 +9,7 @@ tags: [research, codebase, ui, design-tokens, start-page, accessibility]
 status: complete
 last_updated: 2026-12-03
 last_updated_by: Claude Code
+last_updated_note: "Korekta rekomendacji o --ring (etap planu): przy 50% kryciu purple-400 pogarsza fokus"
 ---
 
 # Research: Audyt UI widoku `/`
@@ -191,6 +192,22 @@ Warianty sesji: anonim, planista, konto bez roli. Planisty i konta bez roli **ni
 Zmiana `lang` w `Layout.astro:14` na `pl` dla wszystkich stron źle oznaczyłaby `/auth/signin` i `/dashboard`, które są
 po angielsku. Potrzebny jest parametr układu (domyślnie `pl`, `en` dla tych dwóch) albo ich tłumaczenie, które jest
 poza zakresem tej zmiany.
+
+## Korekta z etapu planu (2026-12-03)
+
+**Zastępuje** wiersz `--ring` w tabeli „Widok → źródło” i rekomendację w punkcie 5 „Open Questions”: sama zmiana
+`--ring` na `purple-400` **nie** poprawia fokusu przycisków `Button`.
+
+`Button` rysuje pierścień jako `ring-ring/50` (`button.tsx:8`). Obliczenie (OKLCH → sRGB, krycie mieszane w sRGB;
+dla dzisiejszego tokenu daje `#63666e`, czyli kolor zmierzony na zrzucie):
+
+| Pierścień                     | Karta `#252b3b`, 50% | Karta, pełne | `bg-cosmic` `#0f1529`, 50% | `bg-cosmic`, pełne |
+| ----------------------------- | -------------------- | ------------ | -------------------------- | ------------------ |
+| dzisiejszy `oklch(0.708 0 0)` | 2,46:1               | 5,46:1       | 2,67:1                     | 7,01:1             |
+| `purple-400`                  | 2,33:1               | 5,06:1       | 2,55:1                     | 6,49:1             |
+| `purple-300`                  | 3,15:1               | 7,93:1       | 3,46:1                     | 10,17:1            |
+
+Decyzja w planie: `purple-400` i pełne krycie w `button.tsx:8` oraz w `outline-ring/50` (`global.css:119`).
 
 ## Code References
 
