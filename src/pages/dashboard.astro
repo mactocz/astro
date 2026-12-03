@@ -9,7 +9,7 @@ const ROLE_LABELS: Record<Role, string> = { planner: "planista", employee: "prac
 const roleLabel = role ? ROLE_LABELS[role] : "brak roli";
 ---
 
-<Layout title="Dashboard">
+<Layout title="Dashboard" lang="en">
   <div class="bg-cosmic flex min-h-screen items-center justify-center p-4">
     <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center text-white backdrop-blur-xl">
       <h1 class="mb-4 bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
@@ -19,19 +19,22 @@ const roleLabel = role ? ROLE_LABELS[role] : "brak roli";
         Welcome, <span class="font-semibold text-white">{user?.email}</span>
       </p>
       <p class="mt-2 text-blue-100/80">
-        Role: <span class="font-semibold text-white">{roleLabel}</span>
+        Role:{" "}
+        <span lang="pl" class="font-semibold text-white">
+          {roleLabel}
+        </span>
       </p>
       <p class="mt-2 text-sm text-blue-100/50">This page is only for users with a role.</p>
       {role === "planner" && (
         <p class="mt-4">
-          <a href="/planner" class="text-purple-300 hover:underline">
+          <a href="/planner" lang="pl" class="text-purple-300 hover:underline">
             Panel planisty
           </a>
         </p>
       )}
       {role === "employee" && (
         <p class="mt-4">
-          <a href={EMPLOYEE_HOME} class="text-purple-300 hover:underline">
+          <a href={EMPLOYEE_HOME} lang="pl" class="text-purple-300 hover:underline">
             Mój grafik
           </a>
         </p>

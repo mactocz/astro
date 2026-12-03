@@ -42,6 +42,7 @@ Shiftly: a web app for planning shift schedules with labour-law checks (planner 
 
 - ESLint type-checked (`@eslint.config.js`) and Prettier (`@.prettierrc.json`: width 120, double quotes); `no-console` warns outside `scripts/`.
 - Use the `@/*` alias for `src/*` and `cn()` from `@/lib/utils` for class merging. No `"use client"` directives.
+- UI colours come from the design tokens of `@src/styles/global.css`, never from literals or arbitrary values in a view; the rule, its guard test and the visual gate are under "Design tokens (UI)" in `@CLAUDE.md`.
 - Required by `@CLAUDE.md` for new code: React hooks in `src/components/hooks/`, and input validated with zod in one function shared by form and API route (`validateEmployeeInput` in `@src/lib/services/employee.ts`; `validateShiftInput` in `@src/lib/services/shift.ts`, `validateScheduleInput` in `@src/lib/services/schedule.ts` and `validateAbsenceInput` in `@src/lib/services/absence.ts` follow the same one-function rule with plain checks).
 
 ## Commit & Pull Request Guidelines

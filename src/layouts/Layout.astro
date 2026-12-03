@@ -5,13 +5,15 @@ import { missingConfigs } from "@/lib/config-status";
 
 interface Props {
   title?: string;
+  /** The language the text of the page is written in. */
+  lang?: "pl" | "en";
 }
 
-const { title = "10x Astro Starter" } = Astro.props;
+const { title = "Shiftly", lang = "pl" } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />

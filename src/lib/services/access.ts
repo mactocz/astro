@@ -8,6 +8,9 @@ type OpenLayer = "public" | "any-role";
 /** The employee's own schedule (S-11), the page made for the employee role. */
 export const EMPLOYEE_HOME = "/my-schedule";
 
+/** The planner's panel, the page the planner works from. */
+export const PLANNER_HOME = "/planner";
+
 // Single source of truth for who may open which path. Every path not listed here is planner-only (default deny), so a
 // new route stays closed until it is added on purpose. An object literal makes a duplicate key a compile error.
 const OPEN_PATHS: Readonly<Record<string, OpenLayer>> = {
@@ -58,6 +61,17 @@ export function parseRole(value: unknown): Role | null {
  */
 export function homePath(role: Role | null, fallback: string): string {
   return role === "employee" ? EMPLOYEE_HOME : fallback;
+}
+
+/**
+ * Where the start page sends a user with a role: to their own part of the app. Null keeps the request on the start page,
+ * which is what an anonymous visitor and an account without a role get.
+ */
+export function startPageRedirect(role: Role | null): string | null {
+  if (role === "employee") {
+    return EMPLOYEE_HOME;
+  }
+  return role === "planner" ? PLANNER_HOME : null;
 }
 
 /** Decides whether a request may open `pathname`. A role is only considered for signed-in users. */

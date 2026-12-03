@@ -62,7 +62,8 @@
 // refuses everyone else, that the page /my-absences shows an employee their form and their absences with their status (a
 // remove button only on a report or a request that does not start before today) and nothing of anybody else, that an
 // employee is sent to /my-schedule (by the sign-in, by the answer of the set-password route and by the start page, with a
-// link to it on the page of a denial) while everyone else goes where they did before,
+// link to it on the page of a denial), that the start page sends the planner to /planner, tells an account without a
+// role that it has none and shows an anonymous visitor the way to sign in, in Polish,
 // that a new version of a schedule is made only by the function create_schedule_version, as a copy of the current
 // approved one with the sources of its assignments and at most one draft in a series, and dropped only by the function
 // discard_schedule_version while it is a draft, that no session writes the series or the number of a version and its start
@@ -395,8 +396,9 @@ const visit = (actor, path, status, bodyIncludes, cacheControl) => [
   { status, bodyIncludes, cacheControl },
 ];
 
-// The employee lands on their schedule, everyone else on the start page. The role is the one of app_metadata that the
-// account was created with, so a role forged through user_metadata moves nobody.
+// The sign-in sends the employee to their schedule and everyone else to the start page (which then sends a planner on
+// to the panel). The role is the one of app_metadata that the account was created with, so a role forged through
+// user_metadata moves nobody.
 const signIn = (actor, hint) => [
   `${actor.label}: signin accepts correct password`,
   () => request(actor, "/api/auth/signin", { method: "POST", form: { email: actor.email, password } }),
@@ -11083,8 +11085,20 @@ const absenceNoteSteps = [
 ];
 
 const steps = [
+  // The start page is public. It is the app's own page, in Polish, with the way to sign in.
+  visitChecked(
+    anonymous,
+    "/",
+    200,
+    (html) =>
+      ["Shiftly", "Zaloguj się", 'lang="pl"', "<title>Shiftly</title>"].every((part) => html.includes(part)) &&
+      !html.includes("10x Astro Starter") &&
+      !html.includes("Panel planisty"),
+    'the start page in Polish, titled "Shiftly", with "Zaloguj się"',
+  ),
+  // The sign-in page is still in English and says so.
+  visit(anonymous, "/auth/signin", 200, 'lang="en"'),
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
-  visit(anonymous, "/", 200),
   visit(anonymous, "/dashboard", 401),
   visit(anonymous, "/my-schedule", 401),
   visit(anonymous, "/my-absences", 401),
@@ -11142,6 +11156,14 @@ const steps = [
 
   // Signed in without a role: every gated page is forbidden. This is the first sign-in against the app under test.
   signIn(noRole, "aplikacja pod testem nie używa SUPABASE_URL (sprawdź .env i .dev.vars)"),
+  // The account stays on the start page, which tells it why instead of offering to sign in again.
+  visitChecked(
+    noRole,
+    "/",
+    200,
+    (html) => html.includes("nie ma przypisanej roli") && html.includes("Wyloguj się") && !html.includes("Zaloguj się"),
+    'that the account has no role, with "Wyloguj się" and no "Zaloguj się"',
+  ),
   visit(noRole, "/dashboard", 403),
   visit(noRole, "/my-schedule", 403),
   visit(noRole, "/my-absences", 403),
@@ -11281,7 +11303,8 @@ const steps = [
   // Planner: everything the gate lets through. The API and page steps use the session cookie, so they run while the
   // planner is signed in; the list comes after the create step, because it has to show the new employee.
   signIn(planner),
-  visit(planner, "/", 200),
+  // The start page sends the planner on to the panel.
+  [`${planner.label}: GET / goes to /planner`, () => request(planner, "/"), { status: 302, location: "/planner" }],
   visit(planner, "/dashboard", 200),
   visitChecked(
     planner,
