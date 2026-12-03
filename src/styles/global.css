@@ -3,26 +3,37 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * The app is dark without the `.dark` class, and the values here are those of the look its views already have, written as
+ * roles. Where each one comes from (with the Tailwind 4.3.3 palette colour it stands for) is listed in tokens.md of the
+ * change start-page-ui: context/changes/start-page-ui/tokens.md, under context/archive/ once the change is closed. The
+ * charts and the sidebar keep the defaults of shadcn, and so does the `.dark` block below, which nothing switches on.
+ */
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --background: #0a0e1a;
+  --background-mid: #0f1529;
+  --foreground: oklch(1 0 0);
+  --card: oklch(1 0 0 / 5%);
+  --card-foreground: oklch(1 0 0);
+  --popover: #0f1529;
+  --popover-foreground: oklch(1 0 0);
+  --primary: oklch(55.8% 0.288 302.321);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(1 0 0 / 10%);
+  --secondary-foreground: oklch(1 0 0);
+  --muted: oklch(1 0 0 / 5%);
+  --muted-foreground: oklch(93.2% 0.032 255.585 / 70%);
+  --accent: oklch(1 0 0 / 20%);
+  --accent-foreground: oklch(1 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 20%);
+  --ring: oklch(71.4% 0.203 305.504);
+  --link: oklch(82.7% 0.119 306.383);
+  --link-hover: oklch(94.6% 0.033 307.174);
+  --title-from: oklch(88.2% 0.059 254.128);
+  --title-to: oklch(90.2% 0.063 306.703);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -95,6 +106,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-link-hover: var(--link-hover);
+  --color-title-from: var(--title-from);
+  --color-title-to: var(--title-to);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -111,12 +126,12 @@
 }
 
 @utility bg-cosmic {
-  background-image: linear-gradient(to bottom, #0a0e1a, #0f1529, #0a0e1a);
+  background-image: linear-gradient(to bottom, var(--background), var(--background-mid), var(--background));
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;

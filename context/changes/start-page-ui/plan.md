@@ -471,14 +471,14 @@ zakładką na `/` trafia na `/planner`.
 
 #### Automated
 
-- [ ] 1.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 1.2 W `screenshots/before/` są zrzuty wszystkich pozycji z listy skryptu
-- [ ] 1.3 Skrypt po zmianie raportuje pierścień fokusu `Button` na `/auth/signin` bez przezroczystości
+- [x] 1.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 1.2 W `screenshots/before/` są zrzuty wszystkich pozycji z listy skryptu
+- [x] 1.3 Skrypt po zmianie raportuje pierścień fokusu `Button` na `/auth/signin` bez przezroczystości
 
 #### Manual
 
-- [ ] 1.4 `/`, `/planner` i `/auth/signin` przed i po różnią się tylko fokusem
-- [ ] 1.5 Fokus klawiatury jest dobrze widoczny na przycisku i na linku
+- [x] 1.4 `/`, `/planner` i `/auth/signin` przed i po różnią się tylko fokusem
+- [x] 1.5 Fokus klawiatury jest dobrze widoczny na przycisku i na linku
 
 ### Phase 2: Wspólny nagłówek i nowy widok
 
