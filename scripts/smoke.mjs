@@ -18,7 +18,11 @@
 // open for the planner only (the routes keep to the validation and their status codes, a removal is idempotent, and the
 // list and the forms show what the database holds, with no e-mail address), that the panel and the list of the planner say
 // how many leave requests wait (the number the table holds), that "?requests=1" lists exactly those, that the page of a
-// request that waits has no form, that the routes refuse to change or remove a leave request, that the route of the
+// leave request, waiting or decided, has no form and no removal, that the one of a request that waits or was approved says
+// what the leave does to the schedules (exactly the shifts of the person on its days, in a draft and in an approved
+// schedule, with the people left on each, also without somebody whose approved absence falls on it, and no schedule that
+// has the person on its roster only) and offers the decision only while the request waits, that an approved leave is then
+// a critical item of the draft, that the routes refuse to change or remove a leave request, that the route of the
 // decision keeps to its status codes and a decision takes the request off the count and shows the employee its status,
 // that the list of the planner links an approved absence that falls on a shift of an approved schedule to that schedule
 // (not on a day without a shift, not for a draft, and not once a new version without the shift has taken its place), that
@@ -9607,19 +9611,26 @@ const absenceSourceMarkSteps = [
 ];
 
 // The leave requests as the planner is shown them (S-14) and decides about them (S-15). The panel and the list say how many
-// wait, "?requests=1" lists them whatever their days, and the page of a request that waits has no form. The routes neither
-// change nor remove a leave request; the route of the decision approves or rejects one that waits, once, and it is then no
-// longer counted. The requests of the absence schedules (req and mixReq stay until the final cleanup) and, locally, those
-// of the author are in the table as well, so the number on a page is compared with what the service role reads right before
-// it. These steps follow the ones above in the same pair of sessions, on the row `own`, which holds the one entry of the
-// planner alone when they start and when they end.
+// wait, "?requests=1" lists them whatever their days, and the page of a leave request, waiting or decided, has no form and
+// no removal. The routes neither change nor remove a leave request; the route of the decision approves or rejects one that
+// waits, once, and it is then no longer counted. The requests of the absence schedules (req and mixReq stay until the
+// final cleanup) and, locally, those of the author are in the table as well, so the number on a page is compared with what
+// the service role reads right before it. These steps follow the ones above in the same pair of sessions, on the row `own`,
+// which holds the one entry of the planner alone when they start and when they end. Its requests lie in days no schedule
+// of the row has, so their pages say that no shift is touched; the steps of the impact below cover the shifts.
 const REQUESTS_VIEW_NOTE = "Pokazano nierozpatrzone wnioski urlopowe, także z minionymi dniami.";
 const requestsViewLink = { href: "/absences", text: "Wróć do listy nieobecności" };
 const requestsListLink = { href: "/absences?requests=1", text: "Pokaż wnioski" };
 const requestsCountText = (count) => `Nierozpatrzone wnioski urlopowe: ${count}`;
-const REQUEST_LOCKED_NOTE =
-  "Wniosku nie można edytować. Akceptacji i odrzucenia jeszcze nie ma: aby przyznać urlop, najpierw dodaj nieobecność przyciskiem „Dodaj nieobecność” na liście, a potem usuń ten wniosek.";
-const REQUEST_REMOVAL_NOTE = "Usunięty wniosek znika także z listy pracownika.";
+// What the page of a leave request says under its lines, of one that waits and of one that was decided.
+const REQUEST_WAITING_NOTE = "Wniosku nie można edytować ani usunąć: możesz go zaakceptować albo odrzucić.";
+const REQUEST_DECIDED_NOTE = "Wniosek jest rozpatrzony: nie można go zmienić ani usunąć.";
+const REQUEST_PAST_NOTE = "Dni tego wniosku już minęły.";
+const REQUEST_PARTLY_PAST_NOTE = "Część dni tego wniosku już minęła.";
+// What the section "Wpływ na grafik" of that page says besides the schedules.
+const IMPACT_NONE_NOTE = "Ta osoba nie ma zmian w dniach wniosku w szkicach ani w zatwierdzonych grafikach.";
+const IMPACT_APPROVED_NOTE = "W zatwierdzonym grafiku zmiana zostaje, dopóki nie zatwierdzisz nowej wersji.";
+const DECISION_BUTTONS = ["Zaakceptuj", "Odrzuć"];
 const viewedRequest = myReport("vacation", "2091-12-01", "2091-12-03");
 const viewedRequestRange = `01.12${EN_DASH}03.12.2091`;
 const viewedRequestId = () => reportIds.viewed;
@@ -9731,22 +9742,91 @@ const showsRequestsView = (html) => {
     )
   );
 };
-// The page of the request: what it asks for in words, one status line, no field of a form and only the button that
-// removes it.
-const showsRequestPage = (html) =>
-  sameList(textsOf(html, "h1"), ["Wniosek o urlop"]) &&
-  textsOf(html, "title")[0] === "Wniosek o urlop" &&
-  ["input", "select", "textarea", "label"].every((name) => tagsOf(html, name).length === 0) &&
-  sameList(statusLineOf(html), ["Status: Wnioskowana"]) &&
-  [myPeople.own.name, "Urlop", `${viewedRequestRange} (3 dni)`, REQUEST_LOCKED_NOTE, REQUEST_REMOVAL_NOTE].every(
-    (text) => textsOf(html, "p").includes(text),
-  ) &&
-  sameList(elementsWithAttribute(html, "p", "data-absence-source").map(textOf), [REPORTED_MARK]) &&
-  !html.includes(TAKEOVER_NOTE) &&
-  textsOf(html, "button").includes("Usuń wniosek") &&
-  ["Zapisz", "Usuń nieobecność", "Tak, usuń"].every((text) => !textsOf(html, "button").includes(text)) &&
-  linksOf(html).some(({ href, text }) => href === "/absences" && text === "Wróć do listy nieobecności") &&
-  !html.includes(ownEmployee.email);
+// The section "Wpływ na grafik" of the page of a request: how many such sections there are, its sentences outside the
+// schedules and, for each schedule, its link, its lines (the label and the status) and the two lines of each shift.
+const impactOf = (html) => {
+  const sections = elementsWithAttribute(html, "section", "data-impact");
+  const section = sections[0] ?? "";
+  const groups = elementsWithAttribute(section, "article", "data-impact-schedule");
+  return {
+    sections: sections.length,
+    notes: textsOf(
+      groups.reduce((rest, group) => rest.replace(group, ""), section),
+      "p",
+    ),
+    schedules: groups.map((group) => ({
+      id: attributeOf(tagsOf(group, "article")[0], "data-impact-schedule"),
+      links: linksOf(group),
+      lines: textsOf(
+        elementsOf(group, "ul").reduce((rest, list) => rest.replace(list, ""), group),
+        "p",
+      ),
+      shifts: elementsOf(group, "li").map((item) => textsOf(item, "p")),
+    })),
+  };
+};
+// A rejected request has no section; one that waits or was approved, with no shift on its days, says so.
+const NO_IMPACT_SECTION = { sections: 0, notes: [], schedules: [] };
+const NO_SHIFTS_IMPACT = { sections: 1, notes: [IMPACT_NONE_NOTE], schedules: [] };
+// The buttons of a page below the one that signs out, which the header of the layout has.
+const pageButtonsOf = (html) => textsOf(html, "button").filter((text) => text !== "Wyloguj się");
+const canAccept = (html) => {
+  const accept = elementsOf(html, "button").find((button) => textOf(button) === "Zaakceptuj");
+  return accept !== undefined && !hasAttribute(tagsOf(accept, "button")[0], "disabled");
+};
+// The page of a leave request: what it asks for in words, one status line, the mark of who asked, no field of a form, no
+// sentence about a correction and no removal. While it waits it has the two buttons of the decision, the one that
+// approves enabled as the impact was checked, and once decided it has no button. `termNote` is the sentence about days
+// that are over (null for none) and `impact` a function that gives what `impactOf` must give (a function, because the ids
+// of the schedules in it are only known once the steps that make them have run).
+const showsLeaveRequest =
+  ({ person, email, days, status, termNote = null, impact }) =>
+  (html) => {
+    const waiting = status === "Wnioskowana";
+    const paragraphs = textsOf(html, "p");
+    return (
+      sameList(textsOf(html, "h1"), ["Wniosek o urlop"]) &&
+      textsOf(html, "title")[0] === "Wniosek o urlop" &&
+      ["input", "select", "textarea", "label"].every((name) => tagsOf(html, name).length === 0) &&
+      sameList(statusLineOf(html), [`Status: ${status}`]) &&
+      [person, "Urlop", days, waiting ? REQUEST_WAITING_NOTE : REQUEST_DECIDED_NOTE].every((text) =>
+        paragraphs.includes(text),
+      ) &&
+      sameList(
+        paragraphs.filter((text) => text === REQUEST_PAST_NOTE || text === REQUEST_PARTLY_PAST_NOTE),
+        termNote === null ? [] : [termNote],
+      ) &&
+      sameList(elementsWithAttribute(html, "p", "data-absence-source").map(textOf), [REPORTED_MARK]) &&
+      !html.includes(TAKEOVER_NOTE) &&
+      sameList(pageButtonsOf(html), waiting ? DECISION_BUTTONS : []) &&
+      (!waiting || canAccept(html)) &&
+      sameList(impactOf(html), impact()) &&
+      linksOf(html).some(({ href, text }) => href === "/absences" && text === "Wróć do listy nieobecności") &&
+      !html.includes(email)
+    );
+  };
+const leaveRequestExcerpt = (html) =>
+  JSON.stringify(
+    { h1: textsOf(html, "h1"), p: textsOf(html, "p"), buttons: pageButtonsOf(html), impact: impactOf(html) },
+    null,
+    1,
+  );
+const visitLeaveRequest = (what, path, expected, describe) =>
+  visitAbsencePage(`/absences/<id> of ${what}`, path, {
+    status: 200,
+    bodyCheck: showsLeaveRequest(expected),
+    describe,
+    excerpt: leaveRequestExcerpt,
+  });
+// A request of the row `own`, none of which meets a shift.
+const ownRequestPage = (days, status, changes = {}) => ({
+  person: myPeople.own.name,
+  email: ownEmployee.email,
+  days,
+  status,
+  impact: () => NO_SHIFTS_IMPACT,
+  ...changes,
+});
 const countsOneLess = () => pendingRequestCount === requestCountBeforeDecision - 1;
 
 // The route of the decision (S-15). `options` returns the `json`, `form` or `jsonText` option of the request.
@@ -9816,19 +9896,23 @@ const plannerRequestSteps = [
     showsRequestsView,
     "the same view of the requests",
   ),
+  visitLeaveRequest(
+    "a leave request whose days are over says so and still offers the decision",
+    () => `/absences/${reportIds.viewedPast}`,
+    ownRequestPage(`07.06${EN_DASH}09.06.2021 (3 dni)`, "Wnioskowana", { termNote: REQUEST_PAST_NOTE }),
+    `the request with "${REQUEST_PAST_NOTE}", no shift on its days and the buttons of the decision`,
+  ),
   serviceRoleRemovesAbsences(
     "the leave request of 2021",
     () => `?id=eq.${reportIds.viewedPast}`,
     isAbsences(() => [storedRequest("viewedPast", pastRequestBody())]),
   ),
-  visitAbsencePage("/absences/<id> of a leave request shows it with no form", () => `/absences/${viewedRequestId()}`, {
-    status: 200,
-    bodyCheck: showsRequestPage,
-    describe:
-      'the heading "Wniosek o urlop", the person, the type, the days, one status line, the two notes, no field and the button "Usuń wniosek"',
-    excerpt: (html) =>
-      JSON.stringify({ h1: textsOf(html, "h1"), p: textsOf(html, "p"), buttons: textsOf(html, "button") }, null, 1),
-  }),
+  visitLeaveRequest(
+    "a leave request that waits shows it with no form and no removal",
+    () => `/absences/${viewedRequestId()}`,
+    ownRequestPage(`${viewedRequestRange} (3 dni)`, "Wnioskowana"),
+    'the heading "Wniosek o urlop", the person, the type, the days, one status line, the note, no field, no shift on its days and the buttons "Zaakceptuj" and "Odrzuć" alone',
+  ),
   // The routes neither change nor remove a request that waits; a save that changes nothing goes through.
   plannerPutsAbsence(
     "/api/absences/<id> refuses another last day for a leave request",
@@ -9945,10 +10029,16 @@ const plannerRequestSteps = [
     "the card with the number before the decision less one",
   ),
   plannerSeesRequests(
-    "/absences counts one leave request less after the approval",
+    '/absences counts one leave request less after the approval and still names the approved one with "Podgląd"',
     "/absences",
-    (html) => countsOneLess() && showsRequestsNote(html),
-    "the note with the number before the decision less one",
+    (html) => countsOneLess() && showsRequestsNote(html) && listsViewedRequest(html),
+    'the note with the number before the decision less one, and the approved request as a row with "Podgląd"',
+  ),
+  visitLeaveRequest(
+    "an approved leave request shows it as decided, with its impact and no button",
+    () => `/absences/${viewedRequestId()}`,
+    ownRequestPage(`${viewedRequestRange} (3 dni)`, "Zatwierdzona"),
+    "the status Zatwierdzona, the note of a decided request, the section of the impact and no button",
   ),
   plannerSeesRequests(
     "/absences?requests=1 no longer lists the approved request",
@@ -9988,6 +10078,12 @@ const plannerRequestSteps = [
     () => `/api/absences/${reportIds.routeRejected}/decision`,
     decides("rejected"),
     wasWritten,
+  ),
+  visitLeaveRequest(
+    "a rejected leave request shows it as decided, with no impact and no button",
+    () => `/absences/${reportIds.routeRejected}`,
+    ownRequestPage(`13.10${EN_DASH}14.10.2091 (2 dni)`, "Odrzucona", { impact: () => NO_IMPACT_SECTION }),
+    "the status Odrzucona, the note of a decided request, no section of the impact and no button",
   ),
   employeeVisitsMyAbsences("an approved and a rejected request, neither with a button to remove it", () => [
     decidedCard("viewed", viewedRequest, "Zatwierdzona"),
@@ -10229,6 +10325,285 @@ const approvedCollisionSteps = [
       ["collFreeDay", []],
       ["collDraftDay", []],
     ],
+  ),
+];
+
+// What a leave would do to the schedules (S-15), on the page of the request. These steps use three people of their own, in
+// no other fixture, two shifts and five schedules counted from the day of the run, around a request of `asks` for the two
+// days from `IMPACT_FIRST_DAY` on:
+//   approved  starts seven days before the request: a night shift on its last day, which runs into the first day of the
+//             request, and a day shift that is over before it;
+//   draft     starts on the first day of the request: on that day a shift with `away`, who has an approved sick leave then,
+//             and `waits`, whose own request waits; a shift with `waits` on the second day; one after the request;
+//   roster    has `asks` among its people with no shift;
+//   before    starts eight days before the request, and `outside` two weeks after its first day, both with a shift of
+//             `asks`, out of the window of the read.
+// The schedule `approved` is approved and the absences are written after that. The absences are removed by the service
+// role here, as nobody else can remove a decided request; the rest stays until the final cleanup.
+const IMPACT_FIRST_DAY = 140;
+const impactPerson = (key) => ({
+  first_name: "Smoke",
+  last_name: `Smoke-${runId}-impact-${key}`,
+  email: `smoke-${runId}-impact-${key}@example.com`,
+  fte_numerator: 1,
+  fte_denominator: 1,
+});
+const impactPeople = { asks: impactPerson("asks"), away: impactPerson("away"), waits: impactPerson("waits") };
+// "Last name First name", as the app writes a person.
+const impactName = (key) => `${impactPeople[key].last_name} ${impactPeople[key].first_name}`;
+const impactShifts = {
+  day: { name: `Smoke-${runId}-impact-day`, start_minute: 360, end_minute: 840 },
+  night: { name: `Smoke-${runId}-impact-night`, start_minute: 1320, end_minute: 360 },
+};
+// `start` counts days from today; a cell is [shift, day offset, required count, people].
+const impactSchedules = {
+  before: { start: IMPACT_FIRST_DAY - 8, cells: [["day", 6, 1, ["asks"]]] },
+  approved: {
+    start: IMPACT_FIRST_DAY - 7,
+    cells: [
+      ["day", 1, 1, ["asks"]],
+      ["night", 6, 1, ["asks"]],
+    ],
+  },
+  draft: {
+    start: IMPACT_FIRST_DAY,
+    cells: [
+      ["day", 0, 2, ["asks", "away", "waits"]],
+      ["day", 1, 1, ["asks", "waits"]],
+      ["day", 3, 1, ["asks"]],
+    ],
+  },
+  roster: { start: IMPACT_FIRST_DAY, cells: [["night", 0, 1, ["waits"]]], extra: ["asks"] },
+  outside: { start: IMPACT_FIRST_DAY + 14, cells: [["day", 0, 1, ["asks"]]] },
+};
+const impactEmployeeIds = {};
+const impactShiftIds = {};
+const impactIds = {};
+const impactState = (key) => {
+  const { start, cells, extra = [] } = impactSchedules[key];
+  const people = [...new Set([...cells.flatMap(([, , , who]) => who), ...extra])];
+  return {
+    startDate: daysFromMyToday(start),
+    label: `Smoke-${runId}-impact-${key}`,
+    staffing: cells.map(([shift, dayOffset, requiredCount]) => ({
+      shiftId: impactShiftIds[shift],
+      dayOffset,
+      requiredCount,
+    })),
+    employeeIds: people.map((person) => impactEmployeeIds[person]),
+  };
+};
+const impactAssignments = (key) =>
+  impactSchedules[key].cells.flatMap(([shift, dayOffset, , who]) =>
+    who.map((person) => ({ shiftId: impactShiftIds[shift], dayOffset, employeeId: impactEmployeeIds[person] })),
+  );
+
+// The two days of the request of `asks` and the three absences of the fixture.
+const impactDay = daysFromMyToday(IMPACT_FIRST_DAY);
+const impactNextDay = daysFromMyToday(IMPACT_FIRST_DAY + 1);
+const impactAwayBody = () => reportBody("sick_leave", impactDay, impactDay, impactEmployeeIds.away);
+const impactWaitsBody = () => reportBody("vacation", impactDay, impactDay, impactEmployeeIds.waits);
+const impactRequestBody = () => reportBody("vacation", impactDay, impactNextDay, impactEmployeeIds.asks);
+
+const plannerBuildsImpactSchedule = (key) => [
+  [
+    `${planner.label}: rpc save_schedule creates schedule ${key} of the impact steps`,
+    async () => {
+      const result = await rpc("save_schedule", await accessToken(planner), saveScheduleArgs(impactState(key)));
+      impactIds[key] = parseJson(result.body);
+      return result;
+    },
+    { status: 200, check: isUuidText, describe: "the id of the new schedule" },
+  ],
+  [
+    `${planner.label}: schedule_assignments insert of the assignments of ${key} of the impact steps`,
+    async () =>
+      assignmentsTable("POST", {
+        token: await accessToken(planner),
+        body: impactAssignments(key).map(({ shiftId, dayOffset, employeeId }) => ({
+          schedule_id: impactIds[key],
+          shift_id: shiftId,
+          day_offset: dayOffset,
+          employee_id: employeeId,
+        })),
+      }),
+    { status: 201 },
+  ],
+];
+// No findings are handed over, and zeros do for the hours; the person has no absence yet.
+const plannerApprovesImpactSchedule = [
+  `${planner.label}: rpc approve_schedule approves the schedule approved of the impact steps`,
+  async () => {
+    const { startDate, staffing, employeeIds } = impactState("approved");
+    return rpc("approve_schedule", await accessToken(planner), {
+      p_schedule_id: impactIds.approved,
+      p_inputs: {
+        startDate,
+        staffing,
+        employeeIds,
+        assignments: impactAssignments("approved"),
+        shifts: Object.entries(impactShifts).map(([key, shift]) => ({
+          id: impactShiftIds[key],
+          name: shift.name,
+          startMinute: shift.start_minute,
+          endMinute: shift.end_minute,
+        })),
+        employees: [{ id: impactEmployeeIds.asks, name: impactName("asks"), fte: { numerator: 1, denominator: 1 } }],
+        absences: [],
+      },
+      p_violations: [],
+      p_confirmed_keys: [],
+      p_workload: [{ employeeId: impactEmployeeIds.asks, workedMinutes: 0, normMinutes: 0 }],
+    });
+  },
+  {
+    status: 200,
+    check: (time) => typeof time === "string" && !Number.isNaN(Date.parse(time)),
+    describe: "the time of the approval",
+  },
+];
+
+// What the section of the request of `asks` must hold: the schedule approved before the draft, each shift of the person on
+// the two days with the people left on it, and nothing of the other three schedules.
+const impactShiftLine = (offset, shift, hours) =>
+  `${myDayLabel(daysFromMyToday(offset))}: ${impactShifts[shift].name} ${hours}`;
+const impactGroup = (key, status, shifts) => {
+  const title = `Grafik ${periodFromMyToday(impactSchedules[key].start)}`;
+  return {
+    id: impactIds[key],
+    links: [{ href: `/schedules/${impactIds[key]}/assign`, label: `${title}, ${status}`, text: title }],
+    lines: [`Smoke-${runId}-impact-${key}`, status],
+    shifts,
+  };
+};
+const impactDayHours = `06:00${EN_DASH}14:00`;
+const impactNightHours = `22:00${EN_DASH}06:00, następnego dnia`;
+const impactOfRequest = () => ({
+  sections: 1,
+  notes: [IMPACT_APPROVED_NOTE],
+  schedules: [
+    impactGroup("approved", "Zatwierdzony", [
+      [impactShiftLine(IMPACT_FIRST_DAY - 1, "night", impactNightHours), "po zdjęciu tej osoby: 0 z 1, brakuje 1"],
+    ]),
+    impactGroup("draft", "Szkic", [
+      [
+        impactShiftLine(IMPACT_FIRST_DAY, "day", impactDayHours),
+        "po zdjęciu tej osoby: 1 z 2, brakuje 1 (nieobecne także: 1)",
+      ],
+      [impactShiftLine(IMPACT_FIRST_DAY + 1, "day", impactDayHours), "po zdjęciu tej osoby: 1 z 1, komplet"],
+    ]),
+  ],
+});
+const visitImpactRequest = (what, status, describe) =>
+  visitLeaveRequest(
+    what,
+    () => `/absences/${reportIds.impactAsks}`,
+    {
+      person: impactName("asks"),
+      email: impactPeople.asks.email,
+      days: myAbsenceDays(impactDay, impactNextDay),
+      status,
+      impact: impactOfRequest,
+    },
+    describe,
+  );
+// The critical item of the draft for the shift of `asks` on `date`, once the leave is approved.
+const impactAbsenceItem = (date) => {
+  const range = myAbsenceDays(impactDay, impactNextDay).replace(/ \(.*\)$/, "");
+  return `Krytyczne ${impactName("asks")}: zmiana ${impactShifts.day.name} (${myDayLabel(date)}, ${impactDayHours}) przypada na urlop (${range}).`;
+};
+
+const vacationImpactSteps = [
+  ...Object.keys(impactPeople).map((key) =>
+    plannerInsertsKeepingId(
+      `the employee ${key} of the impact steps`,
+      "employees",
+      () => impactPeople[key],
+      (id) => (impactEmployeeIds[key] = id),
+    ),
+  ),
+  ...Object.keys(impactShifts).map((key) =>
+    plannerInsertsShiftRow(
+      `the ${key} shift of the impact steps`,
+      impactShifts[key],
+      (id) => (impactShiftIds[key] = id),
+    ),
+  ),
+  ...Object.keys(impactSchedules).flatMap(plannerBuildsImpactSchedule),
+  plannerApprovesImpactSchedule,
+  plannerInsertsAbsences(
+    "of a sick leave of the colleague on the first day of the request",
+    () => [impactAwayBody()],
+    keepReportIds("impactAway"),
+    "that entry",
+  ),
+  serviceRoleInsertsAbsences(
+    "writes the leave request of the colleague, which waits",
+    () => [asRequest(impactWaitsBody())],
+    keepReportIds("impactWaits"),
+    "the request of the colleague",
+  ),
+  serviceRoleInsertsAbsences(
+    "writes the leave request whose impact the page shows",
+    () => [asRequest(impactRequestBody())],
+    keepReportIds("impactAsks"),
+    "that request",
+  ),
+
+  // The read starts with the assignments of the person, filtered by the start date of their schedule through two embeds.
+  [
+    `${planner.label}: schedule_assignments read of the person by the start dates of the window, two embeds down`,
+    async () =>
+      assignmentsTable("GET", {
+        token: await accessToken(planner),
+        query: [
+          "?select=schedule_id,schedule_staffing!inner(schedules!inner(start_date))",
+          `employee_id=eq.${impactEmployeeIds.asks}`,
+          `schedule_staffing.schedules.start_date=gte.${daysFromMyToday(IMPACT_FIRST_DAY - 7)}`,
+          `schedule_staffing.schedules.start_date=lte.${impactNextDay}`,
+        ].join("&"),
+      }),
+    {
+      status: 200,
+      check: (rows) =>
+        sameItems(
+          rows.map((row) => row.schedule_id),
+          [impactIds.approved, impactIds.approved, impactIds.draft, impactIds.draft, impactIds.draft],
+        ),
+      describe: "the two assignments of the approved schedule and the three of the draft, none of another schedule",
+    },
+  ],
+  visitImpactRequest(
+    "a leave request that falls on shifts shows each of them with the people left, and offers the decision",
+    "Wnioskowana",
+    "the night shift of the approved schedule and the two day shifts of the draft, no other schedule, and the buttons of the decision",
+  ),
+  plannerDecides(
+    "/api/absences/<id>/decision approves the leave request that falls on shifts",
+    () => `/api/absences/${reportIds.impactAsks}/decision`,
+    decides("approved"),
+    wasWritten,
+  ),
+  visitImpactRequest(
+    "the approved leave request shows the same impact and no button",
+    "Zatwierdzona",
+    "the status Zatwierdzona, the same shifts, which stay in the schedules, and no button",
+  ),
+  visitAssignPage("the draft of the impact steps", () => impactIds.draft, {
+    bodyCheck: (html) =>
+      [impactDay, impactNextDay].every((date) => violationItemsOf(html)?.includes(impactAbsenceItem(date))),
+    describe: "a critical item for each shift of the person on the days of the approved leave",
+    excerpt: violationsExcerpt,
+  }),
+
+  serviceRoleRemovesAbsences(
+    "the absences of the people of the impact steps",
+    () => `?employee_id=in.(${Object.values(impactEmployeeIds).join(",")})`,
+    isAbsences(() => [
+      storedAbsence(reportIds.impactAway, impactAwayBody()),
+      storedAbsence(reportIds.impactWaits, asRequest(impactWaitsBody())),
+      storedAbsence(reportIds.impactAsks, { ...asRequest(impactRequestBody()), status: "approved" }),
+    ]),
   ),
 ];
 
@@ -13122,6 +13497,8 @@ const steps = [
   ...plannerRequestSteps,
   // After every assertion about the order of the schedule list and about the pages of the employee.
   ...approvedCollisionSteps,
+  // The same, and after the collision links: these steps add schedules and an approved leave of their own.
+  ...vacationImpactSteps,
   signOut(employee),
   signOut(planner),
 
@@ -13149,6 +13526,7 @@ const steps = [
           ...["R1", "R2", "X1", "C1", "C2"].map((key) => verIds[key]),
           collIds.v1,
           collIds.v2,
+          impactIds.approved,
         ].join(",")})`,
       }),
     { status: 200, check: isEmptyList, describe: "an empty list" },

@@ -378,30 +378,30 @@ Migracja nie zmienia danych, a aplikacja nie dawała dotąd sposobu na zaakcepto
 
 #### Automated
 
-- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local`
-- [x] 1.2 `npm test` przechodzi
-- [x] 1.3 `npm run lint` i `npx astro check` przechodzą
-- [x] 1.4 `npm run build` przechodzi
-- [x] 1.5 `npm run smoke` przechodzi z nowymi krokami bazy i tras (lokalny stack i preview)
+- [x] 1.1 Migracja stosuje się na lokalnym stacku: `npx supabase migration up --local` — 170ba42
+- [x] 1.2 `npm test` przechodzi — 170ba42
+- [x] 1.3 `npm run lint` i `npx astro check` przechodzą — 170ba42
+- [x] 1.4 `npm run build` przechodzi — 170ba42
+- [x] 1.5 `npm run smoke` przechodzi z nowymi krokami bazy i tras (lokalny stack i preview) — 170ba42
 
 #### Manual
 
-- [x] 1.6 Istniejące nieobecności w lokalnej bazie są bez zmian, a urlop wpisany przez planistę nadal da się edytować i usunąć w aplikacji
+- [x] 1.6 Istniejące nieobecności w lokalnej bazie są bez zmian, a urlop wpisany przez planistę nadal da się edytować i usunąć w aplikacji — 170ba42
 
 ### Phase 2: Strona wniosku z wpływem na grafik
 
 #### Automated
 
-- [ ] 2.1 `npm test` przechodzi
-- [ ] 2.2 `npm run lint` i `npx astro check` przechodzą
-- [ ] 2.3 `npm run build` przechodzi
-- [ ] 2.4 `npm run smoke` przechodzi z krokami strony wniosku i wpływu
+- [x] 2.1 `npm test` przechodzi
+- [x] 2.2 `npm run lint` i `npx astro check` przechodzą
+- [x] 2.3 `npm run build` przechodzi
+- [x] 2.4 `npm run smoke` przechodzi z krokami strony wniosku i wpływu
 
 #### Manual
 
-- [ ] 2.5 Strona czekającego wniosku pokazuje kolidujące zmiany szkicu i zatwierdzonego grafiku z obsadą po zdjęciu osoby, a linki prowadzą do właściwych grafików
-- [ ] 2.6 Po akceptacji szkic ma krytyczne naruszenie, a pracownik widzi „Status: Zatwierdzona”; po odrzuceniu ostrzeżenie znika, a pracownik widzi „Status: Odrzucona”
-- [ ] 2.7 Potwierdzenie decyzji da się obsłużyć z klawiatury, a strona czytelnie mieści się na wąskim ekranie
+- [x] 2.5 Strona czekającego wniosku pokazuje kolidujące zmiany szkicu i zatwierdzonego grafiku z obsadą po zdjęciu osoby, a linki prowadzą do właściwych grafików
+- [x] 2.6 Po akceptacji szkic ma krytyczne naruszenie, a pracownik widzi „Status: Zatwierdzona”; po odrzuceniu ostrzeżenie znika, a pracownik widzi „Status: Odrzucona”
+- [x] 2.7 Potwierdzenie decyzji da się obsłużyć z klawiatury, a strona czytelnie mieści się na wąskim ekranie
 
 ### Phase 3: Dopisek na „Mój grafik”
 

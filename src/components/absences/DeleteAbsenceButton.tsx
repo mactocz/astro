@@ -7,11 +7,9 @@ interface Props {
   absenceId: string;
   /** Names the absence in the question: the person, the type and the days. */
   summary: string;
-  /** True for a leave request that waits for a decision: the button and the question then call it a request. */
-  isRequest: boolean;
 }
 
-export default function DeleteAbsenceButton({ absenceId, summary, isRequest }: Props) {
+export default function DeleteAbsenceButton({ absenceId, summary }: Props) {
   const { confirming, pending, error, askConfirmation, cancel, confirm } = useDeleteAbsence({ absenceId });
   const questionId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -35,7 +33,7 @@ export default function DeleteAbsenceButton({ absenceId, summary, isRequest }: P
         onClick={askConfirmation}
         className="rounded-lg border-red-400/40 bg-red-500/10 px-4 py-2 text-red-200 hover:bg-red-500/20 hover:text-red-100"
       >
-        {isRequest ? "Usuń wniosek" : "Usuń nieobecność"}
+        Usuń nieobecność
       </Button>
     );
   }
@@ -43,7 +41,7 @@ export default function DeleteAbsenceButton({ absenceId, summary, isRequest }: P
   return (
     <div role="group" aria-labelledby={questionId} className="rounded-xl border border-red-400/30 bg-red-900/20 p-4">
       <p id={questionId} className="text-sm break-words text-red-100">
-        {`Usunąć ${isRequest ? "wniosek" : "nieobecność"}: ${summary}? Tego nie można cofnąć.`}
+        {`Usunąć nieobecność: ${summary}? Tego nie można cofnąć.`}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {/* The safe answer has the focus, so that Enter right after the question does not remove anything. While the request

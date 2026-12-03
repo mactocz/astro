@@ -233,6 +233,51 @@ export interface AbsenceOption {
   endDate: string;
 }
 
+/** A shift of the person of a leave request that falls on its days (S-15), and who would be left on it. */
+export interface VacationImpactShift {
+  shiftId: string;
+  /** Days after the start date of the schedule, 0 to 6. */
+  dayOffset: number;
+  /** The day the shift starts on as `YYYY-MM-DD`. */
+  date: string;
+  /** Weekday and day with month of that day, e.g. "śr. 11.11". */
+  dayLabel: string;
+  name: string;
+  /** Start and end, e.g. "22:00–06:00". */
+  times: string;
+  endsNextDay: boolean;
+  /** The required count of the staffing cell. */
+  requiredCount: number;
+  /** Who is left in the cell without the person of the request and without those with an approved absence then. */
+  remainingCount: number;
+  /** The others of the cell left out of `remainingCount` because of an approved absence. */
+  absentOthersCount: number;
+}
+
+/** A schedule that has a shift of the person on the days of a leave request (S-15). */
+export interface VacationImpactSchedule {
+  id: string;
+  /** The first day of the schedule as `YYYY-MM-DD`. */
+  startDate: string;
+  label: string | null;
+  status: ScheduleStatus;
+  /** The number of the version in its series, 1 for an original schedule. */
+  version: number;
+  /** By day, start of the shift and shift id; never empty. */
+  shifts: VacationImpactShift[];
+}
+
+/** What a vacation would do to the schedules (S-15). */
+export interface VacationImpact {
+  /** By start date, then id. */
+  schedules: VacationImpactSchedule[];
+  /**
+   * Different pairs of day and shift among them, so the same shift of an approved version and of the draft of the next one
+   * counts once.
+   */
+  collisionCount: number;
+}
+
 /** Who put an assignment there: the planner by hand, or the schedule generator. */
 export type AssignmentSource = "manual" | "generated";
 

@@ -13,7 +13,7 @@ import {
   formatAbsenceDays,
   formatAbsenceRange,
   formatPendingRequests,
-  isPendingVacationRequest,
+  isLeaveRequest,
   reportedByMark,
 } from "@/lib/services/absence";
 import {
@@ -97,14 +97,14 @@ const UNCHECKED_COLLISIONS_NOTE = "Nie udało się sprawdzić kolizji z zatwierd
 
 // What each row says, worked out once: the type and the status as words (never a colour alone), the days with their number
 // ("24.11–26.11.2026 (3 dni)"), and the range alone for the label of the link to the absence, which names it and not its
-// length. That link reads "Edytuj", or "Podgląd" for a leave request that waits, which cannot be edited. A report of the
-// employee also says so under its status, so that the planner does not enter it a second time. Under the days, a link to
-// each approved schedule it collides with, whose label names the person.
+// length. That link reads "Edytuj", or "Podgląd" for a leave request, waiting or decided, which cannot be edited. A
+// report of the employee also says so under its status, so that the planner does not enter it a second time. Under the
+// days, a link to each approved schedule it collides with, whose label names the person.
 const rows = absences.map((absence) => {
   const person = names.get(absence.employeeId) ?? UNKNOWN_PERSON;
   const type = absenceTypeLabel(absence.type);
   const range = formatAbsenceRange(absence);
-  const action = isPendingVacationRequest(absence) ? "Podgląd" : "Edytuj";
+  const action = isLeaveRequest(absence) ? "Podgląd" : "Edytuj";
   return {
     id: absence.id,
     person,
