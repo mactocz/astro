@@ -9,7 +9,7 @@ main_goal: quality
 top_blocker: decisions
 milestone_id: full-mvp-flow
 milestone_seq: 1
-milestone_status: open
+milestone_status: done
 ---
 
 # Roadmap: Shiftly
@@ -20,7 +20,7 @@ milestone_status: open
 
 ## Milestone
 
-**M-1: Pełny przepływ MVP, od układania grafiku do widoku pracownika** — Status: open
+**M-1: Pełny przepływ MVP, od układania grafiku do widoku pracownika** — Status: done
 
 - **Intent:** Dowieść, że planista układa tygodniowy grafik z walidacją reguł czasu pracy na żywo i go zatwierdza, a pracownik z kontem widzi własne zmiany; wnioski urlopowe i nieobecności domykają obieg danych, z których korzystają reguły.
 - **Source materials:** `context/foundation/prd.md` (v1)
@@ -360,6 +360,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 (Append-only. Carried forward verbatim into each successor milestone's roadmap; empty on the very first milestone. Closure entries are written by this skill's `READY_TO_CLOSE → CLOSED` transition. Format:)
 
 - **M-<seq>: <Milestone name>** (`<milestone_id>`) — closed <YYYY-MM-DD>. <One-line outcome.>
+- **M-1: Pełny przepływ MVP, od układania grafiku do widoku pracownika** (`full-mvp-flow`) — closed 2026-12-03. Planista układa, generuje i zatwierdza grafik tygodniowy z walidacją reguł, pracownik z kontem widzi własne zmiany, a nieobecności i wnioski urlopowe zasilają reguły; F-01, F-02 i S-01–S-15 done, przepływ z PRD potwierdzony przez autora na produkcji.
 
 ## Done
 
