@@ -11096,8 +11096,19 @@ const steps = [
       !html.includes("Panel planisty"),
     'the start page in Polish, titled "Shiftly", with "Zaloguj się"',
   ),
-  // The sign-in page is still in English and says so.
-  visit(anonymous, "/auth/signin", 200, 'lang="en"'),
+  // The sign-in page is in Polish, says what to do about a forgotten password and has a way out.
+  visitChecked(
+    anonymous,
+    "/auth/signin",
+    200,
+    (html) =>
+      ['lang="pl"', "Zaloguj się", "Nie pamiętasz hasła? Poproś planistę o nowy link."].every((part) =>
+        html.includes(part),
+      ) &&
+      !html.includes('lang="en"') &&
+      linksOf(html).some((link) => link.href === "/" && link.text === "← Strona główna"),
+    'the sign-in page in Polish, with the link "← Strona główna"',
+  ),
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/dashboard", 401),
   visit(anonymous, "/my-schedule", 401),

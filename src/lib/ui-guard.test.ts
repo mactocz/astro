@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import appHeader from "@/components/AppHeader.astro?raw";
+import authCard from "@/components/auth/AuthCard.astro?raw";
 import formField from "@/components/auth/FormField.tsx?raw";
 import passwordToggle from "@/components/auth/PasswordToggle.tsx?raw";
 import serverError from "@/components/auth/ServerError.tsx?raw";
+import setPasswordForm from "@/components/auth/SetPasswordForm.tsx?raw";
+import signInForm from "@/components/auth/SignInForm.tsx?raw";
+import submitButton from "@/components/auth/SubmitButton.tsx?raw";
 import welcome from "@/components/Welcome.astro?raw";
+import setPasswordPage from "@/pages/auth/set-password.astro?raw";
+import signInPage from "@/pages/auth/signin.astro?raw";
 import startPage from "@/pages/index.astro?raw";
 
 // A colour or a size written into a view instead of read from the design tokens of `src/styles/global.css`: a hex value or
@@ -38,6 +44,12 @@ const TOKEN_VIEWS: [file: string, source: string][] = [
   ["components/auth/FormField.tsx", formField],
   ["components/auth/PasswordToggle.tsx", passwordToggle],
   ["components/auth/ServerError.tsx", serverError],
+  ["components/auth/AuthCard.astro", authCard],
+  ["components/auth/SignInForm.tsx", signInForm],
+  ["components/auth/SubmitButton.tsx", submitButton],
+  ["components/auth/SetPasswordForm.tsx", setPasswordForm],
+  ["pages/auth/signin.astro", signInPage],
+  ["pages/auth/set-password.astro", setPasswordPage],
 ];
 
 /** The lines that hold a literal, each with its number, so that a failure says where to look. */

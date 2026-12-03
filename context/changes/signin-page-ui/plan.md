@@ -504,28 +504,28 @@ komunikatu. Wdrożenie jak zwykle (`npx wrangler deploy`).
 
 #### Automated
 
-- [x] 2.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 2.2 Strażnik z trzema nowymi plikami przechodzi, a po próbnym dopisaniu literału oblewa (próba cofnięta)
-- [x] 2.3 Skrypt zrzutów raportuje w `forced-colors` obrys na polach i przełączniku hasła
-- [x] 2.4 `npm run smoke` przechodzi na lokalnym stacku przeciw `npm run preview`
+- [x] 2.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — 52cca77
+- [x] 2.2 Strażnik z trzema nowymi plikami przechodzi, a po próbnym dopisaniu literału oblewa (próba cofnięta) — 52cca77
+- [x] 2.3 Skrypt zrzutów raportuje w `forced-colors` obrys na polach i przełączniku hasła — 52cca77
+- [x] 2.4 `npm run smoke` przechodzi na lokalnym stacku przeciw `npm run preview` — 52cca77
 
 #### Manual
 
-- [x] 2.5 Formularze planisty (np. dodawanie zmiany i edycja pracownika) wyglądają poprawnie, także z błędami pól
-- [x] 2.6 Fokus klawiatury na polach i przełączniku hasła jest dobrze widoczny
+- [x] 2.5 Formularze planisty (np. dodawanie zmiany i edycja pracownika) wyglądają poprawnie, także z błędami pól — 52cca77
+- [x] 2.6 Fokus klawiatury na polach i przełączniku hasła jest dobrze widoczny — 52cca77
 
 ### Phase 3: Dwa widoki
 
 #### Automated
 
-- [ ] 3.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 3.2 Strażnik na wszystkich plikach obu stron zwraca pustą listę
-- [ ] 3.3 `npm run smoke` przechodzi z nowymi oczekiwaniami dla `/auth/signin`
+- [x] 3.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 3.2 Strażnik na wszystkich plikach obu stron zwraca pustą listę
+- [x] 3.3 `npm run smoke` przechodzi z nowymi oczekiwaniami dla `/auth/signin`
 
 #### Manual
 
-- [ ] 3.4 `/auth/signin` ma uzgodnione teksty i układ na desktopie i przy 390 px
-- [ ] 3.5 `/auth/set-password` (formularz, reguły hasła, ostrzeżenie o sesji, nieprawidłowy link) jest czytelne
+- [x] 3.4 `/auth/signin` ma uzgodnione teksty i układ na desktopie i przy 390 px
+- [x] 3.5 `/auth/set-password` (formularz, reguły hasła, ostrzeżenie o sesji, nieprawidłowy link) jest czytelne
 
 ### Phase 4: Zachowanie logowania
 

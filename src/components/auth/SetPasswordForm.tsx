@@ -38,7 +38,10 @@ export default function SetPasswordForm({ tokenHash, type }: Props) {
   }
   // Always rendered, so a screen reader is already watching the line when its text arrives.
   const repeatHint = (
-    <p aria-live="polite" className={cn("mt-1 min-h-4 text-xs", repeatMatches ? "text-green-300" : "text-blue-100/60")}>
+    <p
+      aria-live="polite"
+      className={cn("mt-1 min-h-4 text-xs", repeatMatches ? "text-success" : "text-muted-foreground")}
+    >
       {repeatMessage}
     </p>
   );
@@ -62,14 +65,17 @@ export default function SetPasswordForm({ tokenHash, type }: Props) {
         {/* The status word is for screen readers: the icon and the colour say the same to everybody else. */}
         <ul id={RULES_ID} aria-live="polite" aria-label="Wymagania wobec hasła" className="mt-2 space-y-1 text-xs">
           {RULES.map(({ key, label }) => (
-            <li key={key} className={cn("flex items-center gap-2", check[key] ? "text-green-300" : "text-blue-100/60")}>
+            <li
+              key={key}
+              className={cn("flex items-center gap-2", check[key] ? "text-success" : "text-muted-foreground")}
+            >
               {check[key] ? <Check className="size-3 shrink-0" /> : <Circle className="size-3 shrink-0" />}
               <span>{label}</span>
               <span className="sr-only">{check[key] ? "spełniony" : "niespełniony"}</span>
             </li>
           ))}
           {check.maxLength ? null : (
-            <li className="flex items-center gap-2 text-red-300">
+            <li className="text-destructive flex items-center gap-2">
               <Circle className="size-3 shrink-0" />
               <span>{TOO_LONG_LABEL}</span>
             </li>
@@ -93,11 +99,7 @@ export default function SetPasswordForm({ tokenHash, type }: Props) {
 
       <ServerError message={serverError} />
 
-      <Button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500"
-      >
+      <Button type="submit" disabled={pending} className="w-full rounded-lg">
         {pending ? "Zapisywanie..." : "Ustaw hasło"}
       </Button>
     </form>
