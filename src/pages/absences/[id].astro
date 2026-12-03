@@ -104,7 +104,8 @@ const uncheckedNote = waiting
   : "Nie udało się sprawdzić wpływu na grafik. Odśwież stronę.";
 const APPROVED_SCHEDULE_NOTE = "W zatwierdzonym grafiku zmiana zostaje, dopóki nie zatwierdzisz nowej wersji.";
 const NO_COLLISION_NOTE = "Ta osoba nie ma zmian w dniach wniosku w szkicach ani w zatwierdzonych grafikach.";
-const TRUNCATED_NOTE = `Nie sprawdzono wszystkich grafików: pokazano pierwsze ${IMPACT_SCHEDULES_LIMIT}.`;
+// The limit counts the schedules that were read, and not all of them need to show a collision.
+const TRUNCATED_NOTE = `Nie sprawdzono wszystkich grafików: sprawdzono pierwsze ${IMPACT_SCHEDULES_LIMIT}.`;
 
 // The project has no 404 page, so a missing absence gets its own message with this status.
 if (!absence) {

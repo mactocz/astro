@@ -212,6 +212,21 @@ describe("findVacationImpact", () => {
     expect(shifts[0]).toMatchObject({ remainingCount: 1, absentOthersCount: 1 });
   });
 
+  it("judges the absences of the others by the dates, also in a week that starts before or after the request", () => {
+    // The request is for 07.12 and 08.12. The night of 06.12 belongs to the week before and runs into the first day, and
+    // the week of 08.12 starts after the request does.
+    const earlier = schedule("earlier", [cell("night", 6, [ANNA, PIOTR, OLA, JAN], 3)]);
+    const later = schedule("later", [cell("morning", 0, [ANNA, PIOTR, OLA, JAN], 3)], { startDate: day(8) });
+    const absences = [away(PIOTR, day(7)), away(OLA, day(8)), away(JAN, day(5))];
+
+    const impact = findVacationImpact(request(day(7), day(8)), [earlier, later], absences);
+
+    expect(impact.schedules.map(({ id, shifts }) => [id, shifts[0].remainingCount])).toStrictEqual([
+      ["earlier", 2],
+      ["later", 2],
+    ]);
+  });
+
   it("works at the first and the last day a date can have", () => {
     const first = schedule("first", [cell("morning", 0)], { startDate: "2020-01-01" });
     const last = schedule("last", [cell("night", 0, [ANNA, PIOTR]), cell("morning", 6)], { startDate: "2099-12-31" });

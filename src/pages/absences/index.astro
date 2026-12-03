@@ -1,6 +1,6 @@
 ---
 import PlannerLayout from "@/layouts/PlannerLayout.astro";
-import { ABSENCE_LIST_LIMIT, countPendingRequests, listAbsencesPage } from "@/lib/absences";
+import { countPendingRequests, listAbsencesPage } from "@/lib/absences";
 import { getApprovalShifts } from "@/lib/approvals";
 import { listAssignments } from "@/lib/assignments";
 import { listEmployees } from "@/lib/employees";
@@ -135,7 +135,8 @@ if (requestsOnly) {
   viewLink = { href: "/absences", text: "Pokaż tylko ostatnie 12 miesięcy" };
   emptyText = "Nie wpisano jeszcze żadnej nieobecności.";
 }
-const truncatedNote = truncated ? `Lista jest obcięta do najnowszych ${ABSENCE_LIST_LIMIT} nieobecności.` : null;
+// The number is that of the rows shown, which a server with a lower `max_rows` makes smaller than the limit of the list.
+const truncatedNote = truncated ? `Lista jest obcięta do najnowszych ${absences.length} nieobecności.` : null;
 
 // The names of employees and the kinds of their absences (an L4 is health data): no cache may keep this page.
 Astro.response.headers.set("Cache-Control", "no-store");

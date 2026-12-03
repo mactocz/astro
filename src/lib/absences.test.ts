@@ -113,7 +113,7 @@ describe("listAbsencesPage", () => {
 
     expect(calls).toStrictEqual([
       ["from", "absences"],
-      ["select", expect.any(String)],
+      ["select", expect.any(String), { count: "exact" }],
       ["order", "start_date", { ascending: false }],
       ["order", "id", { ascending: true }],
       ["limit", 21],
@@ -185,7 +185,7 @@ describe("listAbsencesPage", () => {
 
     const { absences } = await listAbsencesPage(client);
 
-    expect(calls).toContainEqual(["select", expect.stringContaining("reported_by")]);
+    expect(calls).toContainEqual(["select", expect.stringContaining("reported_by"), { count: "exact" }]);
     expect(absences.map(({ id, reportedBy }) => [id, reportedBy])).toStrictEqual([
       ["a-1", "employee"],
       ["b-2", "planner"],
@@ -202,7 +202,7 @@ describe("listAbsencesPage", () => {
     expect(without.calls.some(([method]) => method === "eq")).toBe(false);
     expect(requests.calls).toStrictEqual([
       ["from", "absences"],
-      ["select", expect.any(String)],
+      ["select", expect.any(String), { count: "exact" }],
       ["eq", "type", "vacation"],
       ["eq", "status", "requested"],
       ["order", "start_date", { ascending: false }],
@@ -220,6 +220,15 @@ describe("listAbsencesPage", () => {
 
     expect(truncated).toBe(true);
     expect(absences.map(({ id }) => id)).toStrictEqual(["a-1", "b-2"]);
+  });
+
+  it("says the list is truncated when the server cut the answer off below the limit, by the exact count", async () => {
+    const cutOff = fakeClient({ data: [row("a-1", "2026-12-01"), row("b-2", "2026-11-01")], count: 3 });
+    const complete = fakeClient({ data: [row("a-1", "2026-12-01"), row("b-2", "2026-11-01")], count: 2 });
+
+    await expect(listAbsencesPage(cutOff.client)).resolves.toMatchObject({ truncated: true });
+    await expect(listAbsencesPage(complete.client)).resolves.toMatchObject({ truncated: false });
+    expect(cutOff.calls).toContainEqual(["select", expect.any(String), { count: "exact" }]);
   });
 
   it("is not truncated when the answer has exactly the limit", async () => {

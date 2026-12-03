@@ -10469,11 +10469,12 @@ const plannerApprovesImpactSchedule = [
 // the two days with the people left on it, and nothing of the other three schedules.
 const impactShiftLine = (offset, shift, hours) =>
   `${myDayLabel(daysFromMyToday(offset))}: ${impactShifts[shift].name} ${hours}`;
-const impactGroup = (key, status, shifts) => {
+// `id` is that of the schedule `key`, or of a version of it, which has its days and its label.
+const impactGroup = (key, status, shifts, id = impactIds[key]) => {
   const title = `Grafik ${periodFromMyToday(impactSchedules[key].start)}`;
   return {
-    id: impactIds[key],
-    links: [{ href: `/schedules/${impactIds[key]}/assign`, label: `${title}, ${status}`, text: title }],
+    id,
+    links: [{ href: `/schedules/${id}/assign`, label: `${title}, ${status}`, text: title }],
     lines: [`Smoke-${runId}-impact-${key}`, status],
     shifts,
   };
@@ -10509,6 +10510,16 @@ const visitImpactRequest = (what, status, describe) =>
     },
     describe,
   );
+// With a version of the schedule approved the same shift stands in both, and the group of the version says its number.
+// The two have the same start date, so the ids order them.
+const impactOfRequestWithVersion = () => {
+  const { notes, schedules } = impactOfRequest();
+  const [approved, draft] = schedules;
+  const version = impactGroup("approved", "Szkic, wersja 2", approved.shifts, impactIds.version);
+  return { sections: 1, notes, schedules: [...[approved, version].sort((a, b) => (a.id < b.id ? -1 : 1)), draft] };
+};
+// A request of `asks` that started yesterday, far from every schedule of the fixture.
+const impactStartedBody = () => reportBody("vacation", daysFromMyToday(-1), daysFromMyToday(1), impactEmployeeIds.asks);
 // The critical item of the draft for the shift of `asks` on `date`, once the leave is approved.
 const impactAbsenceItem = (date) => {
   const range = myAbsenceDays(impactDay, impactNextDay).replace(/ \(.*\)$/, "");
@@ -10597,6 +10608,58 @@ const vacationImpactSteps = [
     describe: "a critical item for each shift of the person on the days of the approved leave",
     excerpt: violationsExcerpt,
   }),
+
+  [
+    `${planner.label}: rpc create_schedule_version makes a new version of the approved schedule of the impact steps`,
+    async () => {
+      const result = await rpc("create_schedule_version", await accessToken(planner), {
+        p_schedule_id: impactIds.approved,
+      });
+      impactIds.version = parseJson(result.body);
+      return result;
+    },
+    { status: 200, check: isUuidText, describe: "the id of the new draft" },
+  ],
+  visitLeaveRequest(
+    "a leave request whose shift stands in a version too names the number of that version",
+    () => `/absences/${reportIds.impactAsks}`,
+    {
+      person: impactName("asks"),
+      email: impactPeople.asks.email,
+      days: myAbsenceDays(impactDay, impactNextDay),
+      status: "Zatwierdzona",
+      impact: impactOfRequestWithVersion,
+    },
+    'the approved schedule and its version 2 as "Szkic, wersja 2", each with the night shift, and the draft',
+  ),
+  callsVersionFunction(planner, "discard_schedule_version", "drops that version again", () => impactIds.version, {
+    status: 204,
+  }),
+
+  serviceRoleInsertsAbsences(
+    "writes a leave request of the person that started yesterday",
+    () => [asRequest(impactStartedBody())],
+    keepReportIds("impactStarted"),
+    "that request",
+  ),
+  visitLeaveRequest(
+    "a leave request some of whose days are over says so and still offers the decision",
+    () => `/absences/${reportIds.impactStarted}`,
+    {
+      person: impactName("asks"),
+      email: impactPeople.asks.email,
+      days: myAbsenceDays(daysFromMyToday(-1), daysFromMyToday(1)),
+      status: "Wnioskowana",
+      termNote: REQUEST_PARTLY_PAST_NOTE,
+      impact: () => NO_SHIFTS_IMPACT,
+    },
+    `the request with "${REQUEST_PARTLY_PAST_NOTE}", no shift on its days and the buttons of the decision`,
+  ),
+  serviceRoleRemovesAbsences(
+    "the leave request that started yesterday",
+    () => `?id=eq.${reportIds.impactStarted}`,
+    isAbsences(() => [storedRequest("impactStarted", impactStartedBody())]),
+  ),
 
   serviceRoleRemovesAbsences(
     "the absences of the people of the impact steps",

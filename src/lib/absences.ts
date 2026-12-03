@@ -109,7 +109,7 @@ export function assertCompleteRead(rowCount: number, exactCount: number | null, 
 /**
  * The newest absences the session may see (at most `limit`, the latest start first, then `id`; the database orders and cuts
  * them) in the order of `sortAbsences`, and `truncated`, true when more exist than were returned (one row beyond the limit is
- * read to tell). With `endingFrom` (`YYYY-MM-DD`) only the absences that end on or after that day are read: those that are
+ * read, and the database counts the rows, to tell). With `endingFrom` (`YYYY-MM-DD`) only the absences that end on or after that day are read: those that are
  * over by then are left out, which is the page's default view of the last twelve months. With `employeeId` only those of
  * that person are read (row-level security still decides what the session sees). With `pendingRequestsOnly` only the leave
  * requests that wait for a decision are read, in the same order and with the same limit. Throws when the database fails,
@@ -128,7 +128,7 @@ export async function listAbsencesPage(
   if (!Number.isInteger(limit) || limit < 1 || limit >= READ_LIMIT) {
     throw new RangeError(`The limit must be a whole number from 1 to ${READ_LIMIT - 1}, got ${limit}`);
   }
-  let query = supabase.from(TABLE).select(COLUMNS);
+  let query = supabase.from(TABLE).select(COLUMNS, { count: "exact" });
   if (endingFrom !== undefined) {
     query = query.gte("end_date", endingFrom);
   }
@@ -139,7 +139,7 @@ export async function listAbsencesPage(
     query = query.eq("type", PENDING_REQUEST.type).eq("status", PENDING_REQUEST.status);
   }
   // One row more than the limit tells whether there is anything beyond it.
-  const { data, error } = await query
+  const { data, error, count } = await query
     .order("start_date", { ascending: false })
     .order("id", { ascending: true })
     .limit(limit + 1);
@@ -147,7 +147,13 @@ export async function listAbsencesPage(
     throw readFailure("list", error);
   }
   const absences = toAbsences(data);
-  return { absences: sortAbsences(absences.slice(0, limit)), truncated: absences.length > limit };
+  const returned = absences.slice(0, limit);
+  // The exact count catches what the extra row cannot: a server whose `max_rows` is below the limit cuts the answer off
+  // before that row.
+  return {
+    absences: sortAbsences(returned),
+    truncated: absences.length > limit || (count ?? 0) > returned.length,
+  };
 }
 
 /**

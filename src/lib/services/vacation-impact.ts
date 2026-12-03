@@ -74,14 +74,39 @@ export function impactAbsenceWindow({ startDate, endDate }: Pick<ImpactRequest, 
   return { from: addDays(startDate, -1), to: addDays(endDate, 1) };
 }
 
+// A span of minutes, from midnight of the first day of whatever it is counted from.
+type Span = ReturnType<typeof absenceInterval>;
+
+// The approved absences of every person as spans counted from `base`. Made once for all the schedules, so that the dates
+// of an absence are parsed once, and a shift looks at the people of its own cell only: the page of a long request would
+// otherwise pay for every pair of a shift and an absence of anybody.
+function approvedSpans(base: string, absences: readonly OtherAbsence[]): Map<string, Span[]> {
+  const byEmployee = new Map<string, Span[]>();
+  for (const absence of absences) {
+    if (!isAbsenceConfirmed(absence.status)) {
+      continue;
+    }
+    const span = absenceInterval(base, absence);
+    const spans = byEmployee.get(absence.employeeId);
+    if (spans === undefined) {
+      byEmployee.set(absence.employeeId, [span]);
+    } else {
+      spans.push(span);
+    }
+  }
+  return byEmployee;
+}
+
 // The shifts of the person in `schedule` that share a moment with the days of the request, by day, start and shift id.
-// `approved` holds approved absences only.
+// `approved` holds the spans of the approved absences, counted from the first day of the request.
 function collidingShifts(
   schedule: ImpactScheduleData,
   request: ImpactRequest,
-  approved: readonly OtherAbsence[],
+  approved: ReadonlyMap<string, readonly Span[]>,
 ): VacationImpactShift[] {
   const { startDate } = schedule;
+  // What turns a time of this schedule into one counted from the first day of the request.
+  const shiftToBase = absenceInterval(request.startDate, { startDate, endDate: startDate }).start;
   const snapshot = new Map(schedule.approvedShifts.map((shift) => [shift.shiftId, shift]));
   const days = dayColumns(startDate);
   const vacation = absenceInterval(startDate, request);
@@ -97,8 +122,8 @@ function collidingShifts(
       continue;
     }
     const others = [...new Set(cell.employeeIds)].filter((id) => id !== request.employeeId);
-    const duringShift = approved.filter((absence) => rangesOverlap(span, absenceInterval(startDate, absence)));
-    const away = others.filter((id) => duringShift.some((absence) => absence.employeeId === id));
+    const fromBase = { start: span.start + shiftToBase, end: span.end + shiftToBase };
+    const away = others.filter((id) => approved.get(id)?.some((absent) => rangesOverlap(fromBase, absent)));
     const { date, label } = days[cell.dayOffset];
     found.push({
       startMinute: shift.startMinute,
@@ -141,7 +166,7 @@ export function findVacationImpact(
   schedules: readonly ImpactScheduleData[],
   absences: readonly OtherAbsence[],
 ): VacationImpact {
-  const approved = absences.filter(({ status }) => isAbsenceConfirmed(status));
+  const approved = approvedSpans(request.startDate, absences);
   const found: VacationImpactSchedule[] = schedules
     .filter(({ superseded }) => !superseded)
     .map((schedule) => ({

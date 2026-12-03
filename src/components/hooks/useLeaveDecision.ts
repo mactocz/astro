@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { LeaveDecision } from "@/types";
 
+// A session that ran out or lost its role stores nothing.
+const SESSION_ERROR = "Sesja wygasła lub brak uprawnień. Zaloguj się ponownie.";
 // The two answers of the route that say something about the request itself; anything else leaves it open whether the
 // decision was stored.
 const ALREADY_DECIDED_ERROR = "Ten wniosek jest już rozpatrzony. Odśwież stronę.";
@@ -8,6 +10,9 @@ const GONE_ERROR = "Tego wniosku już nie ma: pracownik mógł go wycofać. Odś
 const DECISION_ERROR = "Nie udało się zapisać decyzji. Odśwież stronę i sprawdź status.";
 
 function failureMessage(status: number): string {
+  if (status === 401 || status === 403) {
+    return SESSION_ERROR;
+  }
   if (status === 409) {
     return ALREADY_DECIDED_ERROR;
   }
