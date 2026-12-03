@@ -7963,8 +7963,8 @@ const versionPageSteps = [
 
 // The employee's own page over the version fixture, in the state the steps above leave: R as a week they were taken off
 // (its current version 2 leaves them out), X as it was approved and C as a new version. R and X start on the same day, so
-// their cards are told apart by what they hold, and neither has the note about shared days. These steps come after every
-// other assertion about /my-schedule, which must not see these weeks.
+// their cards are told apart by what they hold, and neither has the note about shared days. These steps come after the
+// earlier assertions about /my-schedule, which must not see these weeks; the steps of the notes (S-15) read the page later.
 const MY_CHANGED_NOTE = "Grafik zmieniony: to nowa wersja tego tygodnia.";
 const MY_REMOVED_NOTE = "Grafik na te dni został zmieniony i nowa wersja Cię nie obejmuje.";
 
@@ -10114,7 +10114,8 @@ const plannerRequestSteps = [
 // The schedules are built and approved before the person has any absence. Then come a sick leave on day 1 (written by the
 // service role as a report of the employee), an entry of the planner on day 3, one on day 5, where there is no shift, and
 // one on the day of the shift of the draft. A new version without the shift of day 1 then takes the place of the approved
-// one. The rows stay until the final cleanup, so these steps come after every other step, in the sessions of the ones above.
+// one. The rows stay until the final cleanup, so these steps come after the other absence steps, in the sessions of the
+// ones above; only the steps of the impact and of the notes (S-15), on fixtures of their own, follow them.
 const COLLISION_UNCHECKED = "Nie udało się sprawdzić kolizji z zatwierdzonymi grafikami.";
 const collEmployee = {
   first_name: "Smoke",
