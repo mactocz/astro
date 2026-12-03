@@ -626,8 +626,25 @@ Znane ograniczenia:
   linku przy rozpatrzonym wniosku, liczbę w uwadze o obciętej liście i dokładne zliczanie w odczycie listy. Nowa praca
   Workera jest na `/absences/<id>`, `/my-schedule` i stronie zatwierdzonego grafiku. Ostatni zapisany pomiar
   poprzedniego kodu to ten po S-14 (p50 9,66 ms, p99 38,33 ms, bez rozbicia na trasy).
-- Jeszcze niepotwierdzone: `db push` przed wdrożeniem (4.5), sprawdzenie na produkcji z usunięciem testowych wniosków
-  (4.6) i pomiar po wdrożeniu (4.7).
+- `db push` przed wdrożeniem (4.5) i sprawdzenie na produkcji z usunięciem testowych wniosków (4.6): potwierdzenie
+  autora, 2026-12-03. Wyników poszczególnych kroków sprawdzenia nie zapisano.
+- Czas CPU po wdrożeniu (4.7), z `wrangler tail` autora, 2026-12-03, 08:13–08:16 UTC: 46 żądań, wszystkie `ok` i 200,
+  bez `exceededCpu`, wyjątków i wpisów w logach; łącznie p50 5 ms, p99 11 ms.
+
+  | Trasa (GET)     | Żądań | Mediana | Najwięcej |
+  | --------------- | ----- | ------- | --------- |
+  | `/planner`      | 12    | 3 ms    | 5 ms      |
+  | `/my-absences`  | 11    | 7 ms    | 10 ms     |
+  | `/absences`     | 10    | 7 ms    | 11 ms     |
+  | `/my-schedule`  | 10    | 4,5 ms  | 6 ms      |
+  | `/absences/<id>` | 2    | 4 ms    | 4 ms      |
+  | `/schedules`    | 1     | 11 ms   | 11 ms     |
+
+- Mediany mieszczą się w limicie 10 ms planu Workers Free; ponad limit były dwa żądania po 11 ms (`/absences` i
+  `/schedules`), oba `ok`, więc decyzja o planie Free (2026-11-28) pozostaje. Z p50 9,66 ms po S-14 tych liczb nie da
+  się porównać, bo nie wiadomo, jakie żądania tam mierzono.
+- Czego pomiar nie obejmuje: dla `/absences/<id>` są tylko dwa żądania i z logu nie widać, czy to strona czekającego
+  wniosku z podglądem; nie zmierzono strony zatwierdzonego grafiku (`/schedules/<id>/assign`) ani trasy decyzji.
 
 ### Wycofanie
 
