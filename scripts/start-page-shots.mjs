@@ -495,6 +495,23 @@ async function anonymousAuthShots(tab) {
   await stateShot(tab, "setpassword-invalid", "/auth/set-password?type=invite", null, 400);
   await focusShots(tab, "setpassword", SET_PASSWORD_PATH);
   await forcedFocusShots(tab, "setpassword", SET_PASSWORD_PATH);
+  await hoverShots(tab, "setpassword", SET_PASSWORD_PATH);
+  await stateShot(tab, "setpassword-validation", SET_PASSWORD_PATH, () => pressSubmit(tab));
+  // The answer of the app is stood in for in the page, so that the made-up token is never sent anywhere.
+  const sendWith = async (fetchStandIn) => {
+    await tab.evaluate(`window.fetch = ${fetchStandIn}`);
+    await typeInto(tab, "password", "Shots-1!x");
+    await typeInto(tab, "passwordRepeat", "Shots-1!x");
+    await pressSubmit(tab);
+  };
+  await stateShot(tab, "setpassword-error", SET_PASSWORD_PATH, () =>
+    sendWith(`async () => new Response('{"error":"invalid_link"}', { status: 400 })`),
+  );
+  await stateShot(tab, "setpassword-loading", SET_PASSWORD_PATH, async () => {
+    await sendWith("() => new Promise(() => undefined)");
+    const button = await tab.evaluate(`${SUBMIT}.textContent.trim() + ", disabled=" + ${SUBMIT}.disabled`);
+    console.log(`setpassword-loading button: ${button}`);
+  });
 }
 
 async function signInAs(tab, account) {

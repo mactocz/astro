@@ -531,25 +531,25 @@ komunikatu. Wdrożenie jak zwykle (`npx wrangler deploy`).
 
 #### Automated
 
-- [x] 4.1 `npm test` przechodzi z testami `sign-in.ts` i `signInPageRedirect`
-- [x] 4.2 `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [x] 4.3 `npm run smoke` przechodzi z nowymi krokami na lokalnym stacku
+- [x] 4.1 `npm test` przechodzi z testami `sign-in.ts` i `signInPageRedirect` — 6fbf69c
+- [x] 4.2 `npm run lint`, `npx astro check` i `npm run build` przechodzą — 6fbf69c
+- [x] 4.3 `npm run smoke` przechodzi z nowymi krokami na lokalnym stacku — 6fbf69c
 
 #### Manual
 
-- [x] 4.4 Błędne hasło pokazuje polski komunikat i zostawia wpisany e-mail
-- [x] 4.5 Po wysłaniu przycisk pokazuje „Logowanie...” i jest wyłączony, a po powrocie „Wstecz” znów działa
-- [x] 4.6 Zalogowany wchodzący na `/auth/signin` trafia na swoją część aplikacji
+- [x] 4.4 Błędne hasło pokazuje polski komunikat i zostawia wpisany e-mail — 6fbf69c
+- [x] 4.5 Po wysłaniu przycisk pokazuje „Logowanie...” i jest wyłączony, a po powrocie „Wstecz” znów działa — 6fbf69c
+- [x] 4.6 Zalogowany wchodzący na `/auth/signin` trafia na swoją część aplikacji — 6fbf69c
 
 ### Phase 5: Stany, bramka i zabezpieczenie
 
 #### Automated
 
-- [ ] 5.1 Strażnik oblewa po próbnym dopisaniu literału do widoku logowania (próba cofnięta)
-- [ ] 5.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 5.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A
+- [x] 5.1 Strażnik oblewa po próbnym dopisaniu literału do widoku logowania (próba cofnięta)
+- [x] 5.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 5.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A
 
 #### Manual
 
-- [ ] 5.4 W `visual-gate.md` każdy z siedmiu stanów jest pokazany albo oznaczony N/A z powodem
-- [ ] 5.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i zgadza się z tym, czego pilnuje strażnik
+- [x] 5.4 W `visual-gate.md` każdy z siedmiu stanów jest pokazany albo oznaczony N/A z powodem
+- [x] 5.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i zgadza się z tym, czego pilnuje strażnik
