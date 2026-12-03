@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import appHeader from "@/components/AppHeader.astro?raw";
+import formField from "@/components/auth/FormField.tsx?raw";
+import passwordToggle from "@/components/auth/PasswordToggle.tsx?raw";
+import serverError from "@/components/auth/ServerError.tsx?raw";
 import welcome from "@/components/Welcome.astro?raw";
 import startPage from "@/pages/index.astro?raw";
 
@@ -32,6 +35,9 @@ const TOKEN_VIEWS: [file: string, source: string][] = [
   ["components/AppHeader.astro", appHeader],
   ["components/Welcome.astro", welcome],
   ["pages/index.astro", startPage],
+  ["components/auth/FormField.tsx", formField],
+  ["components/auth/PasswordToggle.tsx", passwordToggle],
+  ["components/auth/ServerError.tsx", serverError],
 ];
 
 /** The lines that hold a literal, each with its number, so that a failure says where to look. */
@@ -42,7 +48,7 @@ function literalLines(source: string): string[] {
 describe("views on design tokens", () => {
   it.each(TOKEN_VIEWS)("%s has no literal colour or arbitrary value", (_file, source) => {
     // An import that brought nothing would pass for a clean file.
-    expect(source).toContain("---");
+    expect(source.trim()).not.toBe("");
     expect(literalLines(source)).toStrictEqual([]);
   });
 });

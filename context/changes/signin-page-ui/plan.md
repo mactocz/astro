@@ -496,23 +496,23 @@ komunikatu. Wdrożenie jak zwykle (`npx wrangler deploy`).
 
 #### Automated
 
-- [x] 1.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 1.2 W `screenshots/before/` są zrzuty wszystkich pozycji zestawu `auth`
-- [x] 1.3 Anonimowe zrzuty po zmianie tokenów są piksel w piksel takie jak „przed”
+- [x] 1.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — 3b425f3
+- [x] 1.2 W `screenshots/before/` są zrzuty wszystkich pozycji zestawu `auth` — 3b425f3
+- [x] 1.3 Anonimowe zrzuty po zmianie tokenów są piksel w piksel takie jak „przed” — 3b425f3
 
 ### Phase 2: Wspólne pola
 
 #### Automated
 
-- [ ] 2.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 2.2 Strażnik z trzema nowymi plikami przechodzi, a po próbnym dopisaniu literału oblewa (próba cofnięta)
-- [ ] 2.3 Skrypt zrzutów raportuje w `forced-colors` obrys na polach i przełączniku hasła
-- [ ] 2.4 `npm run smoke` przechodzi na lokalnym stacku przeciw `npm run preview`
+- [x] 2.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 2.2 Strażnik z trzema nowymi plikami przechodzi, a po próbnym dopisaniu literału oblewa (próba cofnięta)
+- [x] 2.3 Skrypt zrzutów raportuje w `forced-colors` obrys na polach i przełączniku hasła
+- [x] 2.4 `npm run smoke` przechodzi na lokalnym stacku przeciw `npm run preview`
 
 #### Manual
 
-- [ ] 2.5 Formularze planisty (np. dodawanie zmiany i edycja pracownika) wyglądają poprawnie, także z błędami pól
-- [ ] 2.6 Fokus klawiatury na polach i przełączniku hasła jest dobrze widoczny
+- [x] 2.5 Formularze planisty (np. dodawanie zmiany i edycja pracownika) wyglądają poprawnie, także z błędami pól
+- [x] 2.6 Fokus klawiatury na polach i przełączniku hasła jest dobrze widoczny
 
 ### Phase 3: Dwa widoki
 
