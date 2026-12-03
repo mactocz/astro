@@ -1,0 +1,40 @@
+---
+// The one header of the app: the start page and every page of PlannerLayout. It reads the session of the request.
+interface Props {
+  /** The way back to the planner's panel, for the pages under it. */
+  showBackLink?: boolean;
+}
+
+const { showBackLink = false } = Astro.props;
+const { user } = Astro.locals;
+
+// A link or the sign-out button. The ring takes the full `--ring`; `outline-hidden` keeps an outline for the high
+// contrast mode of a system, which drops the shadow a ring is drawn with.
+const linkClass =
+  "rounded-sm text-link transition-colors hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring";
+---
+
+<header class="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-2 text-sm">
+  {showBackLink && (
+    <a href="/planner" class:list={["py-1", linkClass]}>
+      ← Panel planisty
+    </a>
+  )}
+  {user ? (
+    <div class="ml-auto flex min-w-0 items-center gap-3">
+      <span class="truncate text-muted-foreground">{user.email}</span>
+      <form method="POST" action="/api/auth/signout" class="shrink-0">
+        <button type="submit" class={linkClass}>
+          Wyloguj się
+        </button>
+      </form>
+    </div>
+  ) : (
+    <>
+      <span class="text-muted-foreground">Nie jesteś zalogowany</span>
+      <a href="/auth/signin" class:list={["ml-auto", linkClass]}>
+        Zaloguj się
+      </a>
+    </>
+  )}
+</header>
