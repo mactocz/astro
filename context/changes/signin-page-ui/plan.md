@@ -496,9 +496,9 @@ komunikatu. Wdrożenie jak zwykle (`npx wrangler deploy`).
 
 #### Automated
 
-- [ ] 1.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 1.2 W `screenshots/before/` są zrzuty wszystkich pozycji zestawu `auth`
-- [ ] 1.3 Anonimowe zrzuty po zmianie tokenów są piksel w piksel takie jak „przed”
+- [x] 1.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 1.2 W `screenshots/before/` są zrzuty wszystkich pozycji zestawu `auth`
+- [x] 1.3 Anonimowe zrzuty po zmianie tokenów są piksel w piksel takie jak „przed”
 
 ### Phase 2: Wspólne pola
 
