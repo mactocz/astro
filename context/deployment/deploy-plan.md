@@ -620,7 +620,14 @@ Znane ograniczenia:
 
 ### Wynik
 
-Jeszcze nie wdrożone.
+- Wdrożone na produkcję 2026-12-03 (potwierdzenie autora).
+- **Pomiaru CPU przed wdrożeniem nie wykonano** (krok 1, punkt 4.4 planu), więc punkt zostaje niezaznaczony. Dla
+  `/planner` i `/absences` strata jest mała: na `/planner` S-15 zmieniło jedno słowo w tekście, a na `/absences` podpis
+  linku przy rozpatrzonym wniosku, liczbę w uwadze o obciętej liście i dokładne zliczanie w odczycie listy. Nowa praca
+  Workera jest na `/absences/<id>`, `/my-schedule` i stronie zatwierdzonego grafiku. Ostatni zapisany pomiar
+  poprzedniego kodu to ten po S-14 (p50 9,66 ms, p99 38,33 ms, bez rozbicia na trasy).
+- Jeszcze niepotwierdzone: `db push` przed wdrożeniem (4.5), sprawdzenie na produkcji z usunięciem testowych wniosków
+  (4.6) i pomiar po wdrożeniu (4.7).
 
 ### Wycofanie
 
