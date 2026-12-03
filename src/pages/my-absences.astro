@@ -2,7 +2,7 @@
 import OwnAbsenceForm from "@/components/absences/OwnAbsenceForm";
 import RemoveOwnAbsenceButton from "@/components/absences/RemoveOwnAbsenceButton";
 import PlannerLayout from "@/layouts/PlannerLayout.astro";
-import { ABSENCE_LIST_LIMIT, listAbsencesPage } from "@/lib/absences";
+import { listAbsencesPage } from "@/lib/absences";
 import { findEmployeeIdByUserId } from "@/lib/employees";
 import { isPendingVacationRequest } from "@/lib/services/absence";
 import { EMPLOYEE_HOME } from "@/lib/services/access";
@@ -44,7 +44,8 @@ const cards = absences.map((absence) => {
     summary: `${type}, ${days}`,
   };
 });
-const truncatedNote = truncated ? `Lista jest obcięta do najnowszych ${ABSENCE_LIST_LIMIT} nieobecności.` : null;
+// The number is that of the rows shown, which a server with a lower `max_rows` makes smaller than the limit of the list.
+const truncatedNote = truncated ? `Lista jest obcięta do najnowszych ${absences.length} nieobecności.` : null;
 
 // The sentences are strings, not wrapped markup, so the page carries each on one line and the smoke test can look for it.
 const PLANNER_MESSAGE = "To jest strona pracownika. Nieobecności znajdziesz w panelu planisty.";

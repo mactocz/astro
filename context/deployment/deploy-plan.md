@@ -555,3 +555,75 @@ Znane ograniczenia:
 aby to zamknąć, potrzebna jest nowa migracja przywracająca poprzednią politykę `insert`. Złożone wnioski zostają:
 starszy kod pokazuje je planiście jako „Wnioskowana” i pozwala je usunąć. Pokaże przy nich także formularz edycji;
 zapis ze zmianą rodzaju lub dat skończy się ogólnym błędem, bo wyzwalacz zostaje.
+
+## Decyzja o wniosku urlopowym (S-15)
+
+Kroki wdrożenia akceptacji i odrzucania wniosków, w tej kolejności. Legenda jak wyżej. Wykonuje je autor; agent
+niczego na produkcji nie czyta ani nie zmienia. **Nie uruchamiać `npm run smoke` na produkcji.**
+
+Migracja `20261202120000_vacation_decisions.sql`:
+
+- dodaje funkcję `decide_leave_request` (jedyny zapis decyzji) i dwa wyzwalacze, które odmawiają planiście zmiany
+  rodzaju lub dat oraz usunięcia wniosku, czekającego i rozstrzygniętego; zastępują one blokadę z S-14;
+- nie zmienia danych i nie dodaje kolumn, polityk ani grantów na tabelach.
+
+**Kolejność: `db push`, potem kod.** Między nimi przycisk „Usuń wniosek” obecnego kodu kończy się błędem. Nowy kod bez
+migracji nie zapisałby żadnej decyzji.
+
+Znane ograniczenia:
+
+- decyzji nie da się cofnąć w aplikacji, a rozstrzygniętego wniosku nie usunie ani planista, ani pracownik;
+- podgląd wpływu obejmuje najwyżej 30 grafików, w których osoba ma zmiany w oknie wniosku;
+- o decyzji nie idzie żaden e-mail; pracownik widzi status w aplikacji;
+- odrzucone wnioski nie mają limitu i zostają na liście nieobecności.
+
+### Checklista
+
+1. **[U]** Pomiar przed wdrożeniem (obecny kod): w terminalu
+   `npx wrangler tail shiftly --format json > $env:TEMP\tail-przed.json`, potem jako planista otworzyć po około 10 razy
+   `/planner` i `/absences`, i przerwać `Ctrl+C`. Czas CPU to pole `cpuTime` (ms) przy adresie żądania; osobno dla obu
+   tras zapisać niżej medianę i najwyższą wartość. Pliku z logiem nie dodawać do repozytorium.
+2. **[U]** Scalić PR po zielonym CI i pobrać `master`.
+3. **[U]** `npx supabase migration list` (powinna brakować tylko migracji S-15), potem `npx supabase db push`.
+4. **[U]** `npm run build`, potem `npx wrangler deploy`.
+5. **[U]** Sprawdzenie na produkcji przy włączonym
+   `npx wrangler tail shiftly --format json > $env:TEMP\tail-po.json`, na koncie pracownika, do którego autor ma
+   dostęp, z testowym zatwierdzonym grafikiem, w którym ta osoba ma zmianę dziś lub później (pracownik nie złoży
+   wniosku o minione dni), i ze szkicem jego nowej wersji:
+   - pracownik składa wniosek o urlop na dzień tej zmiany;
+   - planista: `/absences`, „Pokaż wnioski”, „Podgląd”; sekcja „Wpływ na grafik” pokazuje tę zmianę w obu wersjach;
+     „Zaakceptuj” i potwierdzenie; strona pokazuje „Status: Zatwierdzona” bez przycisków;
+   - pracownik widzi „Status: Zatwierdzona” bez „Usuń” i dopisek pod zmianą na „Mój grafik”; planista widzi w szkicu
+     naruszenie krytyczne, a w zatwierdzonym grafiku sekcję „Kolizje z nieobecnościami”;
+   - drugi wniosek: „Odrzuć”, pracownik widzi „Status: Odrzucona”;
+   - w logach wynik `ok`, bez `exceededCpu`; czas CPU `/planner`, `/absences`, `/absences/<id>` czekającego wniosku i
+     `/my-schedule` osobno zapisać niżej. Wyzwalacz powrotu do planu Paid jak w „Decyzja o planie konta”.
+6. **[U]** Usunąć testowe wnioski w SQL Editor projektu w chmurze (aplikacja ich nie usunie). To **nieodwracalne**, więc
+   najpierw podgląd; w wyniku będą też prawdziwe wnioski, których nie ruszać:
+
+   ```sql
+   select a.id, e.last_name, e.first_name, a.status, a.start_date, a.end_date
+   from public.absences as a
+   join public.employees as e on e.id = a.employee_id
+   where a.type = 'vacation' and (a.status = 'requested' or a.reported_by = 'employee')
+   order by a.start_date;
+   ```
+
+   a dopiero po sprawdzeniu, w osobnym uruchomieniu, po jednym:
+
+   ```sql
+   delete from public.absences where id = '<id>' returning id, status, start_date, end_date;
+   ```
+
+   Testowy grafik zostaje, bo zatwierdzonej wersji aplikacja nie usunie; usunięcie całej serii opisuje sekcja „Nowa
+   wersja grafiku (S-12)”, krok 5.
+
+### Wynik
+
+Jeszcze nie wdrożone.
+
+### Wycofanie
+
+`npx wrangler rollback` cofa kod, nie schemat. Starszy kod na nowym schemacie nie usunie wniosku („Usuń wniosek” kończy
+się błędem), bo blokada jest w bazie. Aby przywrócić planiście usuwanie i blokadę z S-14, potrzebna jest nowa migracja,
+która odtwarza wyzwalacz S-14, usuwa dwa nowe i funkcję decyzji. Rozstrzygnięte wnioski zostają.

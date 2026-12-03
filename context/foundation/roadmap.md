@@ -57,7 +57,7 @@ Planista (kierownik zespołu z pracą zmianową) traci wiele godzin na ręczne u
 | S-12 | schedule-new-version        | utworzyć nową wersję zatwierdzonego grafiku                       | S-08, S-11    | FR-021                                           | done |
 | S-13 | employee-absence-report     | zgłosić nieobecność inną niż urlop; widoczność wzajemna           | S-07, S-11    | FR-004, FR-005, FR-014                           | done |
 | S-14 | vacation-request            | (pracownik) złożyć wniosek urlopowy i widzieć jego status         | S-07, S-11    | FR-006, FR-014                                   | done |
-| S-15 | vacation-decision           | zaakceptować lub odrzucić wniosek urlopowy z wpływem na grafik    | S-14          | FR-007, US-01                                    | proposed |
+| S-15 | vacation-decision           | zaakceptować lub odrzucić wniosek urlopowy z wpływem na grafik    | S-14          | FR-007, US-01                                    | in-progress |
 
 ## Streams
 
@@ -303,12 +303,12 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-06, S-09, S-12, S-13
 - **Blockers:** —
 - **Unknowns:**
-  - Czy zdjąć planiście usuwanie nierozpatrzonego wniosku, żeby każdy wniosek kończył się decyzją ze śladem (usunięty wniosek po prostu znika pracownikowi, bez "Odrzucona")? — Owner: user. Block: no.
-  - Odrzucony wniosek nie liczy się do limitu 10 wniosków, a pracownik go nie usunie: czy ograniczyć narastanie takich wierszy (odczyt zasilający reguły odmawia przy 1000)? Każdy z nich wymaga najpierw decyzji planisty. — Owner: user. Block: no.
-  - Zdanie "Akceptacji i odrzucenia jeszcze nie ma..." na stronie wniosku (i jego kopia w `scripts/smoke.mjs`) przestanie być prawdziwe: czym je zastąpić? — Owner: user. Block: no.
+  - Czy zdjąć planiście usuwanie nierozpatrzonego wniosku, żeby każdy wniosek kończył się decyzją ze śladem (usunięty wniosek po prostu znika pracownikowi, bez "Odrzucona")? — rozstrzygnięte 2026-12-02 w planowaniu: planista nie usunie i nie zmieni wniosku, ani czekającego, ani rozstrzygniętego (pilnuje tego baza); decyzja jest ostateczna, a czekający wniosek nadal może wycofać pracownik, zob. `context/changes/vacation-decision/plan.md`. — Owner: user. Block: no.
+  - Odrzucony wniosek nie liczy się do limitu 10 wniosków, a pracownik go nie usunie: czy ograniczyć narastanie takich wierszy (odczyt zasilający reguły odmawia przy 1000)? Każdy z nich wymaga najpierw decyzji planisty. — rozstrzygnięte 2026-12-02: bez limitu odrzuconych wniosków (przyjęte ryzyko, bo każdy wymaga decyzji planisty). — Owner: user. Block: no.
+  - Zdanie "Akceptacji i odrzucenia jeszcze nie ma..." na stronie wniosku (i jego kopia w `scripts/smoke.mjs`) przestanie być prawdziwe: czym je zastąpić? — rozstrzygnięte 2026-12-02: czekający wniosek mówi "Wniosku nie można edytować ani usunąć: możesz go zaakceptować albo odrzucić.", a rozstrzygnięty "Wniosek jest rozpatrzony: nie można go zmienić ani usunąć.". — Owner: user. Block: no.
   - Czas CPU osobno dla `/planner` i `/absences`: po S-14 zapisano tylko łączne p50 9,66 ms (limit planu Workers Free: 10 ms) i p99 38,33 ms, więc nie wiadomo, które trasy są blisko limitu; zmierzyć przy S-15, zanim dołoży do tych stron pracę. — Owner: user. Block: no.
 - **Risk:** Akceptacja zmienia wagę kolizji z ostrzeżenia na krytyczne i może unieważnić już ułożony grafik, więc wpływ na grafik musi być pokazany przy decyzji (wymaganie PRD).
-- **Status:** proposed
+- **Status:** in-progress
 
 ## Backlog Handoff
 

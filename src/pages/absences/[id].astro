@@ -2,6 +2,7 @@
 import PlannerLayout from "@/layouts/PlannerLayout.astro";
 import AbsenceForm from "@/components/absences/AbsenceForm";
 import DeleteAbsenceButton from "@/components/absences/DeleteAbsenceButton";
+import LeaveDecision from "@/components/absences/LeaveDecision";
 import { getAbsence } from "@/lib/absences";
 import { getEmployee } from "@/lib/employees";
 import { toEmployeeOptions } from "@/lib/schedule-options";
@@ -11,9 +12,19 @@ import {
   absenceTypeLabel,
   formatAbsenceDays,
   formatAbsenceRange,
+  isLeaveRequest,
   isPendingVacationRequest,
   reportedByMark,
 } from "@/lib/services/absence";
+import { warsawDate } from "@/lib/services/my-schedule";
+import { formatPeriod } from "@/lib/services/schedule";
+import {
+  findVacationImpact,
+  formatImpactStaffing,
+  IMPACT_SCHEDULES_LIMIT,
+  vacationTermNote,
+} from "@/lib/services/vacation-impact";
+import { readVacationImpactData } from "@/lib/vacation-impact";
 
 const { supabase } = Astro.locals;
 if (!supabase) {
@@ -30,26 +41,71 @@ const employee = absence ? await getEmployee(supabase, absence.employeeId) : nul
 const people = employee ? toEmployeeOptions([employee]) : [];
 const person = people.at(0)?.name ?? "Nieznany pracownik";
 const summary = absence ? `${person}, ${absenceTypeLabel(absence.type)}, ${formatAbsenceRange(absence)}` : "";
-// A leave request that waits for a decision (S-14) is shown and may be removed, not edited: the database refuses another
-// type or other days, so the page has no form for it. These are the lines it shows instead, null for any other absence.
+// A leave request, one that waits or one that was decided (S-15), is shown and never edited or removed: the database
+// refuses both, so its page has no form and no removal. These are the lines it shows instead, null for any other absence.
 const request =
-  absence && isPendingVacationRequest(absence)
+  absence && isLeaveRequest(absence)
     ? {
         type: absenceTypeLabel(absence.type),
         days: `${formatAbsenceRange(absence)} (${formatAbsenceDays(absenceDayCount(absence))})`,
       }
     : null;
+// Only a request that waits is decided about.
+const waiting = absence !== null && isPendingVacationRequest(absence);
 const heading = request ? "Wniosek o urlop" : "Edytuj nieobecność";
 // The sentences are strings, not wrapped markup, so the page carries each on one line and the smoke test can look for it.
-const REQUEST_LOCKED_NOTE =
-  "Wniosku nie można edytować. Akceptacji i odrzucenia jeszcze nie ma: aby przyznać urlop, najpierw dodaj nieobecność przyciskiem „Dodaj nieobecność” na liście, a potem usuń ten wniosek.";
-const removalNote = request
-  ? "Usunięty wniosek znika także z listy pracownika."
-  : "Usuń wpis, który dodano przez pomyłkę.";
+const requestNote = waiting
+  ? "Wniosku nie można edytować ani usunąć: możesz go zaakceptować albo odrzucić."
+  : "Wniosek jest rozpatrzony: nie można go zmienić ani usunąć.";
+const termNote = absence && waiting ? vacationTermNote(absence, warsawDate(new Date())) : null;
 // A report of the employee says so, and what correcting it does (the database then counts it as an entry of the planner).
 const sourceMark = absence ? reportedByMark(absence.reportedBy) : null;
 const TAKEOVER_NOTE =
   "Zmiana rodzaju lub dat sprawi, że wpis będzie traktowany jak wpisany przez planistę i pracownik go nie usunie.";
+
+// What the leave does to the schedules, shown for a request that waits or was approved (a rejected one does nothing to
+// them): the shifts of the person on its days and who would be left on them. It is read for this page only, and when it
+// cannot be checked the page says so, as an empty list must not pass for no collision.
+const leave = absence && request && absence.status !== "rejected" ? absence : null;
+const checkImpact = async (checked: NonNullable<typeof leave>) => {
+  try {
+    const { schedules, absences, truncated } = await readVacationImpactData(supabase, checked);
+    return { ...findVacationImpact(checked, schedules, absences), truncated };
+  } catch (error) {
+    // The data modules log a database error, but not an answer they refuse as cut off or incomplete.
+    // eslint-disable-next-line no-console -- the only trace of the failure, visible in `wrangler tail`
+    console.error(`absences impact failed: ${error instanceof Error ? error.message : "unknown error"}`);
+    return null;
+  }
+};
+const impact = leave ? await checkImpact(leave) : null;
+const impactSchedules = (impact?.schedules ?? []).map((schedule) => {
+  const title = `Grafik ${formatPeriod(schedule.startDate)}`;
+  const state = schedule.status === "approved" ? "Zatwierdzony" : "Szkic";
+  const status = schedule.version > 1 ? `${state}, wersja ${schedule.version}` : state;
+  return {
+    id: schedule.id,
+    href: `/schedules/${schedule.id}/assign`,
+    title,
+    // Two versions of a week have the same period, so the name of the link says which one it is.
+    linkLabel: `${title}, ${status}`,
+    label: schedule.label,
+    status,
+    shifts: schedule.shifts.map((shift) => ({
+      when: `${shift.dayLabel}: ${shift.name} ${shift.times}${shift.endsNextDay ? ", następnego dnia" : ""}`,
+      staffing: formatImpactStaffing(shift),
+    })),
+  };
+});
+const hasApprovedSchedule = impact?.schedules.some(({ status }) => status === "approved") ?? false;
+// A request that was approved already has nothing left to wait for a reload.
+const uncheckedNote = waiting
+  ? "Nie udało się sprawdzić wpływu na grafik. Odśwież stronę, aby zaakceptować wniosek."
+  : "Nie udało się sprawdzić wpływu na grafik. Odśwież stronę.";
+const APPROVED_SCHEDULE_NOTE = "W zatwierdzonym grafiku zmiana zostaje, dopóki nie zatwierdzisz nowej wersji.";
+const NO_COLLISION_NOTE = "Ta osoba nie ma zmian w dniach wniosku w szkicach ani w zatwierdzonych grafikach.";
+// The limit counts the schedules that were read, and not all of them need to show a collision.
+const TRUNCATED_NOTE = `Nie sprawdzono wszystkich grafików: sprawdzono pierwsze ${IMPACT_SCHEDULES_LIMIT}.`;
 
 // The project has no 404 page, so a missing absence gets its own message with this status.
 if (!absence) {
@@ -85,33 +141,98 @@ Astro.response.headers.set("Cache-Control", "no-store");
         </div>
       )}
       {request ? (
-        // With no form there is no "Anuluj", so the page offers its own way back to the list the note speaks of.
         <>
-          <p class="text-sm text-amber-200">{REQUEST_LOCKED_NOTE}</p>
-          <a href="/absences" class="mt-3 inline-block py-1 text-sm text-purple-300 hover:underline">
+          <p class="text-sm text-amber-200">{requestNote}</p>
+          {termNote && <p class="mt-2 text-sm text-amber-200">{termNote}</p>}
+
+          {leave && (
+            <section data-impact aria-labelledby="impact-heading" class="mt-6 border-t border-white/10 pt-6">
+              <h2 id="impact-heading" class="mb-3 text-lg font-semibold text-white">
+                Wpływ na grafik
+              </h2>
+              {impact === null ? (
+                <p id="impact-unchecked" class="text-sm text-amber-200">
+                  {uncheckedNote}
+                </p>
+              ) : (
+                <>
+                  <div class="space-y-3">
+                    {impactSchedules.map((schedule) => (
+                      <article
+                        data-impact-schedule={schedule.id}
+                        class="rounded-xl border border-white/10 bg-white/5 p-3 text-sm"
+                      >
+                        <h3 class="font-medium">
+                          <a
+                            href={schedule.href}
+                            aria-label={schedule.linkLabel}
+                            class="text-purple-300 transition-colors hover:text-purple-100 hover:underline"
+                          >
+                            {schedule.title}
+                          </a>
+                        </h3>
+                        {schedule.label && <p class="break-words text-blue-100/80">{schedule.label}</p>}
+                        <p class="text-xs text-blue-100/60">{schedule.status}</p>
+                        <ul class="mt-2 space-y-2">
+                          {schedule.shifts.map((shift) => (
+                            <li>
+                              <p class="break-words text-white">{shift.when}</p>
+                              <p class="text-blue-100/80">{shift.staffing}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      </article>
+                    ))}
+                  </div>
+                  {/* After a cut-off check, finding nothing in what was read does not say that there is nothing. */}
+                  {impactSchedules.length === 0 && !impact.truncated && (
+                    <p class="text-sm text-blue-100/80">{NO_COLLISION_NOTE}</p>
+                  )}
+                  {hasApprovedSchedule && <p class="mt-3 text-sm text-amber-200">{APPROVED_SCHEDULE_NOTE}</p>}
+                  {impact.truncated && <p class="mt-3 text-sm text-amber-200">{TRUNCATED_NOTE}</p>}
+                </>
+              )}
+            </section>
+          )}
+
+          {waiting && (
+            <div class="mt-6">
+              <LeaveDecision
+                absenceId={absence.id}
+                summary={summary}
+                impact={impact && { collisionCount: impact.collisionCount, truncated: impact.truncated }}
+                client:load
+              />
+            </div>
+          )}
+
+          {/* With no form there is no "Anuluj", so the page offers its own way back to the list. */}
+          <a href="/absences" class="mt-6 inline-block py-1 text-sm text-purple-300 hover:underline">
             Wróć do listy nieobecności
           </a>
         </>
       ) : (
-        <AbsenceForm
-          employees={people}
-          absence={{
-            id: absence.id,
-            employeeId: absence.employeeId,
-            type: absence.type,
-            startDate: absence.startDate,
-            endDate: absence.endDate,
-          }}
-          client:load
-        />
+        <>
+          <AbsenceForm
+            employees={people}
+            absence={{
+              id: absence.id,
+              employeeId: absence.employeeId,
+              type: absence.type,
+              startDate: absence.startDate,
+              endDate: absence.endDate,
+            }}
+            client:load
+          />
+          <section aria-labelledby="delete-heading" class="mt-8 border-t border-white/10 pt-6">
+            <h2 id="delete-heading" class="mb-1 text-sm font-medium text-blue-100/60">
+              Usuwanie
+            </h2>
+            <p class="mb-3 text-xs text-blue-100/50">Usuń wpis, który dodano przez pomyłkę.</p>
+            <DeleteAbsenceButton absenceId={absence.id} summary={summary} client:load />
+          </section>
+        </>
       )}
-      <section aria-labelledby="delete-heading" class="mt-8 border-t border-white/10 pt-6">
-        <h2 id="delete-heading" class="mb-1 text-sm font-medium text-blue-100/60">
-          Usuwanie
-        </h2>
-        <p class="mb-3 text-xs text-blue-100/50">{removalNote}</p>
-        <DeleteAbsenceButton absenceId={absence.id} summary={summary} isRequest={request !== null} client:load />
-      </section>
     </div>
   ) : (
     <div class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center backdrop-blur-xl">

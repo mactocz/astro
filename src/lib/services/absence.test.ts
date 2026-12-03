@@ -17,8 +17,10 @@ import {
   formatPendingRequests,
   isAbsenceConfirmed,
   isAbsenceJudged,
+  isLeaveRequest,
   isPendingVacationRequest,
   lowerFirst,
+  parseLeaveDecision,
   rangesOverlap,
   reportedByMark,
   sortAbsences,
@@ -36,8 +38,10 @@ import type {
   AbsenceFieldErrors,
   AbsenceInput,
   AbsenceOption,
+  AbsenceReporter,
   AbsenceStatus,
   AbsenceType,
+  LeaveDecision,
 } from "@/types";
 
 const ANNA = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
@@ -156,6 +160,75 @@ describe("isPendingVacationRequest", () => {
 
   it.each(cases)("answers $pending for the type $type with the status $status", ({ type, status, pending }) => {
     expect(isPendingVacationRequest({ type, status })).toBe(pending);
+  });
+});
+
+describe("isLeaveRequest", () => {
+  // Written as records on every type, status and reporter: a new member of any of them does not compile until it is given
+  // a value. A vacation that waits is a request whoever the row names, a decided one only when the employee asked for it.
+  const noRequest: Record<AbsenceStatus, Record<AbsenceReporter, boolean>> = {
+    approved: { planner: false, employee: false },
+    requested: { planner: false, employee: false },
+    rejected: { planner: false, employee: false },
+  };
+  const expected: Record<AbsenceType, Record<AbsenceStatus, Record<AbsenceReporter, boolean>>> = {
+    vacation: {
+      approved: { planner: false, employee: true },
+      requested: { planner: true, employee: true },
+      rejected: { planner: false, employee: true },
+    },
+    sick_leave: noRequest,
+    other: noRequest,
+  };
+  const cases = (Object.keys(expected) as AbsenceType[]).flatMap((type) =>
+    (Object.keys(expected[type]) as AbsenceStatus[]).flatMap((status) =>
+      (Object.keys(expected[type][status]) as AbsenceReporter[]).map((reportedBy) => ({
+        type,
+        status,
+        reportedBy,
+        request: expected[type][status][reportedBy],
+      })),
+    ),
+  );
+
+  it("tries every combination of the type, the status and the reporter", () => {
+    expect(cases).toHaveLength(18);
+  });
+
+  it.each(cases)(
+    "answers $request for the type $type with the status $status, entered by the $reportedBy",
+    ({ type, status, reportedBy, request }) => {
+      expect(isLeaveRequest({ type, status, reportedBy })).toBe(request);
+    },
+  );
+
+  it("takes every request that waits for a leave request", () => {
+    for (const { type, status, reportedBy, request } of cases) {
+      expect(isPendingVacationRequest({ type, status }) && !request, `${type} ${status} ${reportedBy}`).toBe(false);
+    }
+  });
+});
+
+describe("parseLeaveDecision", () => {
+  it.each<LeaveDecision>(["approved", "rejected"])("takes %s", (decision) => {
+    expect(parseLeaveDecision(decision)).toBe(decision);
+  });
+
+  it.each<[string, unknown]>([
+    ["the status of a request that waits", "requested"],
+    ["another letter case", "Approved"],
+    ["a space at the end", "rejected "],
+    ["the verb instead of the status", "approve"],
+    ["an empty text", ""],
+    ["null", null],
+    ["undefined", undefined],
+    ["true", true],
+    ["a number", 1],
+    ["an array holding a decision", ["approved"]],
+    ["an object holding a decision", { decision: "approved" }],
+    ["a name of a method", "toString"],
+  ])("rejects %s", (_label, raw) => {
+    expect(parseLeaveDecision(raw)).toBeUndefined();
   });
 });
 

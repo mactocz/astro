@@ -1,14 +1,23 @@
 import { absenceInterval, isAbsenceConfirmed, rangesOverlap } from "@/lib/services/absence";
+import { absenceViolations } from "@/lib/services/rules";
 import { addDays, compareText, PERIOD_DAYS, periodEnd } from "@/lib/services/schedule";
 import { endsNextDay } from "@/lib/services/shift";
 import { shiftInterval } from "@/lib/services/work-hours";
-import type { Absence, ApprovalSnapshotShift, AssignmentInput, ScheduleSummary } from "@/types";
+import type {
+  Absence,
+  AbsenceOption,
+  ApprovalSnapshotEmployee,
+  ApprovalSnapshotShift,
+  AssignmentInput,
+  ScheduleSummary,
+} from "@/types";
 
-// The approved absences that fall on a shift of an approved schedule (S-13). An approved schedule shows what it was
-// approved with, so an absence entered afterwards shows nowhere on it: the planner's list of absences marks such an entry,
-// and the planner can then make a new version. Pure functions; nothing here reads or writes anything. "Today" is always
-// handed in as `YYYY-MM-DD`: the day in Europe/Warsaw (`warsawDate`). The overlap is counted as the rule `absence` counts
-// it: the minutes a shift takes against the whole days of an absence.
+// The approved absences that fall on a shift of an approved schedule (S-13). The record of an approval shows what the
+// schedule was approved with, so an absence entered afterwards is no part of it: the planner's list of absences marks such
+// an entry, the page of the schedule lists the shifts apart from the record (S-15, `describeScheduleCollisions`), and the
+// planner can then make a new version. Pure functions; nothing here reads or writes anything. "Today" is always handed in
+// as `YYYY-MM-DD`: the day in Europe/Warsaw (`warsawDate`). The overlap is counted as the rule `absence` counts it: the
+// minutes a shift takes against the whole days of an absence.
 
 /** The most schedules that are read to look for collisions: each takes two requests, and a request of the Worker has 50. */
 export const COLLISION_SCHEDULES_LIMIT = 15;
@@ -133,4 +142,42 @@ export function findApprovedCollisions(
     }
   }
   return Object.fromEntries([...found].sort(([a], [b]) => compareText(a, b)));
+}
+
+/** What the collisions that the page of one approved schedule lists are counted from. */
+export interface ScheduleCollisionInput {
+  /** The first day as `YYYY-MM-DD`. */
+  startDate: string;
+  assignments: readonly AssignmentInput[];
+  /** The shifts as they were approved. */
+  shifts: readonly ApprovalSnapshotShift[];
+  /** The people as they were approved. */
+  employees: readonly Pick<ApprovalSnapshotEmployee, "employeeId" | "displayName" | "fte">[];
+  absences: readonly AbsenceOption[];
+}
+
+/**
+ * For the page of one approved schedule: the shifts of it that fall on an approved absence of their person, of any kind and
+ * whoever entered it, each as the text the rule `absence` gives for it in a draft, in the order of the rules
+ * (`absenceViolations`), with the names and hours of the approval. A requested or a rejected absence gives nothing, no
+ * other rule is counted, and days that are over count like any other. The input is only read. Throws a RangeError for a
+ * date that `parseIsoDate` rejects.
+ */
+export function describeScheduleCollisions({
+  startDate,
+  assignments,
+  shifts,
+  employees,
+  absences,
+}: ScheduleCollisionInput): string[] {
+  return absenceViolations({
+    startDate,
+    // The rule reads neither the staffing nor the FTE of a person.
+    staffing: [],
+    assignments,
+    shifts: shifts.map(({ shiftId, name, startMinute, endMinute }) => ({ id: shiftId, name, startMinute, endMinute })),
+    employees: employees.map(({ employeeId, displayName, fte }) => ({ id: employeeId, name: displayName, fte })),
+    // The approved ones only: the rule would warn about a requested one as well.
+    absences: absences.filter(({ status }) => isAbsenceConfirmed(status)),
+  }).map(({ reason }) => reason);
 }

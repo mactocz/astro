@@ -7,7 +7,8 @@ export const prerender = false;
 
 // Access is decided by the middleware gate (planner-only by default), so only planners get this far. The body carries the
 // four fields of an absence; anything else in it, a `status` included, is left out by the validation: the database sets the
-// status of a new absence to `approved`, and no session may write another.
+// status of a new absence to `approved`, and no session may write the column (only the database function behind
+// `[id]/decision.ts` changes the status of a leave request that waits).
 export const POST: APIRoute = async (context) => {
   const parsed = await readJsonBody(context.request);
   if (!parsed.ok) {

@@ -212,6 +212,7 @@ describe("decideAccess default deny", () => {
     "/absences/0b5e2d6e-7c1a-4f8e-9a53-2d1f6c3b8e90",
     "/api/absences",
     "/api/absences/0b5e2d6e-7c1a-4f8e-9a53-2d1f6c3b8e90",
+    "/api/absences/0b5e2d6e-7c1a-4f8e-9a53-2d1f6c3b8e90/decision",
     // Only the exact paths of the employee's pages and route are open, not their neighbours.
     "/my-schedules",
     "/my-schedule/x",

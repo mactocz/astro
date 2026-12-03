@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   COLLISION_SCHEDULES_LIMIT,
+  describeScheduleCollisions,
   findApprovedCollisions,
   selectCollisionCandidates,
   type ApprovedScheduleShifts,
+  type ScheduleCollisionInput,
 } from "@/lib/services/approved-collisions";
 import { addDays } from "@/lib/services/schedule";
 import { expectDeterministic, seededShuffle } from "@/lib/testing/determinism";
 import { localDateMethodsCalledBy } from "@/lib/testing/local-time";
-import type { Absence, AbsenceReporter, AbsenceStatus, ScheduleSummary } from "@/types";
+import type { Absence, AbsenceOption, AbsenceReporter, AbsenceStatus, AbsenceType, ScheduleSummary } from "@/types";
 
 // A Tuesday.
 const TODAY = "2026-12-01";
@@ -231,6 +233,134 @@ describe("findApprovedCollisions", () => {
     expect(localDateMethodsCalledBy(() => findApprovedCollisions([absence("a", day(7))], [week], TODAY))).toStrictEqual(
       [],
     );
+  });
+});
+
+const NAMED_SHIFTS: ScheduleCollisionInput["shifts"] = [
+  { shiftId: "morning", name: "Rano", startMinute: 360, endMinute: 840 },
+  // Ends at midnight exactly.
+  { shiftId: "evening", name: "Wieczór", startMinute: 960, endMinute: 0 },
+  { shiftId: "night", name: "Noc", startMinute: 1320, endMinute: 360 },
+];
+
+const FULL_TIME = { numerator: 1, denominator: 1 };
+const PEOPLE: ScheduleCollisionInput["employees"] = [
+  { employeeId: ANNA, displayName: "Nowak Anna", fte: FULL_TIME },
+  { employeeId: PIOTR, displayName: "Kowalski Piotr", fte: FULL_TIME },
+];
+
+// An absence as the page gives it to the rule; Anna's approved leave unless said otherwise.
+function away(
+  startDate: string,
+  endDate: string = startDate,
+  { type = "vacation", status = "approved", employeeId = ANNA }: Partial<AbsenceOption> = {},
+): AbsenceOption {
+  return { employeeId, type, status, startDate, endDate };
+}
+
+// The approved schedule of the week from what its people work: [shift, day offset, person].
+function collisionInput(
+  assignments: readonly [ShiftId, number, string?][],
+  absences: AbsenceOption[],
+): ScheduleCollisionInput {
+  return {
+    startDate: START,
+    shifts: NAMED_SHIFTS,
+    employees: PEOPLE,
+    absences,
+    assignments: assignments.map(([shiftId, dayOffset, employeeId = ANNA]) => ({ shiftId, dayOffset, employeeId })),
+  };
+}
+
+describe("describeScheduleCollisions", () => {
+  it.each<{ type: AbsenceType; words: string }>([
+    { type: "vacation", words: "urlop" },
+    { type: "sick_leave", words: "zwolnienie lekarskie (L4)" },
+    { type: "other", words: "inną nieobecność" },
+  ])("gives the text of the rule for a shift on an approved absence of the kind $type", ({ type, words }) => {
+    const input = collisionInput([["morning", 1]], [away(day(1), day(1), { type })]);
+
+    expect(describeScheduleCollisions(input)).toStrictEqual([
+      `Nowak Anna: zmiana Rano (wt. 01.12, 06:00–14:00) przypada na ${words} (01.12.2026).`,
+    ]);
+  });
+
+  it.each<AbsenceStatus>(["requested", "rejected"])("leaves out a %s absence", (status) => {
+    const input = collisionInput([["morning", 1]], [away(day(1), day(1), { status })]);
+
+    expect(describeScheduleCollisions(input)).toStrictEqual([]);
+  });
+
+  it("names the approved absence of a shift that a requested one, which starts earlier, covers too", () => {
+    const input = collisionInput(
+      [["morning", 1]],
+      [away(day(0), day(3), { status: "requested" }), away(day(1), day(1), { type: "sick_leave" })],
+    );
+
+    expect(describeScheduleCollisions(input)).toStrictEqual([
+      "Nowak Anna: zmiana Rano (wt. 01.12, 06:00–14:00) przypada na zwolnienie lekarskie (L4) (01.12.2026).",
+    ]);
+  });
+
+  // Two shifts that overlap and a night every day break the rest and the hours, which are not listed here.
+  it("counts no other rule", () => {
+    const nights = Array.from({ length: 7 }, (_unused, offset): [ShiftId, number] => ["night", offset]);
+
+    expect(describeScheduleCollisions(collisionInput([["morning", 0], ["evening", 0], ...nights], []))).toStrictEqual(
+      [],
+    );
+  });
+
+  it("counts a night shift of the last day against an absence that starts the day after the week", () => {
+    const input = collisionInput([["night", 6]], [away(day(7))]);
+
+    expect(describeScheduleCollisions(input)).toStrictEqual([
+      "Nowak Anna: zmiana Noc (niedz. 06.12, 22:00–06:00) przypada na urlop (07.12.2026).",
+    ]);
+  });
+
+  it("does not count a shift that ends at midnight as the absence starts", () => {
+    expect(describeScheduleCollisions(collisionInput([["evening", 1]], [away(day(2))]))).toStrictEqual([]);
+  });
+
+  it("lists them in the order of the rules, whatever the order of the input, which it leaves as it was", () => {
+    const input = collisionInput(
+      [
+        ["morning", 1, PIOTR],
+        ["night", 2],
+        ["morning", 5],
+        ["morning", 0],
+      ],
+      [
+        away(day(1), day(1), { type: "sick_leave", employeeId: PIOTR }),
+        away(day(3), day(3), { type: "other" }),
+        away(day(0)),
+      ],
+    );
+    const copy = structuredClone(input);
+
+    const result = expectDeterministic(describeScheduleCollisions, input, {
+      variants: SEEDS.map((seed) => ({
+        ...input,
+        assignments: seededShuffle(input.assignments, seed),
+        shifts: seededShuffle(input.shifts, seed),
+        employees: seededShuffle(input.employees, seed),
+        absences: seededShuffle(input.absences, seed),
+      })),
+    });
+
+    expect(result).toStrictEqual([
+      "Nowak Anna: zmiana Rano (pon. 30.11, 06:00–14:00) przypada na urlop (30.11.2026).",
+      "Nowak Anna: zmiana Noc (śr. 02.12, 22:00–06:00) przypada na inną nieobecność (03.12.2026).",
+      "Kowalski Piotr: zmiana Rano (wt. 01.12, 06:00–14:00) przypada na zwolnienie lekarskie (L4) (01.12.2026).",
+    ]);
+    expect(input).toStrictEqual(copy);
+  });
+
+  it("reads no local time", () => {
+    const input = collisionInput([["night", 6]], [away(day(7))]);
+
+    expect(localDateMethodsCalledBy(() => describeScheduleCollisions(input))).toStrictEqual([]);
   });
 });
 

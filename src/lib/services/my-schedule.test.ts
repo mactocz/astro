@@ -2,14 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   buildMyWeeks,
   formatApprovedAt,
+  formatShiftAbsence,
   myScheduleSince,
   selectWeeks,
   warsawDate,
   type MyScheduleView,
+  type OwnScheduleAbsence,
 } from "@/lib/services/my-schedule";
 import { expectDeterministic, seededShuffle } from "@/lib/testing/determinism";
 import { localDateMethodsCalledBy } from "@/lib/testing/local-time";
-import type { MyScheduleRow, MyScheduleWeek } from "@/types";
+import type { AbsenceStatus, AbsenceType, MyScheduleRow, MyScheduleWeek } from "@/types";
 
 // A Sunday.
 const TODAY = "2026-11-29";
@@ -174,10 +176,10 @@ describe("buildMyWeeks", () => {
     ]);
 
     expect(week.days[0].shifts).toStrictEqual([
-      { name: "Z", times: "06:00–10:00", endsNextDay: false },
-      { name: "A", times: "06:00–14:00", endsNextDay: false },
-      { name: "B", times: "06:00–14:00", endsNextDay: false },
-      { name: "Wieczór", times: "14:00–22:00", endsNextDay: false },
+      { name: "Z", times: "06:00–10:00", endsNextDay: false, absence: null },
+      { name: "A", times: "06:00–14:00", endsNextDay: false, absence: null },
+      { name: "B", times: "06:00–14:00", endsNextDay: false, absence: null },
+      { name: "Wieczór", times: "14:00–22:00", endsNextDay: false, absence: null },
     ]);
     expect(week.totalMinutes).toBe(240 + 480 + 480 + 480);
   });
@@ -187,7 +189,9 @@ describe("buildMyWeeks", () => {
 
     expect(week.lastDate).toBe("2026-11-30");
     expect(week.totalMinutes).toBe(480 + 540);
-    expect(week.days[6].shifts).toStrictEqual([{ name: "Noc", times: "22:00–07:00", endsNextDay: true }]);
+    expect(week.days[6].shifts).toStrictEqual([
+      { name: "Noc", times: "22:00–07:00", endsNextDay: true, absence: null },
+    ]);
   });
 
   it.each<{ label: string; rows: MyScheduleRow[] }>([
@@ -208,8 +212,8 @@ describe("buildMyWeeks", () => {
     const week = onlyWeek([shiftRow("a", "2026-11-23", 6, null), shiftRow("a", "2026-11-23", 6, EVENING)]);
 
     expect(week.days[6].shifts).toStrictEqual([
-      { name: "Wieczór", times: "14:00–22:00", endsNextDay: false },
-      { name: "(niedostępne)", times: "", endsNextDay: false },
+      { name: "Wieczór", times: "14:00–22:00", endsNextDay: false, absence: null },
+      { name: "(niedostępne)", times: "", endsNextDay: false, absence: null },
     ]);
     expect(week.totalMinutes).toBe(480);
     expect(week.lastDate).toBe("2026-11-29");
@@ -333,6 +337,182 @@ describe("buildMyWeeks", () => {
   });
 });
 
+// An absence of the employee; approved and a leave unless said otherwise.
+function absence(
+  startDate: string,
+  endDate: string = startDate,
+  type: AbsenceType = "vacation",
+  status: AbsenceStatus = "approved",
+): OwnScheduleAbsence {
+  return { type, status, startDate, endDate };
+}
+
+// The kind each shift of the week carries, day by day.
+const absencesOnDays = (week: MyScheduleWeek): (AbsenceType | null)[][] =>
+  week.days.map(({ shifts }) => shifts.map((shift) => shift.absence));
+
+// The week that starts on Monday the 23rd, with one shift on the given day.
+const weekWith = (dayOffset: number, hours: Hours | null, absences: OwnScheduleAbsence[]): MyScheduleWeek => {
+  const weeks = buildMyWeeks([shiftRow("a", "2026-11-23", dayOffset, hours)], absences);
+  expect(weeks).toHaveLength(1);
+  return weeks[0];
+};
+
+describe("buildMyWeeks with absences", () => {
+  it.each<AbsenceType>(["vacation", "sick_leave", "other"])(
+    "marks a shift on a day of an approved absence of the kind %s",
+    (type) => {
+      const week = weekWith(2, MORNING, [absence("2026-11-25", "2026-11-25", type)]);
+
+      expect(absencesOnDays(week)).toStrictEqual([[], [], [type], [], [], [], []]);
+    },
+  );
+
+  it.each<AbsenceStatus>(["requested", "rejected"])("marks nothing for a %s absence", (status) => {
+    const week = weekWith(2, MORNING, [absence("2026-11-25", "2026-11-25", "vacation", status)]);
+
+    expect(absencesOnDays(week).flat()).toStrictEqual([null]);
+  });
+
+  it.each<{ label: string; startDate: string; endDate: string; marked: boolean }>([
+    { label: "ends the day before the shift", startDate: "2026-11-20", endDate: "2026-11-24", marked: false },
+    { label: "ends on the day of the shift", startDate: "2026-11-20", endDate: "2026-11-25", marked: true },
+    { label: "starts on the day of the shift", startDate: "2026-11-25", endDate: "2026-12-02", marked: true },
+    { label: "starts the day after the shift", startDate: "2026-11-26", endDate: "2026-12-02", marked: false },
+  ])("marks a day shift for an absence that $label: $marked", ({ startDate, endDate, marked }) => {
+    const week = weekWith(2, MORNING, [absence(startDate, endDate)]);
+
+    expect(week.days[2].shifts[0].absence).toBe(marked ? "vacation" : null);
+  });
+
+  it("marks a night shift that runs into the first day of an absence", () => {
+    const week = weekWith(1, NIGHT, [absence("2026-11-25")]);
+
+    expect(week.days[1].shifts[0].absence).toBe("vacation");
+  });
+
+  it("marks a night shift of the last day for an absence that starts the day after the week", () => {
+    const week = weekWith(6, NIGHT, [absence("2026-11-30")]);
+
+    expect(week.days[6].shifts[0].absence).toBe("vacation");
+  });
+
+  it("marks a night shift that starts on the last day of an absence, and not one that starts the day after", () => {
+    expect(weekWith(2, NIGHT, [absence("2026-11-25")]).days[2].shifts[0].absence).toBe("vacation");
+    expect(weekWith(3, NIGHT, [absence("2026-11-25")]).days[3].shifts[0].absence).toBeNull();
+  });
+
+  it("does not mark a shift that ends at midnight as the absence starts", () => {
+    const untilMidnight: Hours = { name: "Do północy", startMinute: 960, endMinute: 0 };
+
+    expect(weekWith(1, untilMidnight, [absence("2026-11-25")]).days[1].shifts[0].absence).toBeNull();
+    expect(weekWith(2, untilMidnight, [absence("2026-11-25")]).days[2].shifts[0].absence).toBe("vacation");
+  });
+
+  it("marks no shift whose hours are not known", () => {
+    const week = weekWith(2, null, [absence("2026-11-23", "2026-11-29")]);
+
+    expect(week.days[2].shifts).toStrictEqual([
+      { name: "(niedostępne)", times: "", endsNextDay: false, absence: null },
+    ]);
+  });
+
+  it.each<{ label: string; absences: OwnScheduleAbsence[]; named: AbsenceType }>([
+    {
+      label: "the one that starts earlier",
+      absences: [absence("2026-11-25", "2026-11-28", "vacation"), absence("2026-11-24", "2026-11-25", "sick_leave")],
+      named: "sick_leave",
+    },
+    {
+      label: "of two with one start the one that lasts longer",
+      absences: [absence("2026-11-25", "2026-11-25", "other"), absence("2026-11-25", "2026-11-27", "vacation")],
+      named: "vacation",
+    },
+    {
+      label: "of two with the same days the first by kind",
+      absences: [absence("2026-11-25", "2026-11-25", "vacation"), absence("2026-11-25", "2026-11-25", "other")],
+      named: "other",
+    },
+    {
+      label: "an approved one, whatever a requested one that starts earlier says",
+      absences: [
+        absence("2026-11-23", "2026-11-29", "vacation", "requested"),
+        absence("2026-11-25", "2026-11-25", "sick_leave"),
+      ],
+      named: "sick_leave",
+    },
+  ])("names $label of several absences", ({ absences, named }) => {
+    expect(weekWith(2, MORNING, absences).days[2].shifts[0].absence).toBe(named);
+    expect(weekWith(2, MORNING, [...absences].reverse()).days[2].shifts[0].absence).toBe(named);
+  });
+
+  // On the 25th the morning shift meets no absence, while the night shift runs into the one that starts on the 26th.
+  it("gives each shift the absence that the shift itself meets, not one of its day", () => {
+    const rows = [
+      shiftRow("a", "2026-11-23", 0, MORNING),
+      shiftRow("a", "2026-11-23", 2, MORNING),
+      shiftRow("a", "2026-11-23", 2, NIGHT),
+    ];
+
+    const [week] = buildMyWeeks(rows, [
+      absence("2026-11-26", "2026-11-27"),
+      absence("2026-11-23", "2026-11-23", "other"),
+    ]);
+
+    expect(absencesOnDays(week)).toStrictEqual([["other"], [], [null, "vacation"], [], [], [], []]);
+  });
+
+  it("changes neither the days, the sum, the last day nor the overlap", () => {
+    const rows = [shiftRow("a", "2026-11-23", 0, MORNING), shiftRow("a", "2026-11-23", 6, NIGHT)];
+    const [plain] = buildMyWeeks(rows);
+    const [marked] = buildMyWeeks(rows, [absence("2026-11-01", "2026-12-31")]);
+
+    expect(absencesOnDays(marked).flat()).toStrictEqual(["vacation", "vacation"]);
+    expect({
+      ...marked,
+      days: marked.days.map((day) => ({ ...day, shifts: day.shifts.map((shift) => ({ ...shift, absence: null })) })),
+    }).toStrictEqual(plain);
+  });
+
+  it("does not depend on the order of the rows and the absences, which it leaves as they were", () => {
+    const rows = [
+      shiftRow("a", "2026-11-23", 0, MORNING),
+      shiftRow("a", "2026-11-23", 2, NIGHT),
+      shiftRow("a", "2026-11-23", 4, EVENING),
+      shiftRow("b", "2026-11-30", 1, MORNING),
+    ];
+    const absences = [
+      absence("2026-11-23", "2026-11-23", "vacation"),
+      absence("2026-11-23", "2026-11-23", "sick_leave"),
+      absence("2026-11-26", "2026-11-26", "other"),
+      absence("2026-11-27", "2026-12-01", "vacation", "requested"),
+      absence("2026-12-01", "2026-12-04", "sick_leave"),
+    ];
+    const input = { rows, absences };
+    const before = structuredClone(input);
+
+    const weeks = expectDeterministic((value) => buildMyWeeks(value.rows, value.absences), input, {
+      variants: SEEDS.map((seed) => ({ rows: seededShuffle(rows, seed), absences: seededShuffle(absences, seed) })),
+    });
+
+    expect(weeks.map(absencesOnDays)).toStrictEqual([
+      [["sick_leave"], [], ["other"], [], [null], [], []],
+      [[], ["sick_leave"], [], [], [], [], []],
+    ]);
+    expect(input).toStrictEqual(before);
+  });
+});
+
+describe("formatShiftAbsence", () => {
+  it.each<{ type: AbsenceType; text: string }>([
+    { type: "vacation", text: "W tym czasie masz zatwierdzoną nieobecność: urlop." },
+    { type: "sick_leave", text: "W tym czasie masz zatwierdzoną nieobecność: zwolnienie lekarskie (L4)." },
+    { type: "other", text: "W tym czasie masz zatwierdzoną nieobecność: inna nieobecność." },
+  ])("says in words that the shift falls on an absence of the kind $type", ({ type, text }) => {
+    expect(formatShiftAbsence(type)).toBe(text);
+  });
+});
+
 describe("selectWeeks", () => {
   it("keeps a week current on its last day and past from the day after", () => {
     const rows = [emptyRow("ends-today", "2026-11-23"), emptyRow("ended-yesterday", "2026-11-22")];
@@ -411,7 +591,10 @@ describe("selectWeeks", () => {
 describe("my-schedule", () => {
   it("never reads the local time zone", () => {
     const called = localDateMethodsCalledBy(() => {
-      const weeks = buildMyWeeks([shiftRow("a", "2026-11-23", 6, NIGHT), emptyRow("b", "2026-11-23")]);
+      const weeks = buildMyWeeks(
+        [shiftRow("a", "2026-11-23", 6, NIGHT), emptyRow("b", "2026-11-23")],
+        [absence("2026-11-30")],
+      );
       selectWeeks(weeks, TODAY, "current");
       selectWeeks(weeks, TODAY, "past");
       myScheduleSince(TODAY, "past");

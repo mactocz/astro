@@ -1,4 +1,5 @@
 ---
+import { TriangleAlert } from "lucide-react";
 import type { ComponentProps } from "react";
 import PlannerLayout from "@/layouts/PlannerLayout.astro";
 import AssignmentGrid from "@/components/schedules/AssignmentGrid";
@@ -19,6 +20,7 @@ import {
 import { getSchedule, listScheduleVersions } from "@/lib/schedules";
 import { absencesOfRoster } from "@/lib/services/absence";
 import { approvalBasis, formatApprovalDay } from "@/lib/services/approval";
+import { describeScheduleCollisions } from "@/lib/services/approved-collisions";
 import type { ShownAssignment } from "@/lib/services/assignment";
 import { PERIOD_DAYS, addDays, formatPeriod } from "@/lib/services/schedule";
 import { changedShifts, describeVersions } from "@/lib/services/schedule-version";
@@ -49,9 +51,13 @@ let basis = "";
 let versions: ScheduleVersion[] = [];
 // Set for the draft of a version: the shifts of the dictionary that have changed since the current version was approved.
 let shiftChanges: string[] = [];
+// Set for an approved schedule that no newer version supersedes: the shifts that fall on an absence approved by now (S-15),
+// each as the text of the rule; null when they could not be checked.
+let collisions: string[] | null = [];
 if (schedule?.status === "approved") {
   // An approved schedule is shown from its approval (the copies of the shifts and people, the findings and the hours as
-  // they were): the live dictionary, roster and absences are not read, so a later change of them changes nothing here.
+  // they were): the live dictionary and roster are not read, so a later change of them changes nothing here. The absences
+  // are read only for the list of collisions, which stands apart from the record and changes nothing of it.
   const [approval, stored, series] = await Promise.all([
     getApproval(supabase, schedule.id),
     listAssignments(supabase, schedule.id),
@@ -66,6 +72,30 @@ if (schedule?.status === "approved") {
   assignments = stored.map(({ shiftId, dayOffset, employeeId }) => ({ shiftId, dayOffset, employeeId }));
   approved = { violations: approval.violations, hours: snapshotHours(approval.employees) };
   banner = `Grafik zatwierdzony ${formatApprovalDay(approval.approvedAt)}, przez ${approval.approvedByEmail}`;
+  // Not for a superseded version: the employees no longer get it, so there is nothing in it to correct.
+  if (!describeVersions(series, schedule.id).supersededBy) {
+    try {
+      // The same window as for a draft (below): the seven days and the day after them.
+      const overlapping = await listAbsencesOverlapping(
+        supabase,
+        schedule.startDate,
+        addDays(schedule.startDate, PERIOD_DAYS),
+      );
+      collisions = describeScheduleCollisions({
+        startDate: schedule.startDate,
+        assignments,
+        shifts: approval.shifts,
+        employees: approval.employees,
+        absences: toAbsenceOptions(absencesOfRoster(overlapping, schedule.employeeIds)),
+      });
+    } catch (error) {
+      // The schedule is shown all the same, and the section says that the collisions were not checked. The data module
+      // logs a database error, but not an answer it refuses as cut off or incomplete.
+      // eslint-disable-next-line no-console -- the only trace of the failure, visible in `wrangler tail`
+      console.error(`assign collisions failed: ${error instanceof Error ? error.message : "unknown error"}`);
+      collisions = null;
+    }
+  }
 } else if (schedule) {
   // The grid needs the whole shift dictionary and the whole roster (it picks the ones the schedule uses), the assignments made
   // so far and the absences that touch the schedule. The window of the absences is the seven days and the day after them, not
@@ -161,6 +191,10 @@ if (schedule) {
   }
 }
 
+// The sentences of the section of the collisions, each one string so that the smoke test can look for it.
+const COLLISIONS_NOTE = "Zapis zatwierdzenia się nie zmienia; obsadę poprawisz w nowej wersji grafiku.";
+const COLLISIONS_UNCHECKED = "Nie udało się sprawdzić kolizji z nieobecnościami.";
+
 // The grid lists the names of the employees and the kinds of their absences: no cache may keep this page.
 Astro.response.headers.set("Cache-Control", "no-store");
 ---
@@ -227,6 +261,32 @@ Astro.response.headers.set("Cache-Control", "no-store");
             <div>
               <VersionActions scheduleId={schedule.id} version={schedule.version} action={panel.action} client:load />
             </div>
+          )}
+        </section>
+      )}
+      {(collisions === null || collisions.length > 0) && (
+        <section
+          aria-labelledby="after-approval-heading"
+          data-after-approval
+          class="mb-3 space-y-2 rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm break-words text-amber-100/90"
+        >
+          <h2 id="after-approval-heading" class="font-semibold">
+            Kolizje z nieobecnościami
+          </h2>
+          {collisions === null ? (
+            <p>{COLLISIONS_UNCHECKED}</p>
+          ) : (
+            <>
+              <p>{COLLISIONS_NOTE}</p>
+              <ul class="space-y-1">
+                {collisions.map((text) => (
+                  <li class="flex items-start gap-2">
+                    <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                    <span class="min-w-0">{text}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
       )}
