@@ -1,7 +1,7 @@
 ---
 change_id: start-page-ui
 title: Start page ui
-status: implementing
+status: implemented
 created: 2026-12-03
 updated: 2026-12-03
 archived_at: null

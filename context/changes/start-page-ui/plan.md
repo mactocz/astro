@@ -510,11 +510,11 @@ zakładką na `/` trafia na `/planner`.
 
 #### Automated
 
-- [x] 4.1 Test-strażnik przechodzi, a po próbnym dopisaniu literału oblewa (próba cofnięta)
-- [x] 4.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 4.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A
+- [x] 4.1 Test-strażnik przechodzi, a po próbnym dopisaniu literału oblewa (próba cofnięta) — a12f06b
+- [x] 4.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — a12f06b
+- [x] 4.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A — a12f06b
 
 #### Manual
 
-- [x] 4.4 W `visual-gate.md` każdy z siedmiu stanów jest pokazany albo oznaczony N/A z powodem
-- [x] 4.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i wskazuje tokeny, komponenty, strażnika i bramkę
+- [x] 4.4 W `visual-gate.md` każdy z siedmiu stanów jest pokazany albo oznaczony N/A z powodem — a12f06b
+- [x] 4.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i wskazuje tokeny, komponenty, strażnika i bramkę — a12f06b
