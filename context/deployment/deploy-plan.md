@@ -616,14 +616,58 @@ Znane ograniczenia:
    ```
 
    Testowy grafik zostaje, bo zatwierdzonej wersji aplikacja nie usunie; usunięcie całej serii opisuje sekcja „Nowa
-   wersja grafiku (S-12)”, krok 5.
+   wersja grafiku (S-12)”, krok 5. Szkic nowej wersji z kroku 5 odrzucić („Odrzuć szkic wersji” na stronie obsadzania),
+   a logi `tail-*.json` usunąć z `$env:TEMP`, bo zawierają dane żądań produkcyjnych.
 
-### Wynik
+### Wynik (wdrożone 2026-12-03)
 
-Jeszcze nie wdrożone.
+- PR #29 scalony 2026-12-03 (`f0f4f69`), CI na `master` zielone (sprawdził agent w GitHub Actions); `db push` i
+  wdrożenie wykonane przez autora; wersja Workera z logów: `20691d38`.
+- **Pomiaru CPU przed wdrożeniem nie wykonano** (krok 1, punkt 4.4 planu), więc punkt zostaje niezaznaczony. Dla
+  `/planner` i `/absences` strata jest mała: na `/planner` S-15 zmieniło jedno słowo w tekście, a na `/absences` podpis
+  linku przy rozpatrzonym wniosku, liczbę w uwadze o obciętej liście i dokładne zliczanie w odczycie listy. Nowa praca
+  Workera jest na `/absences/<id>`, `/my-schedule` i stronie zatwierdzonego grafiku. Ostatni zapisany pomiar
+  poprzedniego kodu to ten po S-14 (p50 9,66 ms, p99 38,33 ms, bez rozbicia na trasy).
+- `db push` przed wdrożeniem (4.5) i sprawdzenie na produkcji z usunięciem testowych wniosków (4.6): potwierdzenie
+  autora, 2026-12-03. Wyników poszczególnych kroków sprawdzenia nie zapisano.
+- Czas CPU po wdrożeniu (4.7), z `wrangler tail` autora, 2026-12-03, 08:13–08:16 UTC: 46 żądań, wszystkie `ok` i 200,
+  bez `exceededCpu`, wyjątków i wpisów w logach; łącznie p50 5 ms, p99 11 ms.
+
+  | Trasa (GET)     | Żądań | Mediana | Najwięcej |
+  | --------------- | ----- | ------- | --------- |
+  | `/planner`      | 12    | 3 ms    | 5 ms      |
+  | `/my-absences`  | 11    | 7 ms    | 10 ms     |
+  | `/absences`     | 10    | 7 ms    | 11 ms     |
+  | `/my-schedule`  | 10    | 4,5 ms  | 6 ms      |
+  | `/absences/<id>` | 2    | 4 ms    | 4 ms      |
+  | `/schedules`    | 1     | 11 ms   | 11 ms     |
+
+- W tym pomiarze mediana łączna (5 ms) i mediany pięciu z sześciu tras mieszczą się w limicie 10 ms planu Workers
+  Free. Ponad limit były dwa żądania po 11 ms, oba `ok`: jedno z dziesięciu na `/absences` i jedyne na `/schedules`
+  (lista grafików, której S-15 nie zmieniało). Z p50 9,66 ms po S-14 tych liczb nie da się porównać, bo nie wiadomo,
+  jakie żądania tam mierzono.
+- Drugi pomiar, po przeglądzie fazy 4, z `wrangler tail` autora, 2026-12-03, 08:41 UTC, sama strona wniosku
+  `/absences/<id>`: 10 żądań, wszystkie `ok` i 200, bez `exceededCpu`; mediana 10,5 ms, najwięcej 36 ms (pierwsze
+  żądanie; pozostałych dziewięć: 8–13 ms, mediana 10 ms). **Mediana tej strony nie mieści się w limicie 10 ms**
+  (5 z 10 żądań ponad limit). Wyzwalacz powrotu do Paid z „Decyzja o planie konta” (wynik inny niż `ok` albo błąd
+  1102) w żadnym z dwóch pomiarów nie wystąpił. **Decyzja autora (2026-12-03): mimo to zostajemy na planie Workers
+  Free.**
+- Mierzony wniosek był czekający (potwierdzenie autora; z logów tego nie widać).
+- Czego pomiary nie obejmują: liczby zmian w podglądzie z logów nie widać; nie zmierzono strony zatwierdzonego grafiku
+  (`/schedules/<id>/assign`) ani trasy decyzji.
+- Sprzątanie po sprawdzeniu i pomiarach zrobione (potwierdzenie autora, 2026-12-03).
 
 ### Wycofanie
 
 `npx wrangler rollback` cofa kod, nie schemat. Starszy kod na nowym schemacie nie usunie wniosku („Usuń wniosek” kończy
 się błędem), bo blokada jest w bazie. Aby przywrócić planiście usuwanie i blokadę z S-14, potrzebna jest nowa migracja,
 która odtwarza wyzwalacz S-14, usuwa dwa nowe i funkcję decyzji. Rozstrzygnięte wnioski zostają.
+
+Pułapki wycofania:
+
+- przy czekającym wniosku starszy kod radzi dodać nieobecność ręcznie, a potem usunąć wniosek; bez nowej migracji
+  usunięcie się nie uda i zostaną dwa wpisy: zatwierdzony urlop i nadal czekający wniosek;
+- rozstrzygniętym wnioskom starszy kod daje formularz i usuwanie, których zmiana rodzaju lub dat i usunięcie kończą się
+  błędem, dopóki nie ma nowej migracji;
+- blokada z S-14 obejmuje tylko czekające wnioski, więc po jej przywróceniu rozstrzygnięte da się usunąć albo
+  przerobić; odrzucony zmieniony na L4 pozostałby `rejected` i reguły by go pominęły.

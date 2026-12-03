@@ -3,7 +3,7 @@ project: Shiftly
 version: 1
 status: draft
 created: 2026-10-16
-updated: 2026-12-02
+updated: 2026-12-03
 prd_version: 1
 main_goal: quality
 top_blocker: decisions
@@ -57,7 +57,7 @@ Planista (kierownik zespołu z pracą zmianową) traci wiele godzin na ręczne u
 | S-12 | schedule-new-version        | utworzyć nową wersję zatwierdzonego grafiku                       | S-08, S-11    | FR-021                                           | done |
 | S-13 | employee-absence-report     | zgłosić nieobecność inną niż urlop; widoczność wzajemna           | S-07, S-11    | FR-004, FR-005, FR-014                           | done |
 | S-14 | vacation-request            | (pracownik) złożyć wniosek urlopowy i widzieć jego status         | S-07, S-11    | FR-006, FR-014                                   | done |
-| S-15 | vacation-decision           | zaakceptować lub odrzucić wniosek urlopowy z wpływem na grafik    | S-14          | FR-007, US-01                                    | in-progress |
+| S-15 | vacation-decision           | zaakceptować lub odrzucić wniosek urlopowy z wpływem na grafik    | S-14          | FR-007, US-01                                    | done        |
 
 ## Streams
 
@@ -303,12 +303,12 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Parallel with:** S-06, S-09, S-12, S-13
 - **Blockers:** —
 - **Unknowns:**
-  - Czy zdjąć planiście usuwanie nierozpatrzonego wniosku, żeby każdy wniosek kończył się decyzją ze śladem (usunięty wniosek po prostu znika pracownikowi, bez "Odrzucona")? — rozstrzygnięte 2026-12-02 w planowaniu: planista nie usunie i nie zmieni wniosku, ani czekającego, ani rozstrzygniętego (pilnuje tego baza); decyzja jest ostateczna, a czekający wniosek nadal może wycofać pracownik, zob. `context/changes/vacation-decision/plan.md`. — Owner: user. Block: no.
+  - Czy zdjąć planiście usuwanie nierozpatrzonego wniosku, żeby każdy wniosek kończył się decyzją ze śladem (usunięty wniosek po prostu znika pracownikowi, bez "Odrzucona")? — rozstrzygnięte 2026-12-02 w planowaniu: planista nie usunie i nie zmieni wniosku, ani czekającego, ani rozstrzygniętego (pilnuje tego baza); decyzja jest ostateczna, a czekający wniosek, który nie zaczyna się przed dniem dzisiejszym, nadal może wycofać pracownik, zob. `context/changes/vacation-decision/plan.md`. — Owner: user. Block: no.
   - Odrzucony wniosek nie liczy się do limitu 10 wniosków, a pracownik go nie usunie: czy ograniczyć narastanie takich wierszy (odczyt zasilający reguły odmawia przy 1000)? Każdy z nich wymaga najpierw decyzji planisty. — rozstrzygnięte 2026-12-02: bez limitu odrzuconych wniosków (przyjęte ryzyko, bo każdy wymaga decyzji planisty). — Owner: user. Block: no.
   - Zdanie "Akceptacji i odrzucenia jeszcze nie ma..." na stronie wniosku (i jego kopia w `scripts/smoke.mjs`) przestanie być prawdziwe: czym je zastąpić? — rozstrzygnięte 2026-12-02: czekający wniosek mówi "Wniosku nie można edytować ani usunąć: możesz go zaakceptować albo odrzucić.", a rozstrzygnięty "Wniosek jest rozpatrzony: nie można go zmienić ani usunąć.". — Owner: user. Block: no.
-  - Czas CPU osobno dla `/planner` i `/absences`: po S-14 zapisano tylko łączne p50 9,66 ms (limit planu Workers Free: 10 ms) i p99 38,33 ms, więc nie wiadomo, które trasy są blisko limitu; zmierzyć przy S-15, zanim dołoży do tych stron pracę. — Owner: user. Block: no.
+  - Czas CPU osobno dla `/planner` i `/absences`: po S-14 zapisano tylko łączne p50 9,66 ms (limit planu Workers Free: 10 ms) i p99 38,33 ms, więc nie wiadomo, które trasy są blisko limitu; zmierzyć przy S-15, zanim dołoży do tych stron pracę. — zmierzone 2026-12-03 już po wdrożeniu (przed wdrożeniem nie): mediana `/planner` 3 ms, `/absences` 7 ms (najwięcej 11 ms), bez `exceededCpu`; strona wniosku `/absences/<id>` w osobnym pomiarze: mediana 10,5 ms, ponad limit; decyzja autora: zostajemy na planie Free; szczegóły w `context/deployment/deploy-plan.md`. — Owner: user. Block: no.
 - **Risk:** Akceptacja zmienia wagę kolizji z ostrzeżenia na krytyczne i może unieważnić już ułożony grafik, więc wpływ na grafik musi być pokazany przy decyzji (wymaganie PRD).
-- **Status:** in-progress
+- **Status:** done
 
 ## Backlog Handoff
 
@@ -382,3 +382,4 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **S-12: Planista może utworzyć nową wersję zatwierdzonego grafiku (kopię), poprawić ją i zatwierdzić; pracownik widzi tylko najnowszą zatwierdzoną wersję danego okresu.** — Archived 2026-11-30 → `context/archive/2026-11-29-schedule-new-version/`. Lesson: —.
 - **S-13: Pracownik może zgłosić nieobecność inną niż urlop (np. L4) bez akceptacji planisty, a planista i pracownik widzą nawzajem swoje wpisy, bez dublowania.** — Archived 2026-12-01 → `context/archive/2026-11-30-employee-absence-report/`. Lesson: —.
 - **S-14: Pracownik może złożyć wniosek o urlop i widzieć jego status, planista jest powiadamiany o nowym wniosku, a wniosek w stanie "złożony" jest ostrzeżeniem w grafiku.** — Archived 2026-12-02 → `context/archive/2026-12-01-vacation-request/`. Lesson: —.
+- **S-15: Planista może zaakceptować lub odrzucić wniosek urlopowy, widząc wpływ nieobecności na grafik; zaakceptowany urlop jest krytyczną kolizją w grafiku.** — Archived 2026-12-03 → `context/archive/2026-12-02-vacation-decision/`. Lesson: —.

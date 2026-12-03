@@ -441,13 +441,13 @@ Migracja nie zmienia danych, a aplikacja nie dawała dotąd sposobu na zaakcepto
 
 #### Automated
 
-- [x] 4.1 `npm test`, `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [x] 4.2 Pełny `npm run smoke` przechodzi na lokalnym stacku i preview
-- [ ] 4.3 CI na PR jest zielone
+- [x] 4.1 `npm test`, `npm run lint`, `npx astro check` i `npm run build` przechodzą — 4c8a030
+- [x] 4.2 Pełny `npm run smoke` przechodzi na lokalnym stacku i preview — 4c8a030
+- [x] 4.3 CI na PR jest zielone — 4c8a030
 
 #### Manual
 
 - [ ] 4.4 Czas CPU `/planner` i `/absences` zmierzony osobno przed wdrożeniem
-- [ ] 4.5 Migracja zastosowana na hostowanym projekcie przed wdrożeniem Workera
-- [ ] 4.6 Na produkcji pracownik składa wniosek, planista go rozstrzyga, pracownik widzi status; testowe dane usunięte
-- [ ] 4.7 Czas CPU zmienionych stron po wdrożeniu zapisany w `deploy-plan.md`, bez `exceededCpu`
+- [x] 4.5 Migracja zastosowana na hostowanym projekcie przed wdrożeniem Workera — 27c761c
+- [x] 4.6 Na produkcji pracownik składa wniosek, planista go rozstrzyga, pracownik widzi status; testowe dane usunięte — 27c761c
+- [x] 4.7 Czas CPU zmienionych stron po wdrożeniu zapisany w `deploy-plan.md`, bez `exceededCpu` — 27c761c
