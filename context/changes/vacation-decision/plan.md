@@ -441,9 +441,9 @@ Migracja nie zmienia danych, a aplikacja nie dawała dotąd sposobu na zaakcepto
 
 #### Automated
 
-- [x] 4.1 `npm test`, `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [x] 4.2 Pełny `npm run smoke` przechodzi na lokalnym stacku i preview
-- [ ] 4.3 CI na PR jest zielone
+- [x] 4.1 `npm test`, `npm run lint`, `npx astro check` i `npm run build` przechodzą — 4c8a030
+- [x] 4.2 Pełny `npm run smoke` przechodzi na lokalnym stacku i preview — 4c8a030
+- [x] 4.3 CI na PR jest zielone — 4c8a030
 
 #### Manual
 
