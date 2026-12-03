@@ -68,8 +68,8 @@
   - Blind spot: czas dla długiego wniosku i wielu grafików.
 - **Decision**: FIXED inaczej: autor wskazał drugi log (`tail-po2.json`). Agent odczytał z niego 10 żądań
   `GET /absences/<id>`, wszystkie `ok`, mediana 10,5 ms (ponad limit), najwięcej 36 ms, i zapisał to w
-  `deploy-plan.md`. Zostaje: log nie pokazuje statusu mierzonego wniosku, strony zatwierdzonego grafiku i trasy
-  decyzji nie zmierzono, a decyzji autora o przekroczeniu limitu nie ma.
+  `deploy-plan.md`. Autor potwierdził, że wniosek był czekający, i zdecydował, że projekt zostaje na planie Workers
+  Free. Nie zmierzono strony zatwierdzonego grafiku ani trasy decyzji.
 
 ### F3 — `CLAUDE.md`: wniosek po terminie rzekomo da się wycofać
 
@@ -105,7 +105,7 @@
 - **Detail**: Krok 5 każe utworzyć szkic nowej wersji, a krok 6 nie każe go odrzucić. Żaden krok nie usuwa logu
   `tail-po.json` z `%TEMP%`, który zawiera dane żądań produkcyjnych. Czy szkic został, nie sprawdzono.
 - **Fix**: Dopisać do kroku 6 „Odrzuć szkic wersji” i usunięcie logów; autor sprawdza szkic i usuwa plik.
-- **Decision**: FIXED (kroki dopisane do checklisty; szkic testowy i logi na dysku ma jeszcze usunąć autor)
+- **Decision**: FIXED (kroki dopisane do checklisty; sprzątanie wykonał autor 2026-12-03)
 
 ### F6 — „Wynik” bez PR, commitu scalenia i CI na `master`
 

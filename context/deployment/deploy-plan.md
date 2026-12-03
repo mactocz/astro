@@ -650,9 +650,12 @@ Znane ograniczenia:
   `/absences/<id>`: 10 żądań, wszystkie `ok` i 200, bez `exceededCpu`; mediana 10,5 ms, najwięcej 36 ms (pierwsze
   żądanie; pozostałych dziewięć: 8–13 ms, mediana 10 ms). **Mediana tej strony nie mieści się w limicie 10 ms**
   (5 z 10 żądań ponad limit). Wyzwalacz powrotu do Paid z „Decyzja o planie konta” (wynik inny niż `ok` albo błąd
-  1102) w żadnym z dwóch pomiarów nie wystąpił. Decyzji autora o tym przekroczeniu jeszcze nie zapisano.
-- Czego pomiary nie obejmują: z logów nie widać statusu mierzonego wniosku ani liczby zmian w podglądzie; nie zmierzono
-  strony zatwierdzonego grafiku (`/schedules/<id>/assign`) ani trasy decyzji.
+  1102) w żadnym z dwóch pomiarów nie wystąpił. **Decyzja autora (2026-12-03): mimo to zostajemy na planie Workers
+  Free.**
+- Mierzony wniosek był czekający (potwierdzenie autora; z logów tego nie widać).
+- Czego pomiary nie obejmują: liczby zmian w podglądzie z logów nie widać; nie zmierzono strony zatwierdzonego grafiku
+  (`/schedules/<id>/assign`) ani trasy decyzji.
+- Sprzątanie po sprawdzeniu i pomiarach zrobione (potwierdzenie autora, 2026-12-03).
 
 ### Wycofanie
 
