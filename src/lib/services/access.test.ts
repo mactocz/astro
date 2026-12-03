@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { decideAccess, EMPLOYEE_HOME, homePath, parseRole, type AccessDecision } from "@/lib/services/access";
+import {
+  decideAccess,
+  EMPLOYEE_HOME,
+  homePath,
+  parseRole,
+  PLANNER_HOME,
+  startPageRedirect,
+  type AccessDecision,
+} from "@/lib/services/access";
 import { expectDeterministic } from "@/lib/testing/determinism";
 import type { Role } from "@/types";
 
@@ -253,6 +261,24 @@ describe("homePath", () => {
     for (const fallback of fallbacks) {
       expect(homePath(role, fallback)).toBe(fallback);
     }
+  });
+});
+
+describe("the planner's home", () => {
+  it("is the panel, which only the planner may open", () => {
+    expect(PLANNER_HOME).toBe("/planner");
+    expectPlannerOnly(PLANNER_HOME);
+  });
+});
+
+describe("startPageRedirect", () => {
+  it.each<[ActorName, string | null]>([
+    ["anonymous", null],
+    ["signed in without a role", null],
+    ["employee", EMPLOYEE_HOME],
+    ["planner", PLANNER_HOME],
+  ])("%s on the start page goes to %s", (actor, target) => {
+    expect(startPageRedirect(actors[actor].role)).toBe(target);
   });
 });
 

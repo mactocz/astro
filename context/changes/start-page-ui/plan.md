@@ -484,27 +484,27 @@ zakładką na `/` trafia na `/planner`.
 
 #### Automated
 
-- [x] 2.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 2.2 Skan literałów na `AppHeader.astro`, `Welcome.astro` i `index.astro` zwraca 0 linii
-- [x] 2.3 W `src/` nie ma odwołań do `Topbar`
+- [x] 2.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — 208aa32
+- [x] 2.2 Skan literałów na `AppHeader.astro`, `Welcome.astro` i `index.astro` zwraca 0 linii — 208aa32
+- [x] 2.3 W `src/` nie ma odwołań do `Topbar` — 208aa32
 
 #### Manual
 
-- [x] 2.4 `/` dla anonima i konta bez roli ma uzgodniony układ i treść, na desktopie i przy 390 px
-- [x] 2.5 Nagłówek stron planisty wygląda jak przed zmianą
+- [x] 2.4 `/` dla anonima i konta bez roli ma uzgodniony układ i treść, na desktopie i przy 390 px — 208aa32
+- [x] 2.5 Nagłówek stron planisty wygląda jak przed zmianą — 208aa32
 
 ### Phase 3: Wejście na `/`
 
 #### Automated
 
-- [ ] 3.1 `npm test` przechodzi z nowymi przypadkami `startPageRedirect`
-- [ ] 3.2 `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [ ] 3.3 `npm run smoke` przechodzi na lokalnym stacku przeciw `npm run preview`
+- [x] 3.1 `npm test` przechodzi z nowymi przypadkami `startPageRedirect`
+- [x] 3.2 `npm run lint`, `npx astro check` i `npm run build` przechodzą
+- [x] 3.3 `npm run smoke` przechodzi na lokalnym stacku przeciw `npm run preview`
 
 #### Manual
 
-- [ ] 3.4 Planista po zalogowaniu i po wejściu na `/` ląduje na `/planner`
-- [ ] 3.5 Po wylogowaniu `/` pokazuje wariant anonimowy, a karta przeglądarki ma tytuł „Shiftly”
+- [x] 3.4 Planista po zalogowaniu i po wejściu na `/` ląduje na `/planner`
+- [x] 3.5 Po wylogowaniu `/` pokazuje wariant anonimowy, a karta przeglądarki ma tytuł „Shiftly”
 
 ### Phase 4: Stany, bramka i zabezpieczenie
 
