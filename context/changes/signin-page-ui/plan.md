@@ -545,11 +545,11 @@ komunikatu. Wdrożenie jak zwykle (`npx wrangler deploy`).
 
 #### Automated
 
-- [x] 5.1 Strażnik oblewa po próbnym dopisaniu literału do widoku logowania (próba cofnięta)
-- [x] 5.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 5.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A
+- [x] 5.1 Strażnik oblewa po próbnym dopisaniu literału do widoku logowania (próba cofnięta) — 55674ac
+- [x] 5.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — 55674ac
+- [x] 5.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A — 55674ac
 
 #### Manual
 
-- [x] 5.4 W `visual-gate.md` każdy z siedmiu stanów jest pokazany albo oznaczony N/A z powodem
-- [x] 5.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i zgadza się z tym, czego pilnuje strażnik
+- [x] 5.4 W `visual-gate.md` każdy z siedmiu stanów jest pokazany albo oznaczony N/A z powodem — 55674ac
+- [x] 5.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i zgadza się z tym, czego pilnuje strażnik — 55674ac
