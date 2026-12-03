@@ -24,7 +24,7 @@ const linkClass =
     <div class="ml-auto flex min-w-0 items-center gap-3">
       <span class="truncate text-muted-foreground">{user.email}</span>
       <form method="POST" action="/api/auth/signout" class="shrink-0">
-        <button type="submit" class={linkClass}>
+        <button type="submit" class:list={[linkClass]}>
           Wyloguj się
         </button>
       </form>

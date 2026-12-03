@@ -19,19 +19,22 @@ const roleLabel = role ? ROLE_LABELS[role] : "brak roli";
         Welcome, <span class="font-semibold text-white">{user?.email}</span>
       </p>
       <p class="mt-2 text-blue-100/80">
-        Role: <span class="font-semibold text-white">{roleLabel}</span>
+        Role:{" "}
+        <span lang="pl" class="font-semibold text-white">
+          {roleLabel}
+        </span>
       </p>
       <p class="mt-2 text-sm text-blue-100/50">This page is only for users with a role.</p>
       {role === "planner" && (
         <p class="mt-4">
-          <a href="/planner" class="text-purple-300 hover:underline">
+          <a href="/planner" lang="pl" class="text-purple-300 hover:underline">
             Panel planisty
           </a>
         </p>
       )}
       {role === "employee" && (
         <p class="mt-4">
-          <a href={EMPLOYEE_HOME} class="text-purple-300 hover:underline">
+          <a href={EMPLOYEE_HOME} lang="pl" class="text-purple-300 hover:underline">
             Mój grafik
           </a>
         </p>

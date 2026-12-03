@@ -90,9 +90,16 @@ async function createAccount(label, role) {
 
 async function removeAccounts() {
   for (const { id, email } of accounts) {
-    const response = await adminRequest("DELETE", `users/${id}`);
-    if (!response.ok) {
-      console.error(`shots: the account ${email} was not removed (status ${response.status})`);
+    // One account that cannot be removed must not keep the others.
+    let problem;
+    try {
+      const response = await adminRequest("DELETE", `users/${id}`);
+      if (!response.ok) problem = `status ${response.status}`;
+    } catch (error) {
+      problem = error.message;
+    }
+    if (problem) {
+      console.error(`shots: the account ${email} was not removed (${problem})`);
       process.exitCode = 1;
     }
   }
@@ -180,12 +187,22 @@ async function openBrowser() {
     else call.resolve(message.result);
   };
 
+  // A browser that is gone answers nothing, so what waits for it has to fail: only then does the script reach the
+  // `finally` that removes the accounts.
+  const gone = new Promise((_, reject) => {
+    socket.onclose = () => reject(new Error("the browser closed the connection"));
+  });
+  gone.catch(() => undefined);
+
   const send = (method, params = {}) =>
-    new Promise((resolve, reject) => {
-      const id = ++lastId;
-      pending.set(id, { method, resolve, reject });
-      socket.send(JSON.stringify({ id, method, params }));
-    });
+    Promise.race([
+      gone,
+      new Promise((resolve, reject) => {
+        const id = ++lastId;
+        pending.set(id, { method, resolve, reject });
+        socket.send(JSON.stringify({ id, method, params }));
+      }),
+    ]);
 
   const evaluate = async (expression) => {
     const { result, exceptionDetails } = await send("Runtime.evaluate", {
@@ -200,10 +217,13 @@ async function openBrowser() {
   };
 
   const close = async () => {
-    const exited = new Promise((resolve) => child.once("exit", resolve));
-    send("Browser.close").catch(() => undefined);
-    await Promise.race([exited, sleep(5000, undefined, { ref: false })]);
-    child.kill();
+    // A browser that has exited already would never report it again.
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise((resolve) => child.once("exit", resolve));
+      send("Browser.close").catch(() => undefined);
+      await Promise.race([exited, sleep(5000, undefined, { ref: false })]);
+      child.kill();
+    }
     socket.close();
     // A profile the browser still holds on to stays in the temporary directory.
     await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => undefined);
@@ -213,7 +233,14 @@ async function openBrowser() {
   await send("Network.enable");
   await send("Emulation.setFocusEmulationEnabled", { enabled: true });
 
-  return { send, evaluate, close, on: (method, listener) => listeners.set(method, listener) };
+  return {
+    send,
+    evaluate,
+    close,
+    gone,
+    kill: () => child.kill(),
+    on: (method, listener) => listeners.set(method, listener),
+  };
 }
 
 function resize(tab, width, height, scale = 1) {
@@ -238,6 +265,7 @@ async function open(tab, path, width, scale = 1) {
   if (errorText) throw new Error(`cannot open ${path}: ${errorText}`);
   await Promise.race([
     loaded,
+    tab.gone,
     sleep(30_000, undefined, { ref: false }).then(() => {
       throw new Error(`${path} did not finish loading`);
     }),
@@ -412,6 +440,9 @@ async function signedInShots(tab) {
 
 await mkdir(outDir, { recursive: true });
 const tab = await openBrowser();
+// Ctrl+C would end the script on the spot, with the accounts left behind. With a listener it goes on: the browser is
+// killed, the run fails at its next step and the `finally` below cleans up.
+for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, tab.kill);
 try {
   await pageShot(tab, "anon-home", "/", DESKTOP);
   await pageShot(tab, "anon-home", "/", MOBILE);

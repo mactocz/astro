@@ -4,9 +4,28 @@ import welcome from "@/components/Welcome.astro?raw";
 import startPage from "@/pages/index.astro?raw";
 
 // A colour or a size written into a view instead of read from the design tokens of `src/styles/global.css`: a hex value or
-// a colour function, an arbitrary value in px or rem, or a class of the Tailwind palette.
-const LITERAL =
-  /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\(|-\[[0-9.]+(px|rem)\]|\b(bg|text|border|ring|outline|from|via|to|fill|stroke|shadow|divide)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)\b/;
+// a colour function, a class of the Tailwind palette, or an arbitrary value or property. A colour name written into
+// `style="…"` is not caught.
+const PALETTE =
+  "slate|gray|zinc|neutral|stone|mauve|olive|mist|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black";
+const COLOUR_PREFIXES =
+  "bg|text|border(-[trblxyse])?|ring(-offset)?|outline|from|via|to|fill|stroke|shadow|divide|decoration|accent|caret|placeholder";
+
+const LITERAL = new RegExp(
+  [
+    // A hex value or a colour function.
+    String.raw`#[0-9a-fA-F]{3,8}\b`,
+    String.raw`rgba?\(|hsla?\(|oklch\(|oklab\(|\b(lab|lch|hwb)\(`,
+    // A class of the palette.
+    String.raw`\b(${COLOUR_PREFIXES})-(${PALETTE})\b`,
+    // A size in px or rem, also in an arbitrary breakpoint (`min-[320px]:`).
+    String.raw`-\[[0-9.]+(px|rem)\]`,
+    // Any other arbitrary value (`w-[50%]`), but not an arbitrary variant (`data-[state=open]:`).
+    String.raw`-\[(?:[^[\]]|\[[^[\]]*\])*\](?!(/[\w-]+)?:)`,
+    // An arbitrary property (`[color:red]`).
+    String.raw`(?<![\w-])\[-{0,2}[a-z][a-z-]*:[^\]\s]+\]`,
+  ].join("|"),
+);
 
 // The views that were moved to the tokens. A view that gets moved joins the list.
 const TOKEN_VIEWS: [file: string, source: string][] = [
@@ -37,6 +56,19 @@ describe("the pattern of a literal", () => {
     "#0a0e1a",
     "rgba(0, 0, 0, 0.5)",
     "oklch(1 0 0)",
+    "oklab(0.5 0 0)",
+    "border-t-white",
+    "decoration-purple-300",
+    "accent-purple-500",
+    "placeholder-white/40",
+    "ring-offset-white",
+    "bg-mist-100",
+    "w-[50%]",
+    "h-[80vh]",
+    "grid-cols-[1fr_2fr]",
+    "bg-[red]/50",
+    "min-[320px]:flex",
+    "hover:[color:red]",
   ])("catches %s and names its line", (literal) => {
     expect(literalLines(`<div>\n  <p class="${literal}">`)).toStrictEqual([`2: <p class="${literal}">`]);
   });
@@ -49,7 +81,13 @@ describe("the pattern of a literal", () => {
     "hover:text-link-hover",
     "ring-ring",
     "bg-cosmic",
-  ])("lets the token class %s through", (token) => {
-    expect(literalLines(`<p class="${token}">`)).toStrictEqual([]);
+    "data-[state=open]:bg-card",
+    "has-[>svg]:px-3",
+    "has-[[data-slot=icon]]:px-3",
+    "group-data-[open]/item:underline",
+    "supports-[display:grid]:grid",
+    "[&_svg]:size-4",
+  ])("lets %s through", (allowed) => {
+    expect(literalLines(`<p class="${allowed}">`)).toStrictEqual([]);
   });
 });
