@@ -427,15 +427,15 @@ Migracja nie zmienia danych, a aplikacja nie dawała dotąd sposobu na zaakcepto
 
 #### Automated
 
-- [ ] 3.1 `npm test` przechodzi
-- [ ] 3.2 `npm run lint` i `npx astro check` przechodzą
-- [ ] 3.3 `npm run build` przechodzi
-- [ ] 3.4 `npm run smoke` przechodzi z krokami dopisku
+- [x] 3.1 `npm test` przechodzi
+- [x] 3.2 `npm run lint` i `npx astro check` przechodzą
+- [x] 3.3 `npm run build` przechodzi
+- [x] 3.4 `npm run smoke` przechodzi z krokami dopisku
 
 #### Manual
 
-- [ ] 3.5 Na szerokości 360 px dopisek stoi przy właściwej zmianie i nie rozsuwa układu
-- [ ] 3.6 Zatwierdzony grafik z zaakceptowanym urlopem wymienia kolidującą zmianę w osobnej sekcji, a tabela i zapisane wskazania są bez zmian
+- [x] 3.5 Na szerokości 360 px dopisek stoi przy właściwej zmianie i nie rozsuwa układu
+- [x] 3.6 Zatwierdzony grafik z zaakceptowanym urlopem wymienia kolidującą zmianę w osobnej sekcji, a tabela i zapisane wskazania są bez zmian
 
 ### Phase 4: Dokumentacja i wdrożenie
 

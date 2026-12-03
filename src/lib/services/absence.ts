@@ -323,11 +323,17 @@ export function excusedWeekdays(
     .map(({ date }) => date);
 }
 
-// The strongest absence first: an approved one before one that is not (a requested one), then the one that starts earlier,
-// then the one that lasts longer, then by type. It is the order in which the rules rank the absences of a person
-// (`compareAbsenceSpans` in `rules.ts`), written on the dates instead of on minutes, so that the absence a cell of the grid
-// names is the one the reason of a violation names. The dates are canonical `YYYY-MM-DD`, which compare like the days.
-function compareStrength(a: AbsenceOption, b: AbsenceOption): number {
+/**
+ * The strongest absence first: an approved one before one that is not (a requested one), then the one that starts earlier,
+ * then the one that lasts longer, then by type. It is the order in which the rules rank the absences of a person
+ * (`compareAbsenceSpans` in `rules.ts`), written on the dates instead of on minutes, so that the absence a cell of the grid
+ * names is the one the reason of a violation names. The note under a shift of an employee's own schedule
+ * (`my-schedule.ts`) names it by this order too. The dates are canonical `YYYY-MM-DD`, which compare like the days.
+ */
+export function compareStrength(
+  a: Pick<AbsenceOption, "type" | "status" | "startDate" | "endDate">,
+  b: Pick<AbsenceOption, "type" | "status" | "startDate" | "endDate">,
+): number {
   return (
     absenceStatusRank(a.status) - absenceStatusRank(b.status) ||
     compareText(a.startDate, b.startDate) ||

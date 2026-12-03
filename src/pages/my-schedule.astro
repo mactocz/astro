@@ -1,12 +1,14 @@
 ---
 import ScheduleNotice from "@/components/schedules/ScheduleNotice.astro";
 import PlannerLayout from "@/layouts/PlannerLayout.astro";
+import { listAbsencesPage } from "@/lib/absences";
 import { findEmployeeIdByUserId } from "@/lib/employees";
 import { listMySchedule } from "@/lib/my-schedule";
 import { EMPLOYEE_HOME } from "@/lib/services/access";
 import {
   buildMyWeeks,
   formatApprovedAt,
+  formatShiftAbsence,
   myScheduleSince,
   selectWeeks,
   warsawDate,
@@ -18,7 +20,8 @@ import { formatDuration } from "@/lib/services/shift";
 // The employee's own schedule (S-11): their shifts of the approved schedules, week by week, laid out for a phone and
 // rendered on the server with no island. The shifts come from the function `my_schedule`, which gives the caller their
 // own rows only, so nothing of anybody else can reach this page. Of a schedule with versions (S-12) it gives the current
-// one only, and says whether that one is new and whether the caller is still on its roster.
+// one only, and says whether that one is new and whether the caller is still on its roster. A shift that falls on an
+// approved absence of the caller says so (S-15); the absences are read on their session, of their own row only.
 const { supabase, user, role } = Astro.locals;
 if (!supabase || !user) {
   // The access gate lets nobody through without a configured client and a signed-in user.
@@ -28,14 +31,30 @@ if (!supabase || !user) {
 // The gate lets the planner open the page too; they have no schedule of their own here, so nothing is read for them.
 const isEmployee = role === "employee";
 // Without a linked roster row there is nothing to show, and the page says why instead of looking merely empty.
-const linked = isEmployee && (await findEmployeeIdByUserId(supabase, user.id)) !== null;
+const employeeId = isEmployee ? await findEmployeeIdByUserId(supabase, user.id) : null;
+const linked = employeeId !== null;
 
 // Any value of the parameter but "1" is the default view.
 const view: MyScheduleView = Astro.url.searchParams.get("past") === "1" ? "past" : "current";
 const today = warsawDate(new Date());
-const weeks = linked
-  ? selectWeeks(buildMyWeeks(await listMySchedule(supabase, myScheduleSince(today, view))), today, view)
-  : [];
+// Where the read of the schedules starts, in both views; the absences are read from the same day on.
+const since = myScheduleSince(today, view);
+// The absences of the person, or null when they could not be checked: the read failed or its answer was cut off. The
+// schedule is shown either way and then says so, as a shift without a note must not pass for one without an absence.
+const readAbsences = async (id: string) => {
+  try {
+    const { absences, truncated } = await listAbsencesPage(supabase, { employeeId: id, endingFrom: since });
+    return truncated ? null : absences;
+  } catch (error) {
+    // The data module logs a database error, but not an answer it refuses.
+    // eslint-disable-next-line no-console -- the only trace of the failure, visible in `wrangler tail`
+    console.error(`my-schedule absences failed: ${error instanceof Error ? error.message : "unknown error"}`);
+    return null;
+  }
+};
+const [rows, absences] =
+  employeeId === null ? [[], []] : await Promise.all([listMySchedule(supabase, since), readAbsences(employeeId)]);
+const weeks = selectWeeks(buildMyWeeks(rows, absences ?? []), today, view);
 
 const cards = weeks.map((week) => ({
   startDate: week.startDate,
@@ -58,6 +77,8 @@ const OVERLAP_NOTE =
 const CHANGED_NOTE = "Grafik zmieniony: to nowa wersja tego tygodnia.";
 // In place of the days and the sum of a week whose new version no longer has the person on its roster.
 const REMOVED_NOTE = "Grafik na te dni został zmieniony i nowa wersja Cię nie obejmuje.";
+// Above the weeks, when no shift of theirs can be told to fall on an absence or not.
+const ABSENCES_UNCHECKED_NOTE = "Nie udało się sprawdzić Twoich nieobecności.";
 
 const { emptyText, viewLink } =
   view === "past"
@@ -107,6 +128,10 @@ const warningNoteClass = "border-amber-300/20 bg-amber-300/10 text-amber-100/90"
         </a>
       </p>
 
+      {absences === null && (
+        <p class:list={["mb-4 rounded-lg border px-3 py-2 text-sm", warningNoteClass]}>{ABSENCES_UNCHECKED_NOTE}</p>
+      )}
+
       {cards.length === 0 ? (
         <p class:list={[panelClass, "p-6 text-center text-blue-100/80"]}>{emptyText}</p>
       ) : (
@@ -142,11 +167,18 @@ const warningNoteClass = "border-amber-300/20 bg-amber-300/10 text-amber-100/90"
                             <p class="text-blue-100/50">brak zmiany</p>
                           ) : (
                             day.shifts.map((shift) => (
-                              <p>
-                                <span class="font-medium text-white">{shift.name}</span>{" "}
-                                <span class="whitespace-nowrap text-blue-100/80">{shift.times}</span>
-                                {shift.endsNextDay && <span class="text-xs text-purple-300"> następnego dnia</span>}
-                              </p>
+                              <div>
+                                <p>
+                                  <span class="font-medium text-white">{shift.name}</span>{" "}
+                                  <span class="whitespace-nowrap text-blue-100/80">{shift.times}</span>
+                                  {shift.endsNextDay && <span class="text-xs text-purple-300"> następnego dnia</span>}
+                                </p>
+                                {shift.absence && (
+                                  <p data-shift-absence class="text-xs text-amber-200">
+                                    {formatShiftAbsence(shift.absence)}
+                                  </p>
+                                )}
+                              </div>
                             ))
                           )}
                         </div>

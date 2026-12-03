@@ -72,11 +72,13 @@
 // save of the draft of a version refuses another start date, what the planner's pages show of the versions (the number and
 // the status in the list, the panel of the assignment page in each of its states with its one button where there is one,
 // the shifts of the dictionary changed since the current version, and the locked start date of the edit page of a draft of
-// a version), and that public registration stays
-// closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts, employee, shift and
-// schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and the app under test must read the
-// same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation route reads it from there. Values
-// come from `supabase status -o env`.
+// a version), that a shift on an absence approved after its schedule carries a note under it on /my-schedule and is listed
+// in a section of its own on the planner's assignment page of the current version, the record of the approval staying as it
+// was (nothing of it for a leave request that waits, a rejected leave or a superseded version), and that public
+// registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts,
+// employee, shift and schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and the app under
+// test must read the same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation route reads it
+// from there. Values come from `supabase status -o env`.
 // Run against a live server:
 //   BASE_URL=http://localhost:4321 SUPABASE_URL=<API_URL> SUPABASE_KEY=<ANON_KEY> SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> \
 //     node scripts/smoke.mjs
@@ -10607,6 +10609,415 @@ const vacationImpactSteps = [
   ),
 ];
 
+// A shift that falls on an absence approved after its schedule was (S-15): the note under the shift on /my-schedule, and
+// the section of the collisions on the planner's assignment page of the approved schedule. These steps build a schedule of
+// their own for the row `own`, sixteen weeks ahead, where no other fixture of that row has a week: a day shift on days 0,
+// 1, 4, 5 and 6 and a night shift on day 2, approved while the row has no absence near it. The absences are written after
+// that:
+//   day 0  an approved leave, over a day shift;
+//   day 1  none;
+//   day 3  an approved other absence, which only the night shift of day 2 meets, running into its first day;
+//   day 4  a sick leave the employee reported, over a day shift;
+//   day 5  a leave request that waits, over a day shift;
+//   day 6  a rejected leave, over a day shift.
+// One more, on the first day of the week e of the schedule fixture, is for the past view. The steps remove all of them at
+// their end; the schedule and its new version stay until the final cleanup.
+const NOTE_START = 112;
+const noteShifts = {
+  day: { name: `Smoke-${runId}-note-day`, start_minute: 360, end_minute: 840 },
+  night: { name: `Smoke-${runId}-note-night`, start_minute: 1320, end_minute: 360 },
+};
+const noteShiftIds = {};
+// [shift, day offset], each a cell that needs one person and has `own` on it.
+const noteCells = [
+  ["day", 0],
+  ["day", 1],
+  ["night", 2],
+  ["day", 4],
+  ["day", 5],
+  ["day", 6],
+];
+const noteIds = {};
+const noteApprovalTimes = {};
+const noteDate = (offset) => daysFromMyToday(NOTE_START + offset);
+const noteState = () => ({
+  startDate: noteDate(0),
+  label: `Smoke-${runId}-note-week`,
+  staffing: noteCells.map(([shift, dayOffset]) => ({ shiftId: noteShiftIds[shift], dayOffset, requiredCount: 1 })),
+  employeeIds: [ownEmployeeId],
+});
+const noteAssignments = () =>
+  noteCells.map(([shift, dayOffset]) => ({ shiftId: noteShiftIds[shift], dayOffset, employeeId: ownEmployeeId }));
+
+const noteVacationBody = () => reportBody("vacation", noteDate(0));
+const noteIntoNightBody = () => reportBody("other", noteDate(3));
+const noteSickBody = () => reportBody("sick_leave", noteDate(4));
+const noteWaitingBody = () => reportBody("vacation", noteDate(5));
+const noteRejectedBody = () => ({ ...reportBody("vacation", noteDate(6)), status: "rejected" });
+const notePastBody = () => reportBody("other", myStartDate("e"));
+
+// No findings are handed over, and zeros do for the hours; `absences` (a function) lists the rows of `own` that have a day
+// among those of the schedule and the one after it, which approve_schedule compares with the live ones.
+const plannerApprovesNoteSchedule = (key, absences = () => []) => [
+  `${planner.label}: rpc approve_schedule approves ${key} of the note steps`,
+  async () => {
+    const { startDate, staffing, employeeIds } = noteState();
+    const result = await rpc("approve_schedule", await accessToken(planner), {
+      p_schedule_id: noteIds[key],
+      p_inputs: {
+        startDate,
+        staffing,
+        employeeIds,
+        assignments: noteAssignments(),
+        shifts: Object.entries(noteShifts).map(([shift, { name, start_minute, end_minute }]) => ({
+          id: noteShiftIds[shift],
+          name,
+          startMinute: start_minute,
+          endMinute: end_minute,
+        })),
+        employees: [{ id: ownEmployeeId, name: myPeople.own.name, fte: myFte }],
+        absences: absences().map((body) => ({
+          employeeId: body.employee_id,
+          type: body.type,
+          status: body.status ?? "approved",
+          startDate: body.start_date,
+          endDate: body.end_date,
+        })),
+      },
+      p_violations: [],
+      p_confirmed_keys: [],
+      p_workload: [{ employeeId: ownEmployeeId, workedMinutes: 0, normMinutes: 0 }],
+    });
+    noteApprovalTimes[key] = parseJson(result.body);
+    return result;
+  },
+  {
+    status: 200,
+    check: (time) => typeof time === "string" && !Number.isNaN(Date.parse(time)),
+    describe: "the time of the approval",
+  },
+];
+
+// The items of the section, in the order of the rules: the day shifts of days 0 and 4 and the night shift of day 2, each
+// with the day of the absence it falls on.
+const noteItem = (shift, hours, dayOffset, words, absenceOffset) => {
+  const date = noteDate(absenceOffset);
+  return `${myPeople.own.name}: zmiana ${noteShifts[shift].name} (${myDayLabel(noteDate(dayOffset))}, ${hours}) przypada na ${words} (${myDayAndMonth(date)}.${date.slice(0, 4)}).`;
+};
+const noteItems = () => [
+  noteItem("day", shiftHours("06:00", "14:00"), 0, "urlop", 0),
+  noteItem("night", shiftHours("22:00", "06:00"), 2, "inną nieobecność", 3),
+  noteItem("day", shiftHours("06:00", "14:00"), 4, "zwolnienie lekarskie (L4)", 4),
+];
+const afterApprovalSectionsOf = (html) => elementsWithAttribute(html, "section", "data-after-approval");
+const showsNoCollisionSection = (html) =>
+  !html.includes("data-after-approval") && !html.includes("after-approval-heading");
+// What the record of an approval puts on the page: the findings, the people's table with its buttons, marks and hours.
+const approvalRecordOf = (html) =>
+  JSON.stringify({
+    counter: violationCounterOf(html),
+    items: violationItemsOf(html),
+    rows: bodyRowsOf(cutAtCoverage(html)[0]).map(({ header, cells }) => [header, cells.map(textOf)]),
+    grid: gridOf(html),
+  });
+// The record as the page of the first version showed it before any absence was written.
+let noteRecord;
+// The one section, between the panel of the versions and the table, and the record as it was.
+const showsNoteCollisions = (html) => {
+  const sections = afterApprovalSectionsOf(html);
+  if (sections.length !== 1) {
+    return false;
+  }
+  const [section] = sections;
+  const panelAt = html.indexOf("data-version-panel");
+  const sectionAt = html.indexOf("data-after-approval");
+  return (
+    sameList(textsOf(section, "h2"), ["Kolizje z nieobecnościami"]) &&
+    sameList(textsOf(section, "p"), [
+      "Zapis zatwierdzenia się nie zmienia; obsadę poprawisz w nowej wersji grafiku.",
+    ]) &&
+    sameList(textsOf(section, "li"), noteItems()) &&
+    elementsOf(section, "li").every((item) => {
+      const icons = tagsOf(item, "svg");
+      return icons.length === 1 && attributeOf(icons[0], "aria-hidden") === "true";
+    }) &&
+    ["Krytyczne", 'role="alert"', "<h1", "<table", "@"].every((text) => !section.includes(text)) &&
+    panelAt !== -1 &&
+    panelAt < sectionAt &&
+    sectionAt < html.indexOf("<table") &&
+    !html.includes(ownEmployee.email) &&
+    approvalRecordOf(html) === noteRecord
+  );
+};
+const visitNoteAssignPage = (which, key, bodyCheck, describe) =>
+  visitAssignPage(which, () => noteIds[key], {
+    bodyCheck,
+    describe,
+    excerpt: (html) =>
+      JSON.stringify({ sections: afterApprovalSectionsOf(html), record: approvalRecordOf(html) }, null, 1),
+  });
+const showsRecordAlone = (html) => showsNoCollisionSection(html) && approvalRecordOf(html) === noteRecord;
+
+// The card of the note schedule; `words` holds, by day offset, what the note under the shift of that day names.
+const NOTE_WORDS = { 0: "urlop", 2: "inna nieobecność", 4: "zwolnienie lekarskie (L4)" };
+const myShiftNote = (words) => `W tym czasie masz zatwierdzoną nieobecność: ${words}.`;
+const noteShiftTexts = {
+  day: () => `${noteShifts.day.name} 06:00–14:00`,
+  night: () => `${noteShifts.night.name} 22:00–06:00 następnego dnia`,
+};
+const noteCard = (key, words) => ({
+  start: noteDate(0),
+  heading: [periodFromMyToday(NOTE_START)],
+  texts: [
+    `Zatwierdzony ${warsawDayAndTime(noteApprovalTimes[key])}`,
+    ...(key === "v2" ? [MY_CHANGED_NOTE] : []),
+    "Razem: 48 h",
+  ],
+  days: myCardDays(
+    NOTE_START,
+    Object.fromEntries(
+      noteCells.map(([shift, offset]) => [
+        offset,
+        [noteShiftTexts[shift](), ...(words[offset] ? [myShiftNote(words[offset])] : [])],
+      ]),
+    ),
+  ),
+});
+const notePastCard = () => ({
+  ...myCardE(),
+  days: myCardDays(mySchedules.e.start, {
+    0: [`${myShifts.past.name} 08:00–16:00`, myShiftNote("inna nieobecność")],
+  }),
+});
+// The card of the week that starts on `start()`, and `notes` notes under shifts on the whole page; never the sentence that
+// says the absences were not checked.
+const employeeSeesNotes = (path, describe, start, card, notes) => [
+  `${employee.label}: GET ${path} shows ${describe}`,
+  () => request(employee, path),
+  {
+    status: 200,
+    cacheControl: "no-store",
+    bodyCheck: (html) =>
+      sameList(
+        myCardsOf(html).filter((listed) => listed.start === start()),
+        [card()],
+      ) &&
+      elementsWithAttribute(html, "p", "data-shift-absence").length === notes &&
+      !html.includes("Nie udało się sprawdzić Twoich nieobecności."),
+    describe,
+    excerpt: (html) =>
+      JSON.stringify(
+        myCardsOf(html).filter((listed) => listed.start === start()),
+        null,
+        1,
+      ),
+  },
+];
+
+const noteAbsenceKeys = ["noteWaiting", "noteRejected", "noteVacation", "noteIntoNight", "noteSick", "notePast"];
+
+const absenceNoteSteps = [
+  plannerReadsOwnAbsences(
+    "before the note steps",
+    isAbsences(() => [ownAbsence()]),
+    "the one entry in 2090",
+  ),
+  ...Object.entries(noteShifts).map(([key, shift]) =>
+    plannerInsertsShiftRow(`the ${key} shift of the note steps`, shift, (id) => (noteShiftIds[key] = id)),
+  ),
+  [
+    `${planner.label}: rpc save_schedule creates the schedule of the note steps`,
+    async () => {
+      const result = await rpc("save_schedule", await accessToken(planner), saveScheduleArgs(noteState()));
+      noteIds.v1 = parseJson(result.body);
+      return result;
+    },
+    { status: 200, check: isUuidText, describe: "the id of the new schedule" },
+  ],
+  [
+    `${planner.label}: schedule_assignments insert of the assignments of the note steps`,
+    async () =>
+      assignmentsTable("POST", {
+        token: await accessToken(planner),
+        body: noteAssignments().map(({ shiftId, dayOffset, employeeId }) => ({
+          schedule_id: noteIds.v1,
+          shift_id: shiftId,
+          day_offset: dayOffset,
+          employee_id: employeeId,
+        })),
+      }),
+    { status: 201 },
+  ],
+  plannerApprovesNoteSchedule("v1"),
+  visitNoteAssignPage(
+    "the approved note schedule before any absence",
+    "v1",
+    (html) => {
+      noteRecord = approvalRecordOf(html);
+      return (
+        showsNoCollisionSection(html) && violationCounterOf(html) === noViolationsCounter && gridOf(html).length === 1
+      );
+    },
+    "no section of collisions, and the record of an approval without findings",
+  ),
+  employeeSeesNotes(
+    "/my-schedule",
+    "the note week with no note",
+    () => noteDate(0),
+    () => noteCard("v1", {}),
+    0,
+  ),
+
+  // A leave request that waits and a rejected leave count for nothing.
+  serviceRoleInsertsAbsences(
+    "writes a leave request that waits on the day of a shift of the note schedule",
+    () => [asRequest(noteWaitingBody())],
+    keepReportIds("noteWaiting"),
+    "that request",
+  ),
+  serviceRoleInsertsAbsences(
+    "writes a rejected leave on the day of a shift of the note schedule",
+    () => [noteRejectedBody()],
+    keepReportIds("noteRejected"),
+    "that leave",
+  ),
+  visitNoteAssignPage(
+    "the approved note schedule with a waiting and a rejected leave",
+    "v1",
+    showsRecordAlone,
+    "no section of collisions, and the record as it was",
+  ),
+  employeeSeesNotes(
+    "/my-schedule",
+    "no note for a leave request that waits or a rejected leave",
+    () => noteDate(0),
+    () => noteCard("v1", {}),
+    0,
+  ),
+
+  // Approved ones, written after the approval.
+  plannerInsertsAbsences(
+    "of the planner: a leave on the day of a day shift of the note schedule",
+    () => [noteVacationBody()],
+    keepReportIds("noteVacation"),
+    "that leave",
+  ),
+  plannerInsertsAbsences(
+    "of the planner: an absence from the day a night shift of the note schedule runs into",
+    () => [noteIntoNightBody()],
+    keepReportIds("noteIntoNight"),
+    "that absence",
+  ),
+  serviceRoleInsertsAbsences(
+    "writes a sick leave of the employee on the day of a shift of the note schedule",
+    () => [asReport(noteSickBody())],
+    keepReportIds("noteSick"),
+    "that report",
+  ),
+  visitNoteAssignPage(
+    "the approved note schedule with three approved absences",
+    "v1",
+    showsNoteCollisions,
+    "the section of collisions with exactly the three shifts, and the record as it was",
+  ),
+  employeeSeesNotes(
+    "/my-schedule",
+    "a note under the shifts on the leave, into the other absence and on the sick leave, and the sum as it was",
+    () => noteDate(0),
+    () => noteCard("v1", NOTE_WORDS),
+    3,
+  ),
+  plannerInsertsAbsences(
+    "of the planner: an absence on a day of a past week of the employee",
+    () => [notePastBody()],
+    keepReportIds("notePast"),
+    "that absence",
+  ),
+  employeeSeesNotes(
+    "/my-schedule?past=1",
+    "a note under the shift of the past week",
+    () => myStartDate("e"),
+    notePastCard,
+    1,
+  ),
+
+  // A new version: the draft has no section, and once it is approved the old one has none either.
+  [
+    `${planner.label}: rpc create_schedule_version makes a new version of the note schedule`,
+    async () => {
+      const result = await rpc("create_schedule_version", await accessToken(planner), { p_schedule_id: noteIds.v1 });
+      noteIds.v2 = parseJson(result.body);
+      return result;
+    },
+    { status: 200, check: isUuidText, describe: "the id of the new draft" },
+  ],
+  visitNoteAssignPage(
+    "the draft of the new version of the note schedule",
+    "v2",
+    (html) =>
+      showsNoCollisionSection(html) &&
+      noteItems().every((reason) => violationItemsOf(html)?.includes(`Krytyczne ${reason}`)),
+    "no section of collisions, and the same texts among its critical findings",
+  ),
+  plannerApprovesNoteSchedule("v2", () => [
+    noteVacationBody(),
+    noteIntoNightBody(),
+    noteSickBody(),
+    asRequest(noteWaitingBody()),
+    noteRejectedBody(),
+  ]),
+  visitNoteAssignPage(
+    "the superseded version of the note schedule",
+    "v1",
+    (html) => showsRecordAlone(html) && html.includes("Zastąpiony przez wersję 2. Pracownicy widzą tamtą wersję."),
+    "no section of collisions, as the employees get the new version",
+  ),
+  visitNoteAssignPage(
+    "the current version of the note schedule, approved with the absences",
+    "v2",
+    showsNoteCollisions,
+    "the section of collisions with the same three shifts",
+  ),
+  employeeSeesNotes(
+    "/my-schedule",
+    "the new version of the note week with the same notes",
+    () => noteDate(0),
+    () => noteCard("v2", NOTE_WORDS),
+    3,
+  ),
+
+  serviceRoleRemovesAbsences(
+    "the six absences of the note steps",
+    () => `?id=in.(${noteAbsenceKeys.map((key) => reportIds[key]).join(",")})`,
+    isAbsences(() => [
+      storedAbsence(reportIds.noteWaiting, asRequest(noteWaitingBody())),
+      storedAbsence(reportIds.noteRejected, noteRejectedBody()),
+      storedAbsence(reportIds.noteVacation, noteVacationBody()),
+      storedAbsence(reportIds.noteIntoNight, noteIntoNightBody()),
+      storedAbsence(reportIds.noteSick, asReport(noteSickBody())),
+      storedAbsence(reportIds.notePast, notePastBody()),
+    ]),
+  ),
+  visitNoteAssignPage(
+    "the current version of the note schedule once the absences are gone",
+    "v2",
+    showsRecordAlone,
+    "no section of collisions, and the record as it was",
+  ),
+  employeeSeesNotes(
+    "/my-schedule",
+    "no note any more",
+    () => noteDate(0),
+    () => noteCard("v2", {}),
+    0,
+  ),
+  plannerReadsOwnAbsences(
+    "after the note steps",
+    isAbsences(() => [ownAbsence()]),
+    "the one entry in 2090",
+  ),
+];
+
 const steps = [
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/", 200),
@@ -13499,6 +13910,8 @@ const steps = [
   ...approvedCollisionSteps,
   // The same, and after the collision links: these steps add schedules and an approved leave of their own.
   ...vacationImpactSteps,
+  // The same: these steps add a schedule of the row `own`, which the earlier pages of the employee must not show.
+  ...absenceNoteSteps,
   signOut(employee),
   signOut(planner),
 
@@ -13527,6 +13940,8 @@ const steps = [
           collIds.v1,
           collIds.v2,
           impactIds.approved,
+          noteIds.v1,
+          noteIds.v2,
         ].join(",")})`,
       }),
     { status: 200, check: isEmptyList, describe: "an empty list" },

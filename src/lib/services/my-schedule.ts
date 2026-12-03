@@ -1,15 +1,28 @@
+import {
+  absenceInterval,
+  absenceTypeLabel,
+  compareStrength,
+  isAbsenceConfirmed,
+  lowerFirst,
+  rangesOverlap,
+} from "@/lib/services/absence";
 import { addDays, compareText, dayColumns, PERIOD_DAYS, periodEnd } from "@/lib/services/schedule";
 import { endsNextDay, formatShiftTimes, shiftDurationMinutes } from "@/lib/services/shift";
-import type { MyScheduleRow, MyScheduleShift, MyScheduleWeek } from "@/types";
+import { shiftInterval } from "@/lib/services/work-hours";
+import type { Absence, AbsenceType, MyScheduleRow, MyScheduleShift, MyScheduleWeek } from "@/types";
 
 // What an employee sees of their approved schedules (S-11): the flat rows of `my_schedule` put together into weeks, and
 // which of those weeks each view of the page lists. The function gives the current version of each schedule only (S-12),
-// so a week is never put together from two versions. Pure functions; nothing here reads or writes anything, and no result
-// depends on the time zone of the machine: calendar days are counted in UTC, and the one place that needs a clock names
-// Europe/Warsaw.
+// so a week is never put together from two versions. A shift that falls on an approved absence of the employee says so
+// (S-15), counted as the rule `absence` counts it: the minutes the shift takes against the whole days of the absence.
+// Pure functions; nothing here reads or writes anything, and no result depends on the time zone of the machine: calendar
+// days are counted in UTC, and the one place that needs a clock names Europe/Warsaw.
 
 /** The two views of the page: the weeks still going on or ahead, and the ones that are over. */
 export type MyScheduleView = "current" | "past";
+
+/** What the weeks read of an absence of the employee: its days, its kind and whether it is approved. */
+export type OwnScheduleAbsence = Pick<Absence, "type" | "status" | "startDate" | "endDate">;
 
 /** How far back the past view goes: the weeks that start at most this many days before today. */
 const PAST_DAYS = 365;
@@ -79,10 +92,37 @@ function compareHours(a: ShiftHours | null, b: ShiftHours | null): number {
   return a.startMinute - b.startMinute || a.endMinute - b.endMinute || compareText(a.name, b.name);
 }
 
-function toShift(hours: ShiftHours | null): MyScheduleShift {
+// One absence on the timeline of a week.
+interface AbsenceSpan {
+  type: AbsenceType;
+  start: number;
+  end: number;
+}
+
+// The absences with a day among the seven of the week or the one after them, which a night shift of the last day runs
+// into, as spans on the timeline of the week, the strongest first. Told apart by the dates first, which costs far less
+// than counting the minutes of every absence for every week of a year.
+function spansOfWeek(startDate: string, absences: readonly OwnScheduleAbsence[]): AbsenceSpan[] {
+  const dayAfter = addDays(startDate, PERIOD_DAYS);
+  return absences
+    .filter((absence) => compareText(absence.startDate, dayAfter) <= 0 && compareText(startDate, absence.endDate) <= 0)
+    .sort(compareStrength)
+    .map((absence) => ({ type: absence.type, ...absenceInterval(startDate, absence) }));
+}
+
+// The kind of the strongest absence that shares a moment with the shift, or null. A shift with no known hours meets none.
+function absenceOn(hours: ShiftHours | null, dayOffset: number, spans: readonly AbsenceSpan[]): AbsenceType | null {
+  if (hours === null) {
+    return null;
+  }
+  const shift = shiftInterval(hours, dayOffset);
+  return spans.find((span) => rangesOverlap(shift, span))?.type ?? null;
+}
+
+function toShift(hours: ShiftHours | null, absence: AbsenceType | null): MyScheduleShift {
   return hours === null
-    ? { name: UNKNOWN_SHIFT_NAME, times: "", endsNextDay: false }
-    : { name: hours.name, times: formatShiftTimes(hours), endsNextDay: endsNextDay(hours) };
+    ? { name: UNKNOWN_SHIFT_NAME, times: "", endsNextDay: false, absence }
+    : { name: hours.name, times: formatShiftTimes(hours), endsNextDay: endsNextDay(hours), absence };
 }
 
 // For the start dates of the weeks, earliest first: which of them share a day with another one. Every period is seven days
@@ -96,10 +136,15 @@ function overlapFlags(starts: readonly string[]): boolean[] {
   return starts.map((_start, index) => sharesWithNext[index] || (index > 0 && sharesWithNext[index - 1]));
 }
 
-// The week of one schedule, from its rows (at least one), but for the overlap, which takes the other schedules.
-function toWeek(rows: readonly MyScheduleRow[]): Omit<MyScheduleWeek, "overlaps"> {
+// The week of one schedule, from its rows (at least one) and the approved absences of the employee, but for the overlap,
+// which takes the other schedules.
+function toWeek(
+  rows: readonly MyScheduleRow[],
+  absences: readonly OwnScheduleAbsence[],
+): Omit<MyScheduleWeek, "overlaps"> {
   // The same in every row of a schedule.
   const [{ scheduleId, startDate, approvedAt, changed, onRoster }] = rows;
+  const spans = spansOfWeek(startDate, absences);
   const days = dayColumns(startDate).map(({ offset, date, label }) => ({
     date,
     label,
@@ -107,7 +152,7 @@ function toWeek(rows: readonly MyScheduleRow[]): Omit<MyScheduleWeek, "overlaps"
       .filter((row) => row.dayOffset === offset)
       .map(hoursOf)
       .sort(compareHours)
-      .map(toShift),
+      .map((hours) => toShift(hours, absenceOn(hours, offset, spans))),
   }));
   // A night shift on the last day keeps the week going into the next one. Counted from the start date, because the last
   // day of the latest accepted week is past the dates `addDays` takes.
@@ -124,10 +169,16 @@ function toWeek(rows: readonly MyScheduleRow[]): Omit<MyScheduleWeek, "overlaps"
 /**
  * The weeks of the rows, one for each schedule, by start date and then id. Every schedule of the rows that still has the
  * employee on its roster counts for `overlaps`, so it must be given all that were read and not only those a view lists. A
- * removed week holds nothing of theirs, so it is neither marked nor a reason to mark another. The result does not depend
- * on the order of `rows`, which is only read.
+ * removed week holds nothing of theirs, so it is neither marked nor a reason to mark another. `absences` are those of the
+ * employee: a shift that shares a moment with an approved one (of any kind, whoever entered it) carries the kind of the
+ * strongest such (`compareStrength`); a requested or a rejected one counts for nothing, and so does a shift with no known
+ * hours. The absences change neither the days nor the sum. The result does not depend on the order of `rows` or of
+ * `absences`, which are only read. Throws a RangeError for a date that `parseIsoDate` rejects.
  */
-export function buildMyWeeks(rows: readonly MyScheduleRow[]): MyScheduleWeek[] {
+export function buildMyWeeks(
+  rows: readonly MyScheduleRow[],
+  absences: readonly OwnScheduleAbsence[] = [],
+): MyScheduleWeek[] {
   const bySchedule = new Map<string, MyScheduleRow[]>();
   for (const row of rows) {
     const own = bySchedule.get(row.scheduleId);
@@ -137,13 +188,22 @@ export function buildMyWeeks(rows: readonly MyScheduleRow[]): MyScheduleWeek[] {
       bySchedule.set(row.scheduleId, [row]);
     }
   }
-  const weeks = Array.from(bySchedule.values(), toWeek).sort(
+  const approved = absences.filter(({ status }) => isAbsenceConfirmed(status));
+  const weeks = Array.from(bySchedule.values(), (own) => toWeek(own, approved)).sort(
     (a, b) => compareText(a.startDate, b.startDate) || compareText(a.scheduleId, b.scheduleId),
   );
   const kept = weeks.filter(({ removed }) => !removed);
   const flags = overlapFlags(kept.map(({ startDate }) => startDate));
   const overlapping = new Set(kept.filter((_week, index) => flags[index]).map(({ scheduleId }) => scheduleId));
   return weeks.map((week) => ({ ...week, overlaps: overlapping.has(week.scheduleId) }));
+}
+
+/**
+ * What stands under a shift that falls on an approved absence of the employee, e.g. "W tym czasie masz zatwierdzoną
+ * nieobecność: urlop.": the kind in lower case (the "L4" of a sick leave stays), in words, so that no colour carries it.
+ */
+export function formatShiftAbsence(type: AbsenceType): string {
+  return `W tym czasie masz zatwierdzoną nieobecność: ${lowerFirst(absenceTypeLabel(type))}.`;
 }
 
 /**

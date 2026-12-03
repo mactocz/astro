@@ -445,6 +445,11 @@ export interface MyScheduleShift {
   /** Start and end, e.g. "22:00–06:00"; empty for a shift with no known hours. */
   times: string;
   endsNextDay: boolean;
+  /**
+   * The kind of the approved absence of the employee that the shift falls on (S-15), the strongest when there are several,
+   * or null; null also for a shift with no known hours and when the absences were not given.
+   */
+  absence: AbsenceType | null;
 }
 
 /** One day of a week of the employee's own schedule, with no shift when they are free. */
