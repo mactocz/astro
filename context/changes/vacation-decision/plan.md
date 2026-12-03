@@ -2,7 +2,7 @@
 
 ## Overview
 
-Wycinek S-15 z roadmapy (FR-007, US-01): planista akceptuje albo odrzuca wniosek urlopowy i przed decyzją widzi jego wpływ na grafik. Zaakceptowany urlop jest od razu kolizją krytyczną (reguły już to potrafią), odrzucony przestaje się liczyć. Pracownik widzi wynik na „Moje nieobecności”, a na „Mój grafik” dostaje dopisek przy zmianie, która wypada w czasie zatwierdzonej nieobecności.
+Wycinek S-15 z roadmapy (FR-007, US-01): planista akceptuje albo odrzuca wniosek urlopowy i przed decyzją widzi jego wpływ na grafik. Zaakceptowany urlop jest od razu kolizją krytyczną (reguły już to potrafią), odrzucony przestaje się liczyć. Pracownik widzi wynik na „Moje nieobecności”, a na „Mój grafik” dostaje dopisek przy zmianie, która wypada w czasie zatwierdzonej nieobecności. Planista na stronie zatwierdzonego grafiku widzi osobno zmiany kolidujące z nieobecnościami (dodane do fazy 3 decyzją autora z 2026-12-03, po ręcznym sprawdzeniu fazy 2).
 
 Dwie definicje obowiązują w całym planie:
 
@@ -19,6 +19,7 @@ Dwie definicje obowiązują w całym planie:
 - Strona `/absences/<id>` czekającego wniosku pokazuje go bez formularza, z przyciskiem „Usuń wniosek” i zdaniem, że decyzji jeszcze nie ma (`src/pages/absences/[id].astro:33-48`, `:87-114`).
 - Nic nie pokazuje wpływu przed decyzją: `approved-collisions.ts` bierze tylko zatwierdzone nieobecności i zatwierdzone, niezastąpione grafiki (`:45-71`, `:105-136`).
 - „Mój grafik” nie czyta nieobecności (`src/pages/my-schedule.astro`).
+- Strona zatwierdzonego grafiku pokazuje wyłącznie zapis zatwierdzenia i nie czyta nieobecności (`src/pages/schedules/[id]/assign.astro:52-68`), więc urlop zaakceptowany po zatwierdzeniu nie jest na niej widoczny.
 - Kroki smoke, w których planista usuwa wniosek, przestaną być prawdziwe (`scripts/smoke.mjs:8559-8563`, `:9590-9615`), podobnie treść strony wniosku (`:9491-9506`) i komunikat odmowy (`:8189-8193`).
 
 ## Desired End State
@@ -28,6 +29,7 @@ Dwie definicje obowiązują w całym planie:
 - Decyzja jest ostateczna i działa też dla minionych dni. Wniosku (czekającego i rozstrzygniętego) planista nie zmieni i nie usunie, także z pominięciem aplikacji.
 - Pracownik widzi „Status: Zatwierdzona” albo „Status: Odrzucona”; czekający wniosek nadal może wycofać.
 - Na „Mój grafik” zmiana w czasie zatwierdzonej nieobecności (każdego rodzaju) ma dopisek.
+- Strona obowiązującego zatwierdzonego grafiku wymienia zmiany kolidujące z zatwierdzonymi nieobecnościami, a zapis zatwierdzenia pozostaje bez zmian.
 - Nieobecności, które nie są wnioskiem urlopowym (wpisy planisty oraz zgłoszone przez pracownika L4 i inne), edytuje się i usuwa jak dotąd.
 
 Weryfikacja: `npm test`, `npm run lint`, `npx astro check`, `npm run build`, `npm run smoke` na lokalnym stacku oraz przejście obu ról w przeglądarce.
@@ -54,6 +56,7 @@ Weryfikacja: `npm test`, `npm run lint`, `npx astro check`, `npm run build`, `np
 - Limitu odrzuconych wniosków (przyjęte ryzyko).
 - Przycisków decyzji na liście nieobecności i w panelu; nowych odczytów na `/absences` i `/planner`.
 - Zmian w silniku reguł, generatorze, zatwierdzaniu, `my_schedule`, `access.ts` i w stronie `/my-absences`.
+- Przeliczania ani zmiany zapisu zatwierdzenia (wskazań, godzin); uwagi o kolizjach na liście grafików.
 - Nowych kolumn i grantów; testów komponentów React; optymalizacji czasu CPU.
 
 ## Implementation Approach
@@ -243,7 +246,7 @@ Każdy błąd i niepełny odczyt rzuca, więc strona pokazuje, że wpływu nie u
 
 ### Overview
 
-Pracownik widzi przy zmianie, że wypada w czasie jego zatwierdzonej nieobecności.
+Pracownik widzi przy zmianie, że wypada w czasie jego zatwierdzonej nieobecności, a planista widzi te kolizje na stronie zatwierdzonego grafiku.
 
 ### Changes Required:
 
@@ -261,13 +264,28 @@ Pracownik widzi przy zmianie, że wypada w czasie jego zatwierdzonej nieobecnoś
 - Strona czyta nieobecności powiązanego pracownika (`listAbsencesPage` z `employeeId` i `endingFrom` równym początkowi odczytu grafików), w obu widokach. Planista i konto bez powiązania: bez odczytu.
 - Gdy odczyt się nie uda albo jest obcięty, grafik się pokazuje z uwagą „Nie udało się sprawdzić Twoich nieobecności.”
 
-#### 2. Smoke
+#### 2. Kolizje na stronie zatwierdzonego grafiku
+
+**File**: `src/lib/services/approved-collisions.ts`, `src/lib/services/approved-collisions.test.ts`, `src/pages/schedules/[id]/assign.astro`
+
+**Intent**: Planista widzi na zatwierdzonym grafiku, które zmiany kolidują z nieobecnością zatwierdzoną później, bez ruszania zapisu zatwierdzenia.
+
+**Contract**:
+
+- Czysta funkcja: przypisania zatwierdzonego grafiku, zmiany i osoby z migawki zatwierdzenia oraz nieobecności; wynik to teksty z `absenceViolations` (`src/lib/services/rules.ts`) dla zatwierdzonych nieobecności (każdego rodzaju i autora), w porządku reguł, takie jak w szkicu. Pozostałe reguły nie są liczone. Czekające i odrzucone nie wchodzą. Test `expectDeterministic`, zmiana nocna na krawędzi.
+- Strona czyta `listAbsencesOverlapping` od pierwszego dnia grafiku do dnia po ostatnim (okno jak dla szkicu).
+- Osobna sekcja `data-after-approval` pod panelem wersji: nagłówek „Kolizje z nieobecnościami”, zdanie „Zapis zatwierdzenia się nie zmienia; obsadę poprawisz w nowej wersji grafiku.” i lista pozycji. Bez słowa „Krytyczne”, bez `role="alert"`, ikona z `aria-hidden`. Bez kolizji sekcji nie ma.
+- Zastąpiona wersja i szkic nie mają tej sekcji. Dni minione liczą się jak inne.
+- Błąd lub niepełny odczyt nie zasłania grafiku: sekcja mówi „Nie udało się sprawdzić kolizji z nieobecnościami.”, błąd idzie do logu.
+- Tabela, wskazania, godziny, panel wersji i `Cache-Control: no-store` bez zmian; adres e-mail osoby nie trafia na stronę.
+
+#### 3. Smoke
 
 **File**: `scripts/smoke.mjs`
 
-**Intent**: Przypiąć dopisek i jego brak.
+**Intent**: Przypiąć dopisek i sekcję kolizji oraz ich brak.
 
-**Contract**: Na osobnych fiksturach zatwierdzonego grafiku (nieobecności dodane po zatwierdzeniu i sprzątnięte w tym samym bloku): dopisek przy urlopie i L4, zmiana nocna wchodząca w pierwszy dzień, brak dopisku dla wniosku czekającego i odrzuconego oraz dla dnia bez kolizji. Istniejące kroki `/my-schedule` przechodzą bez zmian.
+**Contract**: Na osobnych fiksturach zatwierdzonego grafiku (nieobecności dodane po zatwierdzeniu i sprzątnięte w tym samym bloku): dopisek przy urlopie i L4, zmiana nocna wchodząca w pierwszy dzień, brak dopisku dla wniosku czekającego i odrzuconego oraz dla dnia bez kolizji. Istniejące kroki `/my-schedule` przechodzą bez zmian. Na stronie zatwierdzonego grafiku: dokładne pozycje sekcji kolizji po dodaniu nieobecności, brak sekcji bez kolizji, dla wniosku czekającego i odrzuconego oraz dla zastąpionej wersji. Kroki, które sprawdzają, że późniejsza nieobecność nie zmienia zatwierdzonego grafiku, dalej to sprawdzają dla zapisu zatwierdzenia.
 
 ### Success Criteria:
 
@@ -281,6 +299,7 @@ Pracownik widzi przy zmianie, że wypada w czasie jego zatwierdzonej nieobecnoś
 #### Manual Verification:
 
 - Na szerokości 360 px dopisek stoi przy właściwej zmianie i nie rozsuwa układu
+- Zatwierdzony grafik z zaakceptowanym urlopem wymienia kolidującą zmianę w osobnej sekcji, a tabela i zapisane wskazania są bez zmian
 
 **Implementation Note**: Po fazie i przejściu weryfikacji automatycznej zatrzymaj się na ręczne potwierdzenie.
 
@@ -302,7 +321,7 @@ Zapisać nowe zasady i wydać zmianę na produkcję.
 
 **Contract**:
 
-- `CLAUDE.md`: akapity o nieobecnościach, wnioskach i „Mój grafik” (definicja wniosku, funkcja decyzji, wyzwalacze, wpływ na grafik, dopisek), liczba funkcji `security definer` (sześć) i opis `npm run smoke`.
+- `CLAUDE.md`: akapity o nieobecnościach, wnioskach i „Mój grafik” (definicja wniosku, funkcja decyzji, wyzwalacze, wpływ na grafik, dopisek, sekcja kolizji na zatwierdzonym grafiku jako wyjątek od „zatwierdzony grafik nie czyta żywych danych”), liczba funkcji `security definer` (sześć) i opis `npm run smoke`.
 - `AGENTS.md`: zdania, że `status` nie pisze żadna sesja, że `rejected` pochodzi tylko z klucza service-role i że stronę wniosku można tylko usunąć.
 - `README.md`: wiersze tras `/absences`, `/absences/[id]`, `/api/absences/[id]`, nowy `/api/absences/[id]/decision`, `/my-schedule`, opis nieobecności i smoke.
 - `roadmap.md`: przy S-15 rozstrzygnięcia z 2026-12-02 (bez usuwania i edycji wniosku, brak limitu odrzuconych, nowe zdanie na stronie wniosku) i wynik pomiaru CPU.
@@ -340,6 +359,7 @@ Zapisać nowe zasady i wydać zmianę na produkcję.
 - Moduł danych (`absences.test.ts`): kody funkcji decyzji, `request_locked` przy zmianie i usunięciu.
 - Wpływ na grafik (`vacation-impact.test.ts`): noce na krawędziach, migawka a słownik, obsada (także bez innych nieobecnych), porządek, uwaga o terminie; odczyt: brak przypisań, obcięcie, niepełna odpowiedź i brakujące przypisanie.
 - Dopisek (`my-schedule.test.ts`): statusy, rodzaje, noce, wybór jednej z kilku nieobecności.
+- Kolizje zatwierdzonego grafiku (`approved-collisions.test.ts`): tylko zatwierdzone nieobecności, noce na krawędziach, porządek.
 
 ### Integration Tests:
 
@@ -356,7 +376,7 @@ Zapisać nowe zasady i wydać zmianę na produkcję.
 
 ## Performance Considerations
 
-Mediana CPU na produkcji to 9,66 ms przy limicie 10 ms planu Workers Free, p99 38,33 ms (`context/deployment/deploy-plan.md`). Dlatego podgląd liczy się tylko na stronie jednego wniosku, bez silnika reguł, a `/absences` i `/planner` nie dostają nowych odczytów. Strona wniosku robi najwyżej cztery dodatkowe zapytania (razem około 7 z 50 podzapytań) i czyta w całości tylko grafiki, w których ta osoba ma zmiany; `/my-schedule` jedno.
+Mediana CPU na produkcji to 9,66 ms przy limicie 10 ms planu Workers Free, p99 38,33 ms (`context/deployment/deploy-plan.md`). Dlatego podgląd liczy się tylko na stronie jednego wniosku, bez silnika reguł, a `/absences` i `/planner` nie dostają nowych odczytów. Strona wniosku robi najwyżej cztery dodatkowe zapytania (razem około 7 z 50 podzapytań) i czyta w całości tylko grafiki, w których ta osoba ma zmiany; `/my-schedule` jedno, a strona zatwierdzonego grafiku jedno (odczyt nieobecności; liczona jest tylko reguła `absence`).
 
 ## Migration Notes
 
@@ -392,16 +412,16 @@ Migracja nie zmienia danych, a aplikacja nie dawała dotąd sposobu na zaakcepto
 
 #### Automated
 
-- [x] 2.1 `npm test` przechodzi
-- [x] 2.2 `npm run lint` i `npx astro check` przechodzą
-- [x] 2.3 `npm run build` przechodzi
-- [x] 2.4 `npm run smoke` przechodzi z krokami strony wniosku i wpływu
+- [x] 2.1 `npm test` przechodzi — 518b4bd
+- [x] 2.2 `npm run lint` i `npx astro check` przechodzą — 518b4bd
+- [x] 2.3 `npm run build` przechodzi — 518b4bd
+- [x] 2.4 `npm run smoke` przechodzi z krokami strony wniosku i wpływu — 518b4bd
 
 #### Manual
 
-- [x] 2.5 Strona czekającego wniosku pokazuje kolidujące zmiany szkicu i zatwierdzonego grafiku z obsadą po zdjęciu osoby, a linki prowadzą do właściwych grafików
-- [x] 2.6 Po akceptacji szkic ma krytyczne naruszenie, a pracownik widzi „Status: Zatwierdzona”; po odrzuceniu ostrzeżenie znika, a pracownik widzi „Status: Odrzucona”
-- [x] 2.7 Potwierdzenie decyzji da się obsłużyć z klawiatury, a strona czytelnie mieści się na wąskim ekranie
+- [x] 2.5 Strona czekającego wniosku pokazuje kolidujące zmiany szkicu i zatwierdzonego grafiku z obsadą po zdjęciu osoby, a linki prowadzą do właściwych grafików — 518b4bd
+- [x] 2.6 Po akceptacji szkic ma krytyczne naruszenie, a pracownik widzi „Status: Zatwierdzona”; po odrzuceniu ostrzeżenie znika, a pracownik widzi „Status: Odrzucona” — 518b4bd
+- [x] 2.7 Potwierdzenie decyzji da się obsłużyć z klawiatury, a strona czytelnie mieści się na wąskim ekranie — 518b4bd
 
 ### Phase 3: Dopisek na „Mój grafik”
 
@@ -415,6 +435,7 @@ Migracja nie zmienia danych, a aplikacja nie dawała dotąd sposobu na zaakcepto
 #### Manual
 
 - [ ] 3.5 Na szerokości 360 px dopisek stoi przy właściwej zmianie i nie rozsuwa układu
+- [ ] 3.6 Zatwierdzony grafik z zaakceptowanym urlopem wymienia kolidującą zmianę w osobnej sekcji, a tabela i zapisane wskazania są bez zmian
 
 ### Phase 4: Dokumentacja i wdrożenie
 
