@@ -448,6 +448,6 @@ Migracja nie zmienia danych, a aplikacja nie dawała dotąd sposobu na zaakcepto
 #### Manual
 
 - [ ] 4.4 Czas CPU `/planner` i `/absences` zmierzony osobno przed wdrożeniem
-- [x] 4.5 Migracja zastosowana na hostowanym projekcie przed wdrożeniem Workera
-- [x] 4.6 Na produkcji pracownik składa wniosek, planista go rozstrzyga, pracownik widzi status; testowe dane usunięte
-- [x] 4.7 Czas CPU zmienionych stron po wdrożeniu zapisany w `deploy-plan.md`, bez `exceededCpu`
+- [x] 4.5 Migracja zastosowana na hostowanym projekcie przed wdrożeniem Workera — 27c761c
+- [x] 4.6 Na produkcji pracownik składa wniosek, planista go rozstrzyga, pracownik widzi status; testowe dane usunięte — 27c761c
+- [x] 4.7 Czas CPU zmienionych stron po wdrożeniu zapisany w `deploy-plan.md`, bez `exceededCpu` — 27c761c
