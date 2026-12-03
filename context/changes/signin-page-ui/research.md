@@ -9,6 +9,7 @@ tags: [research, codebase, ui, design-tokens, signin, accessibility]
 status: complete
 last_updated: 2026-12-03
 last_updated_by: Claude Code
+last_updated_note: "Decyzje autora w pytaniach 1-4 i ich skutki; otwarte zostaje pytanie 5"
 ---
 
 # Research: Audyt UI widoku `/auth/signin`
@@ -196,11 +197,33 @@ Złożenie alfa w sRGB; karta to biel 10% na `#0f1529`, pole to biel 10% na karc
 
 - `context/changes/start-page-ui/research.md` — tokeny, fokus `Button`, pierwsze oczyszczone widoki.
 
+## Decyzje po badaniu (2026-12-03, odpowiedzi autora)
+
+1. **Zalogowany jest przekierowywany z `/auth/signin`.**
+2. **`FormField` i `ServerError` przechodzą na tokeny w tej zmianie**, razem z 6 i 11 miejscami, które je importują.
+3. **`/auth/set-password` wchodzi w zakres.**
+4. **Token błędu dostaje wartość `red-400`** (`--destructive` w `:root`).
+
+### Co z tych decyzji wynika dla planu
+
+- **Przekierowanie:** link „Zaloguj się” na stronie braku dostępu widzi tylko niezalogowany
+  (`access-denied.astro:44-52`), a zalogowany ma tam „Wyloguj się” (`:35-42`), więc przekierowanie nie odcina tej
+  drogi. Zmiana konta wymaga wtedy najpierw wylogowania. Dla roli planisty i pracownika celem może być wynik
+  `startPageRedirect`; dla konta bez roli zwraca on `null`. Założenie do potwierdzenia w planie: takie konto trafia na
+  `/`, gdzie widzi komunikat i „Wyloguj się”.
+- **Ramka błędu serwera:** `red-400` jako tekst na karcie logowania (biel 10%) ma 4,77:1 bez wypełnienia i 4,65:1 w
+  dzisiejszej ramce (`red-900` 30%), ale 4,20:1 w ramce `destructive/10` i 3,62:1 w `destructive/20`. Ramka
+  podbarwiona samym `destructive` spadłaby więc poniżej 4,5:1. Na karcie z bielą 5% te same cztery warianty mają
+  5,54, 5,18, 4,88 i 4,17.
+- **Wygląd innych formularzy:** tekst błędu ściemnieje z `red-300` na `red-400`, etykiety lekko ściemnieją, a ikony i
+  tekst zastępczy zjaśnieją.
+- **Wariant `destructive` przycisku:** miałby biały tekst na `red-400` (2,89:1). W `src/` nie ma dziś
+  `variant="destructive"`.
+- **`/auth/set-password`:** poza kartą i przyciskiem ma kolory, dla których nie ma tokenów: ostrzeżenie `amber`
+  (`set-password.astro:27`) i spełnione reguły hasła `green` (`SetPasswordForm.tsx:41,65`). Potrzebne będą tokeny
+  ostrzeżenia i powodzenia. Strażnik łapie dziś 5 linii w `set-password.astro` i 4 w `SetPasswordForm.tsx`.
+
 ## Open Questions
 
-1. Czy zalogowany ma być przekierowywany z `/auth/signin`?
-2. Czy `FormField` i `ServerError` przechodzą na tokeny w tej zmianie (zmieni to też 6 i 11 innych miejsc)?
-3. Czy `/auth/set-password` wchodzi w zakres (wspólna karta, tytuł i nadpisanie przycisku)?
-4. Jaką wartość dostaje token błędu: dzisiejszy `red-300` (7,18) czy `red-400` (4,77)?
 5. Co strona mówi planiście, który zapomniał hasła? PRD opisuje link od planisty dla pracownika, a dla samego
    planisty drogi w aplikacji nie znalazłem (`src/pages/api/auth/` ma `signin`, `signout`, `set-password`).

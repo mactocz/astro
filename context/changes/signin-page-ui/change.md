@@ -54,9 +54,12 @@ tokenu (`bg-cosmic`).
   zaczynającego się od `/auth/signin?error=`.
 - `/auth/set-password` używa `FormField` i `ServerError`: czy zmiana ich nie zepsuje.
 
-### Otwarte (decyzja na etapie planu)
+### Rozstrzygnięte po badaniu (2026-12-03)
 
-- Czy zalogowany użytkownik ma być przekierowywany z `/auth/signin` (dziś ścieżka publiczna,
-  `src/lib/services/access.ts:18`; `start-page-ui` świadomie to odłożyło).
-- Czy zmiany we wspólnych `FormField` i `ServerError` wchodzą do tej zmiany, czy widok dostaje je bez ruszania reszty.
-- `/dashboard` i teksty spoza widoku zostają poza zakresem.
+- Zalogowany użytkownik jest przekierowywany z `/auth/signin`.
+- Zmiany we wspólnych `FormField` i `ServerError` wchodzą do tej zmiany.
+- Zakres obejmuje też `/auth/set-password` (wyjątek od „jednego widoku na zmianę”).
+- Token błędu (`--destructive`) dostaje wartość `red-400`.
+- `/dashboard` i teksty spoza tych dwóch widoków zostają poza zakresem.
+
+Skutki tych decyzji i otwarte pytanie o planistę z zapomnianym hasłem: `research.md`.
