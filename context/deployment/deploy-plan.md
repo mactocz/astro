@@ -616,11 +616,13 @@ Znane ograniczenia:
    ```
 
    Testowy grafik zostaje, bo zatwierdzonej wersji aplikacja nie usunie; usunięcie całej serii opisuje sekcja „Nowa
-   wersja grafiku (S-12)”, krok 5.
+   wersja grafiku (S-12)”, krok 5. Szkic nowej wersji z kroku 5 odrzucić („Odrzuć szkic wersji” na stronie obsadzania),
+   a logi `tail-*.json` usunąć z `$env:TEMP`, bo zawierają dane żądań produkcyjnych.
 
-### Wynik
+### Wynik (wdrożone 2026-12-03)
 
-- Wdrożone na produkcję 2026-12-03 (potwierdzenie autora).
+- PR #29 scalony 2026-12-03 (`f0f4f69`), CI na `master` zielone (sprawdził agent w GitHub Actions); `db push` i
+  wdrożenie wykonane przez autora; wersja Workera z logów: `20691d38`.
 - **Pomiaru CPU przed wdrożeniem nie wykonano** (krok 1, punkt 4.4 planu), więc punkt zostaje niezaznaczony. Dla
   `/planner` i `/absences` strata jest mała: na `/planner` S-15 zmieniło jedno słowo w tekście, a na `/absences` podpis
   linku przy rozpatrzonym wniosku, liczbę w uwadze o obciętej liście i dokładne zliczanie w odczycie listy. Nowa praca
@@ -640,14 +642,29 @@ Znane ograniczenia:
   | `/absences/<id>` | 2    | 4 ms    | 4 ms      |
   | `/schedules`    | 1     | 11 ms   | 11 ms     |
 
-- Mediany mieszczą się w limicie 10 ms planu Workers Free; ponad limit były dwa żądania po 11 ms (`/absences` i
-  `/schedules`), oba `ok`, więc decyzja o planie Free (2026-11-28) pozostaje. Z p50 9,66 ms po S-14 tych liczb nie da
-  się porównać, bo nie wiadomo, jakie żądania tam mierzono.
-- Czego pomiar nie obejmuje: dla `/absences/<id>` są tylko dwa żądania i z logu nie widać, czy to strona czekającego
-  wniosku z podglądem; nie zmierzono strony zatwierdzonego grafiku (`/schedules/<id>/assign`) ani trasy decyzji.
+- W tym pomiarze mediana łączna (5 ms) i mediany pięciu z sześciu tras mieszczą się w limicie 10 ms planu Workers
+  Free. Ponad limit były dwa żądania po 11 ms, oba `ok`: jedno z dziesięciu na `/absences` i jedyne na `/schedules`
+  (lista grafików, której S-15 nie zmieniało). Z p50 9,66 ms po S-14 tych liczb nie da się porównać, bo nie wiadomo,
+  jakie żądania tam mierzono.
+- Drugi pomiar, po przeglądzie fazy 4, z `wrangler tail` autora, 2026-12-03, 08:41 UTC, sama strona wniosku
+  `/absences/<id>`: 10 żądań, wszystkie `ok` i 200, bez `exceededCpu`; mediana 10,5 ms, najwięcej 36 ms (pierwsze
+  żądanie; pozostałych dziewięć: 8–13 ms, mediana 10 ms). **Mediana tej strony nie mieści się w limicie 10 ms**
+  (5 z 10 żądań ponad limit). Wyzwalacz powrotu do Paid z „Decyzja o planie konta” (wynik inny niż `ok` albo błąd
+  1102) w żadnym z dwóch pomiarów nie wystąpił. Decyzji autora o tym przekroczeniu jeszcze nie zapisano.
+- Czego pomiary nie obejmują: z logów nie widać statusu mierzonego wniosku ani liczby zmian w podglądzie; nie zmierzono
+  strony zatwierdzonego grafiku (`/schedules/<id>/assign`) ani trasy decyzji.
 
 ### Wycofanie
 
 `npx wrangler rollback` cofa kod, nie schemat. Starszy kod na nowym schemacie nie usunie wniosku („Usuń wniosek” kończy
 się błędem), bo blokada jest w bazie. Aby przywrócić planiście usuwanie i blokadę z S-14, potrzebna jest nowa migracja,
 która odtwarza wyzwalacz S-14, usuwa dwa nowe i funkcję decyzji. Rozstrzygnięte wnioski zostają.
+
+Pułapki wycofania:
+
+- przy czekającym wniosku starszy kod radzi dodać nieobecność ręcznie, a potem usunąć wniosek; bez nowej migracji
+  usunięcie się nie uda i zostaną dwa wpisy: zatwierdzony urlop i nadal czekający wniosek;
+- rozstrzygniętym wnioskom starszy kod daje formularz i usuwanie, których zmiana rodzaju lub dat i usunięcie kończą się
+  błędem, dopóki nie ma nowej migracji;
+- blokada z S-14 obejmuje tylko czekające wnioski, więc po jej przywróceniu rozstrzygnięte da się usunąć albo
+  przerobić; odrzucony zmieniony na L4 pozostałby `rejected` i reguły by go pominęły.

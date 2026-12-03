@@ -43,7 +43,7 @@
   agent wpisał do opisu PR #30 i podał w rozmowie. Lista grafików nie była zmieniana przez S-15.
 - **Fix**: Napisać, że w limicie mieści się mediana łączna (5 ms) i mediany pięciu tras, a jedyne żądanie `/schedules`
   trwało 11 ms; poprawić też opis PR #30.
-- **Decision**: PENDING
+- **Decision**: FIXED (deploy-plan.md i opis PR #30)
 
 ### F2 — 4.7 zaznaczone, choć w pomiarze nie widać strony czekającego wniosku
 
@@ -66,7 +66,10 @@
   - Tradeoff: nie wiadomo, czy strona z przyciskami decyzji mieści się w limicie.
   - Confidence: MEDIUM — inne strony mieszczą się, ale ta liczy najwięcej.
   - Blind spot: czas dla długiego wniosku i wielu grafików.
-- **Decision**: PENDING
+- **Decision**: FIXED inaczej: autor wskazał drugi log (`tail-po2.json`). Agent odczytał z niego 10 żądań
+  `GET /absences/<id>`, wszystkie `ok`, mediana 10,5 ms (ponad limit), najwięcej 36 ms, i zapisał to w
+  `deploy-plan.md`. Zostaje: log nie pokazuje statusu mierzonego wniosku, strony zatwierdzonego grafiku i trasy
+  decyzji nie zmierzono, a decyzji autora o przekroczeniu limitu nie ma.
 
 ### F3 — `CLAUDE.md`: wniosek po terminie rzekomo da się wycofać
 
@@ -78,7 +81,7 @@
   którego pierwszy dzień nie jest przed dzisiejszym (polityka `delete`, `canRemoveOwnAbsence`), a planistę zatrzymuje
   wyzwalacz. Takiego wniosku nikt w aplikacji nie usunie. Zdanie zmieniła faza 4.
 - **Fix**: „counts until it is decided (nobody can remove it in the app any more)”.
-- **Decision**: PENDING
+- **Decision**: FIXED
 
 ### F4 — Opis wycofania wdrożenia pomija trzy skutki
 
@@ -91,7 +94,7 @@
   błędem. (c) Blokada z S-14 obejmuje tylko czekające, więc po jej przywróceniu rozstrzygnięte da się usunąć albo
   przerobić, a odrzucony zmieniony na L4 pozostanie `rejected` i reguły go pominą.
 - **Fix**: Dopisać te trzy skutki w „Wycofanie”.
-- **Decision**: PENDING
+- **Decision**: FIXED
 
 ### F5 — Po sprawdzeniu na produkcji mogły zostać szkic testowej wersji i log
 
@@ -102,7 +105,7 @@
 - **Detail**: Krok 5 każe utworzyć szkic nowej wersji, a krok 6 nie każe go odrzucić. Żaden krok nie usuwa logu
   `tail-po.json` z `%TEMP%`, który zawiera dane żądań produkcyjnych. Czy szkic został, nie sprawdzono.
 - **Fix**: Dopisać do kroku 6 „Odrzuć szkic wersji” i usunięcie logów; autor sprawdza szkic i usuwa plik.
-- **Decision**: PENDING
+- **Decision**: FIXED (kroki dopisane do checklisty; szkic testowy i logi na dysku ma jeszcze usunąć autor)
 
 ### F6 — „Wynik” bez PR, commitu scalenia i CI na `master`
 
@@ -114,7 +117,7 @@
   S-15 nie ma żadnego z nich.
 - **Fix**: „### Wynik (wdrożone 2026-12-03)” i wiersz: PR #29 scalony (`f0f4f69`), CI na `master` zielone (sprawdził
   agent), wersja Workera z logu `20691d38`.
-- **Decision**: PENDING
+- **Decision**: FIXED
 
 ### F7 — Nieprecyzyjne zdania w dokumentacji i jeden komentarz
 
@@ -135,4 +138,4 @@
   - `scripts/smoke.mjs:13973`: komentarz mówi, że po tych krokach nie ma już asercji o stronach pracownika, a kroki
     dopisków czytają `/my-schedule` później.
 - **Fix**: Poprawić te zdania, każde w swoim miejscu.
-- **Decision**: PENDING
+- **Decision**: FIXED

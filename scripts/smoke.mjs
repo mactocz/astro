@@ -13970,7 +13970,7 @@ const steps = [
   ...employeeRequestRouteSteps,
   ...absenceSourceMarkSteps,
   ...plannerRequestSteps,
-  // After every assertion about the order of the schedule list and about the pages of the employee.
+  // After every assertion about the order of the schedule list and after the earlier ones about the pages of the employee.
   ...approvedCollisionSteps,
   // The same, and after the collision links: these steps add schedules and an approved leave of their own.
   ...vacationImpactSteps,
