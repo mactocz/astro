@@ -335,18 +335,19 @@ async function openStartPageInFull(tab) {
   await sleep(TRANSITION_MS);
 }
 
-async function focusShots(tab) {
+// `view` names the files after who is looking: the cookies of the tab decide which controls the start page has.
+async function focusShots(tab, view) {
   await openStartPageInFull(tab);
   let number = 0;
   for await (const stop of tabStops(tab)) {
-    const name = `anon-home-focus-${++number}`;
+    const name = `${view}-focus-${++number}`;
     await captureElement(tab, name, stop.box);
     describeFocus(name, stop);
   }
   if (number === 0) throw new Error("nothing on the start page takes the focus");
 }
 
-async function hoverShots(tab) {
+async function hoverShots(tab, view) {
   await openStartPageInFull(tab);
   const count = await tab.evaluate(`${HOVER_TARGETS}.length`);
   for (let index = 0; index < count; index++) {
@@ -367,7 +368,7 @@ async function hoverShots(tab) {
     await tab.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + width / 2, y: y + height / 2 });
     await sleep(TRANSITION_MS);
     const hovered = await read();
-    const name = `anon-home-hover-${index + 1}`;
+    const name = `${view}-hover-${index + 1}`;
     await captureElement(tab, name, hovered.box);
     console.log(`${name}: ${idle.look === hovered.look ? "no change under the pointer" : hovered.look}`);
   }
@@ -397,6 +398,9 @@ async function signedInShots(tab) {
   await signInAs(noRole);
   await pageShot(tab, "norole-home", "/", DESKTOP, noRole);
   await pageShot(tab, "norole-home", "/", MOBILE, noRole);
+  // The one control such an account gets, "Wyloguj się", has a focus and a hover of its own to show.
+  await focusShots(tab, "norole-home");
+  await hoverShots(tab, "norole-home");
 
   await signInAs(planner);
   await pageShot(tab, "planner-home", "/", DESKTOP, planner);
@@ -413,8 +417,8 @@ try {
   await pageShot(tab, "anon-home", "/", MOBILE);
   if (supabaseOrigin) await signedInShots(tab);
   else console.log("shots: no Supabase variables, so the anonymous pages only");
-  await focusShots(tab);
-  await hoverShots(tab);
+  await focusShots(tab, "anon-home");
+  await hoverShots(tab, "anon-home");
   await signInFocusShot(tab);
 } finally {
   try {

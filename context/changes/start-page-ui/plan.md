@@ -497,24 +497,24 @@ zakładką na `/` trafia na `/planner`.
 
 #### Automated
 
-- [x] 3.1 `npm test` przechodzi z nowymi przypadkami `startPageRedirect`
-- [x] 3.2 `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [x] 3.3 `npm run smoke` przechodzi na lokalnym stacku przeciw `npm run preview`
+- [x] 3.1 `npm test` przechodzi z nowymi przypadkami `startPageRedirect` — e45f7ab
+- [x] 3.2 `npm run lint`, `npx astro check` i `npm run build` przechodzą — e45f7ab
+- [x] 3.3 `npm run smoke` przechodzi na lokalnym stacku przeciw `npm run preview` — e45f7ab
 
 #### Manual
 
-- [x] 3.4 Planista po zalogowaniu i po wejściu na `/` ląduje na `/planner`
-- [x] 3.5 Po wylogowaniu `/` pokazuje wariant anonimowy, a karta przeglądarki ma tytuł „Shiftly”
+- [x] 3.4 Planista po zalogowaniu i po wejściu na `/` ląduje na `/planner` — e45f7ab
+- [x] 3.5 Po wylogowaniu `/` pokazuje wariant anonimowy, a karta przeglądarki ma tytuł „Shiftly” — e45f7ab
 
 ### Phase 4: Stany, bramka i zabezpieczenie
 
 #### Automated
 
-- [ ] 4.1 Test-strażnik przechodzi, a po próbnym dopisaniu literału oblewa (próba cofnięta)
-- [ ] 4.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 4.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A
+- [x] 4.1 Test-strażnik przechodzi, a po próbnym dopisaniu literału oblewa (próba cofnięta)
+- [x] 4.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 4.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A
 
 #### Manual
 
-- [ ] 4.4 W `visual-gate.md` każdy z siedmiu stanów jest pokazany albo oznaczony N/A z powodem
-- [ ] 4.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i wskazuje tokeny, komponenty, strażnika i bramkę
+- [x] 4.4 W `visual-gate.md` każdy z siedmiu stanów jest pokazany albo oznaczony N/A z powodem
+- [x] 4.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i wskazuje tokeny, komponenty, strażnika i bramkę
