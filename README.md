@@ -171,43 +171,44 @@ A planner invites an employee from the employee list (`/employees`) or the edit 
 
 ### Routes
 
-| Route                             | Description                                                                                                                                                           |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/auth/signin`                    | Email/password sign-in form                                                                                                                                           |
-| `/dashboard`                      | Example protected page for any role; others see "Brak dostępu" (401 anonymous, 403 no role), no redirect                                                              |
-| `/my-schedule`                    | Own shifts from approved schedules by week (`?past=1`: earlier), a note on a shift during an approved absence; for the planner only a message (any role)              |
-| `/my-absences`                    | The employee's own absences with status, the form that reports one or asks for leave, removal of own entries; for the planner only a message (any role)               |
-| `/planner`                        | Planner panel with tiles linking to the employee, shift, schedule and absence lists, and the number of waiting leave requests (planner only)                          |
-| `/employees`                      | Employee list with each person's FTE, account state and invite button (planner only)                                                                                  |
-| `/employees/new`                  | Form for adding an employee (planner only)                                                                                                                            |
-| `/employees/[id]`                 | Form for editing an employee; an unknown id or one that is not a UUID gets 404 (planner only)                                                                         |
-| `/api/employees`                  | `POST` creates an employee from JSON: 201, 409 for a taken e-mail, 422 for invalid fields (planner only)                                                              |
-| `/api/employees/[id]`             | `PUT` replaces an employee from JSON: 200, 404, 409, 422 (planner only)                                                                                               |
-| `/api/employees/[id]/invite`      | `POST` without a body invites, re-invites or resets the password: 200, 404, 409, 422, 502 (planner only)                                                              |
-| `/auth/set-password`              | Password form opened by the link in an invitation or reset mail; opening it spends nothing (public)                                                                   |
-| `/api/auth/set-password`          | `POST` JSON `{ tokenHash, type, password }` sets the password and signs in: 200 with `home`, 400, 422, 500 (public)                                                   |
-| `/shifts`                         | Shift list with each shift's hours and duration (planner only)                                                                                                        |
-| `/shifts/new`                     | Form for adding a shift (planner only)                                                                                                                                |
-| `/shifts/[id]`                    | Form for editing a shift; an unknown id or one that is not a UUID gets 404 (planner only)                                                                             |
-| `/api/shifts`                     | `POST` creates a shift from JSON: 201, 422 for invalid fields (planner only)                                                                                          |
-| `/api/shifts/[id]`                | `PUT` replaces a shift from JSON: 200, 404, 422 (planner only)                                                                                                        |
-| `/schedules`                      | List of weekly schedules, latest period first, with the D6 notice, the version, the status and links to edit and assign, or to view an approved one (planner only)    |
-| `/schedules/new`                  | Form for a new schedule: start date, label, staffing grid and employees (planner only)                                                                                |
-| `/schedules/[id]`                 | Form for editing a schedule (a version keeps its start date), a message for an approved one; an unknown or non-UUID id gets 404 (planner only)                        |
-| `/schedules/[id]/assign`          | Assignment view: shift buttons per person and day with the coverage and the versions, read only once approved; an unknown or non-UUID id gets 404 (planner only)      |
-| `/api/schedules`                  | `POST` creates a schedule from JSON: 201, 422 for invalid fields or unknown references (planner only)                                                                 |
-| `/api/schedules/[id]`             | `PUT` saves a whole schedule from JSON: 200, 404, 409, 422; `DELETE` discards the draft of a new version: 200, 404, 409 (planner only)                                |
-| `/api/schedules/[id]/versions`    | `POST` without a body makes a new version of the current approved schedule: 201, 404, 409, 503 (planner only)                                                         |
-| `/api/schedules/[id]/assignments` | `POST` adds and `DELETE` takes off one assignment from JSON, both idempotent: 200, 404, 409 when approved, 422 (planner only)                                         |
-| `/absences`                       | Absence list (person, kind, days, status): the last 12 months, `?all=1` every one, `?requests=1` waiting leave requests; a request opens read only (planner only)     |
-| `/absences/new`                   | Form for adding an absence: person, kind (with a hint on "Inna nieobecność"), first and last day (planner only)                                                       |
-| `/absences/[id]`                  | Edit or remove an absence; a leave request is read only (impact: waiting or approved; decision: waiting); 404 for an unknown or non-UUID id (planner only)            |
-| `/api/schedules/[id]/approve`     | `POST` JSON `{ confirmedKeys, basis, assignments }` approves a draft: 200, 404, 409, 422, 503 (planner only)                                                          |
-| `/api/schedules/[id]/generated`   | `POST` JSON `{ basis, assignments, additions }` stores a generated proposal, `DELETE` removes the generated entries: 200, 404, 409, 422, 503 (planner only)           |
-| `/api/absences`                   | `POST` creates an absence from JSON: 201, 422 for invalid fields or an unknown employee (planner only)                                                                |
-| `/api/absences/[id]`              | `PUT` changes kind and days from JSON: 200, 404, 409, 422; `DELETE` removes one, idempotent: 200; 409 to change or remove a leave request (planner only)              |
-| `/api/absences/[id]/decision`     | `POST` JSON `{ decision }` approves or rejects a waiting leave request, once: 200, 400, 404, 409, 415, 422, 500, 503 (planner only)                                   |
-| `/api/my-absences`                | `POST` JSON reports an absence or asks for leave: 201, 409, 422, 429; `DELETE ?id=` removes an own report or request: 200, 404, 409 (employee only)                   |
+| Route                             | Description                                                                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/auth/signin`                    | Email/password sign-in form; a signed-in user is sent on to their part of the app (public)                                                                         |
+| `/api/auth/signin`                | Form `POST` of `email` and `password`: 302 to the role's home, or back to `/auth/signin?error=<code>` (public)                                                     |
+| `/dashboard`                      | Example protected page for any role; others see "Brak dostępu" (401 anonymous, 403 no role), no redirect                                                           |
+| `/my-schedule`                    | Own shifts from approved schedules by week (`?past=1`: earlier), a note on a shift during an approved absence; for the planner only a message (any role)           |
+| `/my-absences`                    | The employee's own absences with status, the form that reports one or asks for leave, removal of own entries; for the planner only a message (any role)            |
+| `/planner`                        | Planner panel with tiles linking to the employee, shift, schedule and absence lists, and the number of waiting leave requests (planner only)                       |
+| `/employees`                      | Employee list with each person's FTE, account state and invite button (planner only)                                                                               |
+| `/employees/new`                  | Form for adding an employee (planner only)                                                                                                                         |
+| `/employees/[id]`                 | Form for editing an employee; an unknown id or one that is not a UUID gets 404 (planner only)                                                                      |
+| `/api/employees`                  | `POST` creates an employee from JSON: 201, 409 for a taken e-mail, 422 for invalid fields (planner only)                                                           |
+| `/api/employees/[id]`             | `PUT` replaces an employee from JSON: 200, 404, 409, 422 (planner only)                                                                                            |
+| `/api/employees/[id]/invite`      | `POST` without a body invites, re-invites or resets the password: 200, 404, 409, 422, 502 (planner only)                                                           |
+| `/auth/set-password`              | Password form opened by the link in an invitation or reset mail; opening it spends nothing (public)                                                                |
+| `/api/auth/set-password`          | `POST` JSON `{ tokenHash, type, password }` sets the password and signs in: 200 with `home`, 400, 422, 500 (public)                                                |
+| `/shifts`                         | Shift list with each shift's hours and duration (planner only)                                                                                                     |
+| `/shifts/new`                     | Form for adding a shift (planner only)                                                                                                                             |
+| `/shifts/[id]`                    | Form for editing a shift; an unknown id or one that is not a UUID gets 404 (planner only)                                                                          |
+| `/api/shifts`                     | `POST` creates a shift from JSON: 201, 422 for invalid fields (planner only)                                                                                       |
+| `/api/shifts/[id]`                | `PUT` replaces a shift from JSON: 200, 404, 422 (planner only)                                                                                                     |
+| `/schedules`                      | List of weekly schedules, latest period first, with the D6 notice, the version, the status and links to edit and assign, or to view an approved one (planner only) |
+| `/schedules/new`                  | Form for a new schedule: start date, label, staffing grid and employees (planner only)                                                                             |
+| `/schedules/[id]`                 | Form for editing a schedule (a version keeps its start date), a message for an approved one; an unknown or non-UUID id gets 404 (planner only)                     |
+| `/schedules/[id]/assign`          | Assignment view: shift buttons per person and day with the coverage and the versions, read only once approved; an unknown or non-UUID id gets 404 (planner only)   |
+| `/api/schedules`                  | `POST` creates a schedule from JSON: 201, 422 for invalid fields or unknown references (planner only)                                                              |
+| `/api/schedules/[id]`             | `PUT` saves a whole schedule from JSON: 200, 404, 409, 422; `DELETE` discards the draft of a new version: 200, 404, 409 (planner only)                             |
+| `/api/schedules/[id]/versions`    | `POST` without a body makes a new version of the current approved schedule: 201, 404, 409, 503 (planner only)                                                      |
+| `/api/schedules/[id]/assignments` | `POST` adds and `DELETE` takes off one assignment from JSON, both idempotent: 200, 404, 409 when approved, 422 (planner only)                                      |
+| `/absences`                       | Absence list (person, kind, days, status): the last 12 months, `?all=1` every one, `?requests=1` waiting leave requests; a request opens read only (planner only)  |
+| `/absences/new`                   | Form for adding an absence: person, kind (with a hint on "Inna nieobecność"), first and last day (planner only)                                                    |
+| `/absences/[id]`                  | Edit or remove an absence; a leave request is read only (impact: waiting or approved; decision: waiting); 404 for an unknown or non-UUID id (planner only)         |
+| `/api/schedules/[id]/approve`     | `POST` JSON `{ confirmedKeys, basis, assignments }` approves a draft: 200, 404, 409, 422, 503 (planner only)                                                       |
+| `/api/schedules/[id]/generated`   | `POST` JSON `{ basis, assignments, additions }` stores a generated proposal, `DELETE` removes the generated entries: 200, 404, 409, 422, 503 (planner only)        |
+| `/api/absences`                   | `POST` creates an absence from JSON: 201, 422 for invalid fields or an unknown employee (planner only)                                                             |
+| `/api/absences/[id]`              | `PUT` changes kind and days from JSON: 200, 404, 409, 422; `DELETE` removes one, idempotent: 200; 409 to change or remove a leave request (planner only)           |
+| `/api/absences/[id]/decision`     | `POST` JSON `{ decision }` approves or rejects a waiting leave request, once: 200, 400, 404, 409, 415, 422, 500, 503 (planner only)                                |
+| `/api/my-absences`                | `POST` JSON reports an absence or asks for leave: 201, 409, 422, 429; `DELETE ?id=` removes an own report or request: 200, 404, 409 (employee only)                |
 
 The invite route answers 200 with `invited`, `reinvited` or `password_reset`, 404 for an unknown employee, 409 `account_exists` for a foreign account, 422 `no_email`, 409 `account_mismatch` when the linked account has another address, 429 `rate_limited`, 500 `sent_not_recorded` (the mail went out), 502 `mail_failed` and 503 `not_configured`. `/api/auth/set-password` answers 400 `invalid_link` for a spent, expired or malformed link, 422 with `errors.password` for a password that breaks the rule (the token is not spent) and 500 `password_not_saved` when the password could not be saved after the link was spent.
 

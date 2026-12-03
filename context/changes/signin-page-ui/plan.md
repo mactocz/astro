@@ -518,28 +518,28 @@ komunikatu. Wdrożenie jak zwykle (`npx wrangler deploy`).
 
 #### Automated
 
-- [x] 3.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 3.2 Strażnik na wszystkich plikach obu stron zwraca pustą listę
-- [x] 3.3 `npm run smoke` przechodzi z nowymi oczekiwaniami dla `/auth/signin`
+- [x] 3.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — c399105
+- [x] 3.2 Strażnik na wszystkich plikach obu stron zwraca pustą listę — c399105
+- [x] 3.3 `npm run smoke` przechodzi z nowymi oczekiwaniami dla `/auth/signin` — c399105
 
 #### Manual
 
-- [x] 3.4 `/auth/signin` ma uzgodnione teksty i układ na desktopie i przy 390 px
-- [x] 3.5 `/auth/set-password` (formularz, reguły hasła, ostrzeżenie o sesji, nieprawidłowy link) jest czytelne
+- [x] 3.4 `/auth/signin` ma uzgodnione teksty i układ na desktopie i przy 390 px — c399105
+- [x] 3.5 `/auth/set-password` (formularz, reguły hasła, ostrzeżenie o sesji, nieprawidłowy link) jest czytelne — c399105
 
 ### Phase 4: Zachowanie logowania
 
 #### Automated
 
-- [ ] 4.1 `npm test` przechodzi z testami `sign-in.ts` i `signInPageRedirect`
-- [ ] 4.2 `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [ ] 4.3 `npm run smoke` przechodzi z nowymi krokami na lokalnym stacku
+- [x] 4.1 `npm test` przechodzi z testami `sign-in.ts` i `signInPageRedirect`
+- [x] 4.2 `npm run lint`, `npx astro check` i `npm run build` przechodzą
+- [x] 4.3 `npm run smoke` przechodzi z nowymi krokami na lokalnym stacku
 
 #### Manual
 
-- [ ] 4.4 Błędne hasło pokazuje polski komunikat i zostawia wpisany e-mail
-- [ ] 4.5 Po wysłaniu przycisk pokazuje „Logowanie...” i jest wyłączony, a po powrocie „Wstecz” znów działa
-- [ ] 4.6 Zalogowany wchodzący na `/auth/signin` trafia na swoją część aplikacji
+- [x] 4.4 Błędne hasło pokazuje polski komunikat i zostawia wpisany e-mail
+- [x] 4.5 Po wysłaniu przycisk pokazuje „Logowanie...” i jest wyłączony, a po powrocie „Wstecz” znów działa
+- [x] 4.6 Zalogowany wchodzący na `/auth/signin` trafia na swoją część aplikacji
 
 ### Phase 5: Stany, bramka i zabezpieczenie
 

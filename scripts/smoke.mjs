@@ -11109,6 +11109,15 @@ const steps = [
       linksOf(html).some((link) => link.href === "/" && link.text === "← Strona główna"),
     'the sign-in page in Polish, with the link "← Strona główna"',
   ),
+  // Only the app's own messages: a text put into the address is not shown.
+  visitChecked(
+    anonymous,
+    `/auth/signin?error=${encodeURIComponent("Konto zablokowane, zadzwoń")}`,
+    200,
+    (html) => !html.includes("Konto zablokowane") && !html.includes('role="alert"'),
+    "no message for a text from the address",
+    "no-store",
+  ),
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/dashboard", 401),
   visit(anonymous, "/my-schedule", 401),
@@ -11175,6 +11184,12 @@ const steps = [
     (html) => html.includes("nie ma przypisanej roli") && html.includes("Wyloguj się") && !html.includes("Zaloguj się"),
     'that the account has no role, with "Wyloguj się" and no "Zaloguj się"',
   ),
+  // With a session there is no sign-in form; without a role the way leads to the page above.
+  [
+    `${noRole.label}: GET /auth/signin goes to /`,
+    () => request(noRole, "/auth/signin"),
+    { status: 302, location: "/" },
+  ],
   visit(noRole, "/dashboard", 403),
   visit(noRole, "/my-schedule", 403),
   visit(noRole, "/my-absences", 403),
@@ -11205,12 +11220,36 @@ const steps = [
   visit(noRole, "/dashboard", 401),
 
   // Employee: dashboard only; every spelling of the planner path stays closed.
+  // A wrong password comes back to the form with a code and, for that one view, the e-mail.
   [
     `${employee.label}: signin rejects wrong password`,
     () => request(employee, "/api/auth/signin", { method: "POST", form: { email: employee.email, password: "wrong" } }),
-    { status: 302, locationPrefix: "/auth/signin?error=" },
+    { status: 302, location: "/auth/signin?error=invalid_credentials", setsCookie: "signin_email" },
   ],
+  visitChecked(
+    employee,
+    "/auth/signin?error=invalid_credentials",
+    200,
+    (html) =>
+      html.includes("Nieprawidłowy e-mail lub hasło.") &&
+      attributeOf(inputById(html, "email") ?? "", "value") === employee.email,
+    "the message and the e-mail of the failed attempt",
+    "no-store",
+  ),
+  visitChecked(
+    employee,
+    "/auth/signin?error=invalid_credentials",
+    200,
+    (html) => attributeOf(inputById(html, "email") ?? "", "value") === "",
+    "an empty e-mail field, because the e-mail was for one view",
+    "no-store",
+  ),
   signIn(employee),
+  [
+    `${employee.label}: GET /auth/signin goes to /my-schedule`,
+    () => request(employee, "/auth/signin"),
+    { status: 302, location: "/my-schedule" },
+  ],
   // With the session still open the start page sends the employee on to their schedule.
   [
     `${employee.label}: GET / goes to /my-schedule`,
@@ -11316,6 +11355,12 @@ const steps = [
   signIn(planner),
   // The start page sends the planner on to the panel.
   [`${planner.label}: GET / goes to /planner`, () => request(planner, "/"), { status: 302, location: "/planner" }],
+  // The sign-in page too, also with the trailing slash the gate accepts.
+  ...["/auth/signin", "/auth/signin/"].map((path) => [
+    `${planner.label}: GET ${path} goes to /planner`,
+    () => request(planner, path),
+    { status: 302, location: "/planner" },
+  ]),
   visit(planner, "/dashboard", 200),
   visitChecked(
     planner,

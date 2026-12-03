@@ -2,13 +2,27 @@
 import Layout from "@/layouts/Layout.astro";
 import AuthCard from "@/components/auth/AuthCard.astro";
 import SignInForm from "@/components/auth/SignInForm";
+import { SIGN_IN_PATH } from "@/lib/services/access";
+import { emailToRemember, SIGN_IN_EMAIL_COOKIE, signInErrorMessage } from "@/lib/services/sign-in";
 
-const error = Astro.url.searchParams.get("error");
+// The page may carry the e-mail of a failed attempt, so no cache keeps it.
+Astro.response.headers.set("Cache-Control", "no-store");
+
+// The address only says which of the app's own messages to show.
+const error = signInErrorMessage(Astro.url.searchParams.get("error"));
+
+// The e-mail of a failed attempt comes in a cookie of one use: read, then removed. By `Max-Age=0` and not by
+// `cookies.delete`, which leaves a cookie with the word "deleted" in a client that does not read its expiry date.
+const remembered = Astro.cookies.get(SIGN_IN_EMAIL_COOKIE)?.value;
+if (remembered !== undefined) {
+  Astro.cookies.set(SIGN_IN_EMAIL_COOKIE, "", { path: SIGN_IN_PATH, maxAge: 0 });
+}
+const email = emailToRemember(remembered) ?? "";
 ---
 
 <Layout title="Zaloguj się">
   <AuthCard title="Zaloguj się">
-    <SignInForm serverError={error} client:load />
+    <SignInForm serverError={error} initialEmail={email} client:load />
     <p class="text-muted-foreground mt-4 text-center text-sm">Nie pamiętasz hasła? Poproś planistę o nowy link.</p>
   </AuthCard>
 </Layout>

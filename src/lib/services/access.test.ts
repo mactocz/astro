@@ -5,6 +5,8 @@ import {
   homePath,
   parseRole,
   PLANNER_HOME,
+  SIGN_IN_PATH,
+  signInPageRedirect,
   startPageRedirect,
   type AccessDecision,
 } from "@/lib/services/access";
@@ -279,6 +281,28 @@ describe("startPageRedirect", () => {
     ["planner", PLANNER_HOME],
   ])("%s on the start page goes to %s", (actor, target) => {
     expect(startPageRedirect(actors[actor].role)).toBe(target);
+  });
+});
+
+describe("signInPageRedirect", () => {
+  it.each<[ActorName, string | null]>([
+    ["anonymous", null],
+    ["signed in without a role", "/"],
+    ["employee", EMPLOYEE_HOME],
+    ["planner", PLANNER_HOME],
+  ])("%s on the sign-in page goes to %s", (actor, target) => {
+    expect(signInPageRedirect(actors[actor].signedIn, actors[actor].role)).toBe(target);
+  });
+
+  it("keeps a visitor without a session on the form, whatever role is claimed", () => {
+    expect(signInPageRedirect(false, "planner")).toBeNull();
+  });
+
+  it("is the page everybody may open", () => {
+    expect(SIGN_IN_PATH).toBe("/auth/signin");
+    for (const actor of actorNames) {
+      expect(access(SIGN_IN_PATH, actor)).toStrictEqual(allowed);
+    }
   });
 });
 
