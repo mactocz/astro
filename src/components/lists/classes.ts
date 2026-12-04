@@ -22,3 +22,5 @@ export const keyCellClass = "px-4 py-3 font-semibold text-foreground";
  * the minimum width keeps the column from being squeezed so far that ordinary words break.
  */
 export const typedTextClass = "block min-w-32 wrap-anywhere";
+/** An e-mail address in a table cell: the same, with room for an ordinary address on one line. */
+export const typedAddressClass = "block min-w-52 wrap-anywhere";

@@ -496,26 +496,26 @@ Bez migracji bazy i nowych zmiennych środowiskowych. Wdrożenie jak zwykle (`np
 
 #### Automated
 
-- [x] 3.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 3.2 `npm run smoke` przechodzi na lokalnym stacku
-- [x] 3.3 Pomiar `/shifts` przy 768, 1024 i 1280 px: 0 linków akcji poza ramką, także z najdłuższymi nazwami
+- [x] 3.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — c8e48e8
+- [x] 3.2 `npm run smoke` przechodzi na lokalnym stacku — c8e48e8
+- [x] 3.3 Pomiar `/shifts` przy 768, 1024 i 1280 px: 0 linków akcji poza ramką, także z najdłuższymi nazwami — c8e48e8
 
 #### Manual
 
-- [x] 3.4 Lista zmian na desktopie i telefonie wygląda poprawnie, z czytelnym „następnego dnia”
+- [x] 3.4 Lista zmian na desktopie i telefonie wygląda poprawnie, z czytelnym „następnego dnia” — c8e48e8
 
 ### Phase 4: Pracownicy
 
 #### Automated
 
-- [ ] 4.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 4.2 `npm run smoke` przechodzi na lokalnym stacku
-- [ ] 4.3 Pomiar `/employees`: 0 linków akcji poza ramką przy 768, 1024 i 1280 px i brak przewijania strony w bok przy 390 px, także z najdłuższymi nazwami
+- [x] 4.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 4.2 `npm run smoke` przechodzi na lokalnym stacku
+- [x] 4.3 Pomiar `/employees`: 0 linków akcji poza ramką przy 768, 1024 i 1280 px i brak przewijania strony w bok przy 390 px, także z najdłuższymi nazwami
 
 #### Manual
 
-- [ ] 4.4 Lista i karty pracowników oraz przycisk na stronie edycji pracownika wyglądają poprawnie
-- [ ] 4.5 Przycisk bez e-maila jest wyraźnie wyłączony, a podpowiedź czytelna
+- [x] 4.4 Lista i karty pracowników oraz przycisk na stronie edycji pracownika wyglądają poprawnie
+- [x] 4.5 Przycisk bez e-maila jest wyraźnie wyłączony, a podpowiedź czytelna
 
 ### Phase 5: Nieobecności
 
