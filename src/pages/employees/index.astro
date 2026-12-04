@@ -24,7 +24,7 @@ const isActive = (employee: Employee) => inviteStatus(employee, now).kind === "a
 Astro.response.headers.set("Cache-Control", "no-store");
 ---
 
-<PlannerLayout title="Pracownicy">
+<PlannerLayout title="Pracownicy" wide>
   <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <h1 class="bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
       Pracownicy ({employees.length})

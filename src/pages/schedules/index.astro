@@ -63,8 +63,8 @@ const rows = schedules.map((schedule) => {
 
 // The pages of the schedules show names of people (the form), so none of them is cached; the list follows the same rule.
 Astro.response.headers.set("Cache-Control", "no-store");
-// The page is wide and the table is shown from 1024 px (`lg`): its eight columns do not fit the narrow page of the other
-// lists, and below that width the cards say the same.
+// The page is wide and the table is shown from 1024 px (`lg`): below that width its eight columns do not fit, and the
+// cards say the same.
 ---
 
 <PlannerLayout title="Grafiki" wide>

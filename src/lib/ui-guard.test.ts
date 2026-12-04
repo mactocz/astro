@@ -20,6 +20,7 @@ import setPasswordPage from "@/pages/auth/set-password.astro?raw";
 import signInPage from "@/pages/auth/signin.astro?raw";
 import startPage from "@/pages/index.astro?raw";
 import scheduleListPage from "@/pages/schedules/index.astro?raw";
+import shiftListPage from "@/pages/shifts/index.astro?raw";
 
 // A colour or a size written into a view instead of read from the design tokens of `src/styles/global.css`: a hex value or
 // a colour function, a class of the Tailwind palette, or an arbitrary value or property. A colour name written into
@@ -68,6 +69,7 @@ const TOKEN_VIEWS: [file: string, source: string][] = [
   ["components/lists/TableFrame.astro", tableFrame],
   ["components/schedules/ScheduleNotice.astro", scheduleNotice],
   ["pages/schedules/index.astro", scheduleListPage],
+  ["pages/shifts/index.astro", shiftListPage],
 ];
 
 /** The lines that hold a literal, each with its number, so that a failure says where to look. */

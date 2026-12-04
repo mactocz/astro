@@ -22,6 +22,12 @@ Zmiana wizualna prowadzona przez `/10x-ui`: audyt i poprawa list planisty.
   `src/lib/ui-guard.test.ts`, bramka `scripts/start-page-shots.mjs`. W `context/foundation/lessons.md` jest reguła o
   fokusie w `forced-colors`.
 
+### Decyzje w trakcie wdrażania
+
+- **Szerokość list** (autor, 2026-12-04, przy fazie 3): wszystkie cztery listy są tak szerokie jak lista grafików
+  (`PlannerLayout wide`). Plan przewidywał szeroką stronę tylko dla grafików. Zrobione razem z fazą 3, także dla
+  pracowników i nieobecności; fazy 4 i 5 zachowują `wide`. Podstrony i formularze zostają wąskie.
+
 ### Pytanie badawcze
 
 Audyt UI czterech list planisty w dwóch kierunkach (źródło → widoki, widok → źródło). Wynik: 3–5 zarzutów pod
