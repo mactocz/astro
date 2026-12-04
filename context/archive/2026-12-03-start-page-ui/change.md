@@ -1,10 +1,10 @@
 ---
 change_id: start-page-ui
 title: Start page ui
-status: impl_reviewed
+status: archived
 created: 2026-12-03
-updated: 2026-12-03
-archived_at: null
+updated: 2026-12-04
+archived_at: 2026-12-04T07:05:13Z
 ---
 
 ## Notes
