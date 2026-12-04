@@ -27,6 +27,9 @@ Zmiana wizualna prowadzona przez `/10x-ui`: audyt i poprawa list planisty.
 - **Szerokość list** (autor, 2026-12-04, przy fazie 3): wszystkie cztery listy są tak szerokie jak lista grafików
   (`PlannerLayout wide`). Plan przewidywał szeroką stronę tylko dla grafików. Zrobione razem z fazą 3, także dla
   pracowników i nieobecności; fazy 4 i 5 zachowują `wide`. Podstrony i formularze zostają wąskie.
+- **Otwarta obserwacja** (po fazie 4, bez decyzji autora): komunikat błędu pod przyciskiem zaproszenia poszerza kolumnę
+  „Konto” i przesuwa pozostałe kolumny, tak jak przed zmianą. Możliwa poprawka: ograniczyć szerokość komunikatu. Do
+  rozważenia przy stanach w fazie 7.
 
 ### Pytanie badawcze
 

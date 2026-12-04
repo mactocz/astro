@@ -521,13 +521,13 @@ Bez migracji bazy i nowych zmiennych środowiskowych. Wdrożenie jak zwykle (`np
 
 #### Automated
 
-- [x] 5.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 5.2 `npm run smoke` przechodzi na lokalnym stacku
-- [x] 5.3 Pomiar `/absences`: 0 linków akcji poza ramką przy 768, 1024 i 1280 px i brak przewijania strony w bok przy 390 px, także z najdłuższymi nazwami
+- [x] 5.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — 20b4596
+- [x] 5.2 `npm run smoke` przechodzi na lokalnym stacku — 20b4596
+- [x] 5.3 Pomiar `/absences`: 0 linków akcji poza ramką przy 768, 1024 i 1280 px i brak przewijania strony w bok przy 390 px, także z najdłuższymi nazwami — 20b4596
 
 #### Manual
 
-- [x] 5.4 Noty, kolizje i widok wniosków są czytelne na desktopie i telefonie
+- [x] 5.4 Noty, kolizje i widok wniosków są czytelne na desktopie i telefonie — 20b4596
 
 ### Phase 6: Błąd odczytu i nawigacja
 
