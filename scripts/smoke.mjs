@@ -2333,7 +2333,9 @@ const noCellWords = "brak tej zmiany tego dnia";
 // The elements with a tag name that do not nest (rows, cells, list items, links, paragraphs), each cut out whole.
 const elementsOf = (html, name) =>
   [...html.matchAll(new RegExp(`<${name}\\b${TAG_ATTRIBUTES}>[\\s\\S]*?</${name}>`, "g"))].map(([element]) => element);
-const textOf = (html) => html.replace(/<[^>]*>/g, "").trim();
+// Whole tags only: an attribute may hold a ">" (the class "has-[>svg]:px-3" of a button does), which must not end the tag.
+const ANY_TAG = new RegExp(`<${TAG_ATTRIBUTES}>`, "g");
+const textOf = (html) => html.replace(ANY_TAG, "").trim();
 const textsOf = (html, name) => elementsOf(html, name).map(textOf);
 // The <a> elements of a piece of HTML, each as { href, label, text }: the address, the aria-label and the text.
 const linksOf = (html) =>

@@ -508,26 +508,26 @@ Bez migracji bazy i nowych zmiennych środowiskowych. Wdrożenie jak zwykle (`np
 
 #### Automated
 
-- [x] 4.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 4.2 `npm run smoke` przechodzi na lokalnym stacku
-- [x] 4.3 Pomiar `/employees`: 0 linków akcji poza ramką przy 768, 1024 i 1280 px i brak przewijania strony w bok przy 390 px, także z najdłuższymi nazwami
+- [x] 4.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — 900c715
+- [x] 4.2 `npm run smoke` przechodzi na lokalnym stacku — 900c715
+- [x] 4.3 Pomiar `/employees`: 0 linków akcji poza ramką przy 768, 1024 i 1280 px i brak przewijania strony w bok przy 390 px, także z najdłuższymi nazwami — 900c715
 
 #### Manual
 
-- [x] 4.4 Lista i karty pracowników oraz przycisk na stronie edycji pracownika wyglądają poprawnie
-- [x] 4.5 Przycisk bez e-maila jest wyraźnie wyłączony, a podpowiedź czytelna
+- [x] 4.4 Lista i karty pracowników oraz przycisk na stronie edycji pracownika wyglądają poprawnie — 900c715
+- [x] 4.5 Przycisk bez e-maila jest wyraźnie wyłączony, a podpowiedź czytelna — 900c715
 
 ### Phase 5: Nieobecności
 
 #### Automated
 
-- [ ] 5.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 5.2 `npm run smoke` przechodzi na lokalnym stacku
-- [ ] 5.3 Pomiar `/absences`: 0 linków akcji poza ramką przy 768, 1024 i 1280 px i brak przewijania strony w bok przy 390 px, także z najdłuższymi nazwami
+- [x] 5.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 5.2 `npm run smoke` przechodzi na lokalnym stacku
+- [x] 5.3 Pomiar `/absences`: 0 linków akcji poza ramką przy 768, 1024 i 1280 px i brak przewijania strony w bok przy 390 px, także z najdłuższymi nazwami
 
 #### Manual
 
-- [ ] 5.4 Noty, kolizje i widok wniosków są czytelne na desktopie i telefonie
+- [x] 5.4 Noty, kolizje i widok wniosków są czytelne na desktopie i telefonie
 
 ### Phase 6: Błąd odczytu i nawigacja
 
