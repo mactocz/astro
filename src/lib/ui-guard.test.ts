@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
+import absenceForm from "@/components/absences/AbsenceForm.tsx?raw";
+import ownAbsenceForm from "@/components/absences/OwnAbsenceForm.tsx?raw";
 import appHeader from "@/components/AppHeader.astro?raw";
+import authCard from "@/components/auth/AuthCard.astro?raw";
+import formField from "@/components/auth/FormField.tsx?raw";
+import passwordToggle from "@/components/auth/PasswordToggle.tsx?raw";
+import serverError from "@/components/auth/ServerError.tsx?raw";
+import setPasswordForm from "@/components/auth/SetPasswordForm.tsx?raw";
+import signInForm from "@/components/auth/SignInForm.tsx?raw";
+import submitButton from "@/components/auth/SubmitButton.tsx?raw";
+import employeeForm from "@/components/employees/EmployeeForm.tsx?raw";
 import welcome from "@/components/Welcome.astro?raw";
+import setPasswordPage from "@/pages/auth/set-password.astro?raw";
+import signInPage from "@/pages/auth/signin.astro?raw";
 import startPage from "@/pages/index.astro?raw";
 
 // A colour or a size written into a view instead of read from the design tokens of `src/styles/global.css`: a hex value or
@@ -32,6 +44,18 @@ const TOKEN_VIEWS: [file: string, source: string][] = [
   ["components/AppHeader.astro", appHeader],
   ["components/Welcome.astro", welcome],
   ["pages/index.astro", startPage],
+  ["components/auth/FormField.tsx", formField],
+  ["components/auth/PasswordToggle.tsx", passwordToggle],
+  ["components/auth/ServerError.tsx", serverError],
+  ["components/auth/AuthCard.astro", authCard],
+  ["components/auth/SignInForm.tsx", signInForm],
+  ["components/auth/SubmitButton.tsx", submitButton],
+  ["components/auth/SetPasswordForm.tsx", setPasswordForm],
+  ["pages/auth/signin.astro", signInPage],
+  ["pages/auth/set-password.astro", setPasswordPage],
+  ["components/absences/AbsenceForm.tsx", absenceForm],
+  ["components/absences/OwnAbsenceForm.tsx", ownAbsenceForm],
+  ["components/employees/EmployeeForm.tsx", employeeForm],
 ];
 
 /** The lines that hold a literal, each with its number, so that a failure says where to look. */
@@ -42,7 +66,7 @@ function literalLines(source: string): string[] {
 describe("views on design tokens", () => {
   it.each(TOKEN_VIEWS)("%s has no literal colour or arbitrary value", (_file, source) => {
     // An import that brought nothing would pass for a clean file.
-    expect(source).toContain("---");
+    expect(source.trim()).not.toBe("");
     expect(literalLines(source)).toStrictEqual([]);
   });
 });

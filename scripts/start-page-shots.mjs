@@ -1,10 +1,11 @@
-// The visual gate of the start page (`/`): screenshots of `/` and of the pages its tokens and focus ring reach, taken in a
-// headless Chromium browser (Edge by default) over the DevTools protocol, with no dependency. For a change of the look,
-// run it before and after and compare the two folders.
+// The visual gate of the views that read the design tokens: screenshots taken in a headless Chromium browser (Edge by
+// default) over the DevTools protocol, with no dependency. For a change of the look, run it before and after and compare
+// the two folders. There are two sets: `start` (the start page `/` and the pages its tokens and focus ring reach) and
+// `auth` (the sign-in and set-password pages in their states, and one form of the planner, which shares their fields).
 //
 // Run against a live server (`npm run build` and `npm run preview`, so the code that ships and no dev toolbar):
 //   BASE_URL=http://localhost:4321 SUPABASE_URL=<API_URL> SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> \
-//     node scripts/start-page-shots.mjs --out <dir>
+//     node scripts/start-page-shots.mjs --out <dir> [--only start|auth]
 // Without SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY it takes the anonymous pages only. BROWSER_PATH names another
 // browser. With them it creates a planner account and an account with no role through the admin API and removes both
 // again, so, like the smoke test, it refuses to run against anything but a local app and a local Supabase. No page with
@@ -46,9 +47,19 @@ function localOrigin(name, value) {
   return url.origin;
 }
 
+const SETS = ["start", "auth"];
+const USAGE = "usage: node scripts/start-page-shots.mjs --out <dir> [--only start|auth]";
+
 const outFlag = process.argv.indexOf("--out");
 const outDir = outFlag === -1 ? undefined : process.argv[outFlag + 1];
-if (!outDir) abort("usage: node scripts/start-page-shots.mjs --out <dir>");
+if (!outDir) abort(USAGE);
+const onlyFlag = process.argv.indexOf("--only");
+if (onlyFlag !== -1 && !SETS.includes(process.argv[onlyFlag + 1])) abort(USAGE);
+const sets = onlyFlag === -1 ? SETS : [process.argv[onlyFlag + 1]];
+
+// The set-password page renders its form for any token of the right shape: opening a link spends nothing, and nothing
+// here sends the form to the app.
+const SET_PASSWORD_PATH = "/auth/set-password?token_hash=shots&type=invite";
 
 const baseOrigin = localOrigin("BASE_URL", BASE_URL);
 if (Boolean(SUPABASE_URL) !== Boolean(SUPABASE_SERVICE_ROLE_KEY)) {
@@ -252,9 +263,9 @@ function resize(tab, width, height, scale = 1) {
   });
 }
 
-// Opens the path and returns the status of the document that was shown, after any redirect. Only 200 will do: a screenshot
-// of an error page would pass for a screenshot of the view.
-async function open(tab, path, width, scale = 1) {
+// Opens the path and returns the status of the document that was shown, after any redirect. Only the expected status will
+// do, 200 unless the caller wants an error page: a screenshot of one would otherwise pass for a screenshot of the view.
+async function open(tab, path, width, scale = 1, expected = 200) {
   await resize(tab, width, HEIGHT, scale);
   let status = 0;
   tab.on("Network.responseReceived", ({ type, response }) => {
@@ -273,7 +284,7 @@ async function open(tab, path, width, scale = 1) {
   await tab.evaluate("document.fonts.ready.then(() => true)");
   await sleep(HYDRATE_MS);
   await tab.evaluate("document.querySelector('astro-dev-toolbar')?.remove()");
-  if (status !== 200) throw new Error(`${path} answered ${status}`);
+  if (status !== expected) throw new Error(`${path} answered ${status}`);
   return status;
 }
 
@@ -322,6 +333,7 @@ const FOCUSED = `(() => {
   return {
     position: [...document.querySelectorAll("*")].indexOf(element),
     tag: element.tagName.toLowerCase(),
+    id: element.id,
     type: element.getAttribute("type"),
     href: element.getAttribute("href"),
     outline: [style.outlineStyle, style.outlineWidth, style.outlineColor].join(" "),
@@ -350,33 +362,45 @@ async function* tabStops(tab) {
   }
 }
 
-function describeFocus(name, { tag, type, href, outline, shadow }) {
-  console.log(`${name}: <${tag}${type ? ` type=${type}` : ""}${href ? ` href=${href}` : ""}>`);
+function describeFocus(name, { tag, id, type, href, outline, shadow }) {
+  console.log(`${name}: <${tag}${id ? ` id=${id}` : ""}${type ? ` type=${type}` : ""}${href ? ` href=${href}` : ""}>`);
   console.log(`  outline: ${outline}`);
   console.log(`  box-shadow: ${shadow}`);
 }
 
-// Opens the start page in a viewport as tall as its content, so that no element has to be scrolled to.
-async function openStartPageInFull(tab) {
-  await open(tab, "/", DESKTOP, 2);
+// Opens a page in a viewport as tall as its content, so that no element has to be scrolled to.
+async function openInFull(tab, path) {
+  await open(tab, path, DESKTOP, 2);
   await resize(tab, DESKTOP, await contentHeight(tab), 2);
   await sleep(TRANSITION_MS);
 }
 
-// `view` names the files after who is looking: the cookies of the tab decide which controls the start page has.
-async function focusShots(tab, view) {
-  await openStartPageInFull(tab);
+// `view` names the files after the page and who is looking: the cookies of the tab decide which controls a page has.
+async function focusShots(tab, view, path = "/") {
+  await openInFull(tab, path);
   let number = 0;
   for await (const stop of tabStops(tab)) {
     const name = `${view}-focus-${++number}`;
     await captureElement(tab, name, stop.box);
-    describeFocus(name, stop);
+    // Read again after the capture: the styles of a page in forced colours can lag behind the focus until it is painted.
+    describeFocus(name, await tab.evaluate(FOCUSED));
   }
-  if (number === 0) throw new Error("nothing on the start page takes the focus");
+  if (number === 0) throw new Error(`nothing on ${path} takes the focus`);
 }
 
-async function hoverShots(tab, view) {
-  await openStartPageInFull(tab);
+// The same stops in the high contrast mode of a system, which drops the shadow a ring is drawn with.
+async function forcedFocusShots(tab, view, path) {
+  const emulate = (features) => tab.send("Emulation.setEmulatedMedia", { features });
+  await emulate([{ name: "forced-colors", value: "active" }]);
+  try {
+    await focusShots(tab, `${view}-forced`, path);
+  } finally {
+    await emulate([]);
+  }
+}
+
+async function hoverShots(tab, view, path = "/") {
+  await openInFull(tab, path);
   const count = await tab.evaluate(`${HOVER_TARGETS}.length`);
   for (let index = 0; index < count; index++) {
     const read = () =>
@@ -415,26 +439,121 @@ async function signInFocusShot(tab) {
   throw new Error("the submit button of the sign-in form never took the focus");
 }
 
-async function signedInShots(tab) {
-  const noRole = await createAccount("norole");
-  const planner = await createAccount("planner", "planner");
-  const signInAs = async (account) => {
-    await tab.send("Network.clearBrowserCookies");
-    await tab.send("Network.setCookies", { cookies: await sessionCookies(account) });
-  };
+// Types into a field the way a keyboard would, so that the React state behind it follows, and leaves the field.
+async function typeInto(tab, id, text) {
+  await tab.evaluate(`document.getElementById(${JSON.stringify(id)}).focus()`);
+  await tab.send("Input.insertText", { text });
+  await tab.evaluate("document.activeElement.blur()");
+}
 
-  await signInAs(noRole);
+// The forms of these pages check their fields themselves (`novalidate`). The sign-out button of the header of a planner
+// page is a submit button too, so "the first one on the page" would sign the account out.
+const SUBMIT = `document.querySelector("form[novalidate] button[type=submit]")`;
+
+async function pressSubmit(tab) {
+  await tab.evaluate(`${SUBMIT}.click()`);
+  await sleep(TRANSITION_MS);
+}
+
+// A state of a page: a whole page at desktop width, after `act` when the state is reached by using it. The page must still
+// be the one that was opened, so that a state that navigated away cannot pass for it.
+async function stateShot(tab, name, path, act, expected = 200) {
+  await open(tab, path, DESKTOP, 1, expected);
+  await act?.();
+  const shown = await tab.evaluate("location.pathname + location.search");
+  if (shown !== path) throw new Error(`${name}: expected to stay on ${path}, got ${shown}`);
+  await captureWholePage(tab, `${name}-${DESKTOP}`, DESKTOP);
+  console.log(`${name}-${DESKTOP}: ${expected} ${shown}`);
+}
+
+async function anonymousAuthShots(tab) {
+  await pageShot(tab, "signin-default", "/auth/signin", DESKTOP);
+  await pageShot(tab, "signin-default", "/auth/signin", MOBILE);
+  await pageShot(tab, "signin-error", "/auth/signin?error=invalid_credentials", DESKTOP);
+  await pageShot(tab, "signin-error", "/auth/signin?error=invalid_credentials", MOBILE);
+  await stateShot(tab, "signin-validation", "/auth/signin", () => pressSubmit(tab));
+  // The form as it looks while it is being sent: the window stops the submission after the form has handled it.
+  await stateShot(tab, "signin-loading", "/auth/signin", async () => {
+    await typeInto(tab, "email", "nobody@example.com");
+    await typeInto(tab, "password", "Shots-1!");
+    await tab.evaluate(`window.addEventListener("submit", (event) => event.preventDefault())`);
+    await pressSubmit(tab);
+    const button = await tab.evaluate(`${SUBMIT}.textContent.trim() + ", disabled=" + ${SUBMIT}.disabled`);
+    console.log(`signin-loading button: ${button}`);
+  });
+  await focusShots(tab, "signin", "/auth/signin");
+  await forcedFocusShots(tab, "signin", "/auth/signin");
+  await hoverShots(tab, "signin", "/auth/signin");
+
+  await pageShot(tab, "setpassword-default", SET_PASSWORD_PATH, DESKTOP);
+  await pageShot(tab, "setpassword-default", SET_PASSWORD_PATH, MOBILE);
+  await stateShot(tab, "setpassword-rules", SET_PASSWORD_PATH, async () => {
+    await typeInto(tab, "password", "Shots-1!x");
+    await typeInto(tab, "passwordRepeat", "inne");
+    await sleep(TRANSITION_MS);
+  });
+  await stateShot(tab, "setpassword-invalid", "/auth/set-password?type=invite", null, 400);
+  await focusShots(tab, "setpassword", SET_PASSWORD_PATH);
+  await forcedFocusShots(tab, "setpassword", SET_PASSWORD_PATH);
+  await hoverShots(tab, "setpassword", SET_PASSWORD_PATH);
+  await stateShot(tab, "setpassword-validation", SET_PASSWORD_PATH, () => pressSubmit(tab));
+  // The answer of the app is stood in for in the page, so that the made-up token is never sent anywhere.
+  const sendWith = async (fetchStandIn) => {
+    await tab.evaluate(`window.fetch = ${fetchStandIn}`);
+    await typeInto(tab, "password", "Shots-1!x");
+    await typeInto(tab, "passwordRepeat", "Shots-1!x");
+    await pressSubmit(tab);
+  };
+  await stateShot(tab, "setpassword-error", SET_PASSWORD_PATH, () =>
+    sendWith(`async () => new Response('{"error":"invalid_link"}', { status: 400 })`),
+  );
+  await stateShot(tab, "setpassword-loading", SET_PASSWORD_PATH, async () => {
+    await sendWith("() => new Promise(() => undefined)");
+    const button = await tab.evaluate(`${SUBMIT}.textContent.trim() + ", disabled=" + ${SUBMIT}.disabled`);
+    console.log(`setpassword-loading button: ${button}`);
+  });
+}
+
+async function signInAs(tab, account) {
+  await tab.send("Network.clearBrowserCookies");
+  await tab.send("Network.setCookies", { cookies: await sessionCookies(account) });
+}
+
+async function signedInStartShots(tab, noRole, planner) {
+  await signInAs(tab, noRole);
   await pageShot(tab, "norole-home", "/", DESKTOP, noRole);
   await pageShot(tab, "norole-home", "/", MOBILE, noRole);
   // The one control such an account gets, "Wyloguj się", has a focus and a hover of its own to show.
   await focusShots(tab, "norole-home");
   await hoverShots(tab, "norole-home");
 
-  await signInAs(planner);
+  await signInAs(tab, planner);
   await pageShot(tab, "planner-home", "/", DESKTOP, planner);
   await pageShot(tab, "planner-panel", "/planner", DESKTOP, planner);
   await pageShot(tab, "planner-panel", "/planner", MOBILE, planner);
+}
 
+async function signedInAuthShots(tab, noRole, planner) {
+  // The page names no account here, so the warning about the open session is what shows that there is one.
+  await signInAs(tab, noRole);
+  await stateShot(tab, "setpassword-signedin", SET_PASSWORD_PATH, async () => {
+    if (!(await tab.evaluate(`document.body.textContent.includes("jest już zalogowany")`))) {
+      throw new Error("setpassword-signedin: the page does not warn about the open session");
+    }
+  });
+
+  // An empty form of the planner: it shares the fields with the pages above and shows no data.
+  await signInAs(tab, planner);
+  await pageShot(tab, "planner-shift-form", "/shifts/new", DESKTOP, planner);
+  await pageShot(tab, "planner-shift-form", "/shifts/new", MOBILE, planner);
+  await stateShot(tab, "planner-shift-form-errors", "/shifts/new", () => pressSubmit(tab));
+}
+
+async function signedInShots(tab) {
+  const noRole = await createAccount("norole");
+  const planner = await createAccount("planner", "planner");
+  if (sets.includes("start")) await signedInStartShots(tab, noRole, planner);
+  if (sets.includes("auth")) await signedInAuthShots(tab, noRole, planner);
   await tab.send("Network.clearBrowserCookies");
 }
 
@@ -444,13 +563,19 @@ const tab = await openBrowser();
 // killed, the run fails at its next step and the `finally` below cleans up.
 for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, tab.kill);
 try {
-  await pageShot(tab, "anon-home", "/", DESKTOP);
-  await pageShot(tab, "anon-home", "/", MOBILE);
+  if (sets.includes("start")) {
+    await pageShot(tab, "anon-home", "/", DESKTOP);
+    await pageShot(tab, "anon-home", "/", MOBILE);
+  }
   if (supabaseOrigin) await signedInShots(tab);
   else console.log("shots: no Supabase variables, so the anonymous pages only");
-  await focusShots(tab, "anon-home");
-  await hoverShots(tab, "anon-home");
-  await signInFocusShot(tab);
+  // The anonymous views come after the accounts, whose cookies are gone by now.
+  if (sets.includes("start")) {
+    await focusShots(tab, "anon-home");
+    await hoverShots(tab, "anon-home");
+    await signInFocusShot(tab);
+  }
+  if (sets.includes("auth")) await anonymousAuthShots(tab);
 } finally {
   try {
     await removeAccounts();

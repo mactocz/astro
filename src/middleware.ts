@@ -1,6 +1,6 @@
 import { defineMiddleware } from "astro:middleware";
 import { createClient } from "@/lib/supabase";
-import { decideAccess, parseRole, startPageRedirect } from "@/lib/services/access";
+import { decideAccess, parseRole, SIGN_IN_PATH, signInPageRedirect, startPageRedirect } from "@/lib/services/access";
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const supabase = createClient(context.request.headers, context.cookies);
@@ -24,9 +24,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
     role: context.locals.role,
   });
   if (decision.allowed) {
-    // A planner or an employee has nothing to do on the start page: straight to their own part of the app, before
-    // anything of that page is rendered. Astro still adds the cookies of a refreshed session.
-    const target = context.url.pathname === "/" ? startPageRedirect(context.locals.role) : null;
+    // Someone with a session has nothing to do on the start page (with a role) or on the sign-in page (at all): straight
+    // to their own part of the app, before anything of the page is rendered. Astro still adds the cookies of a refreshed
+    // session.
+    const { pathname } = context.url;
+    let target: string | null = null;
+    if (pathname === "/") {
+      target = startPageRedirect(context.locals.role);
+    } else if (pathname === SIGN_IN_PATH || pathname === `${SIGN_IN_PATH}/`) {
+      target = signInPageRedirect(context.locals.user !== null, context.locals.role);
+    }
     if (target !== null) {
       return context.redirect(target);
     }

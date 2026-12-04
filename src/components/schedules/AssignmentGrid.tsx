@@ -50,7 +50,7 @@ interface Props {
 // repeated here on purpose rather than lifted into a shared module.
 const stickyCell = "sticky left-0 z-10 min-w-44 max-w-56 border-r border-white/10 bg-slate-800";
 const shiftButtonClass =
-  "flex min-h-8 w-full items-start gap-1 rounded-md border px-1.5 py-1 text-left text-xs leading-snug transition-colors focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-none";
+  "flex min-h-8 w-full items-start gap-1 rounded-md border px-1.5 py-1 text-left text-xs leading-snug transition-colors focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-hidden";
 // A pressed button differs from the others by fill, border, weight and a tick, not only by colour.
 const shiftButtonPressedClass = "border-purple-200 bg-purple-600 font-semibold text-white hover:bg-purple-500";
 const shiftButtonIdleClass = "border-white/20 bg-white/5 text-blue-100/80 hover:bg-white/15 hover:text-white";

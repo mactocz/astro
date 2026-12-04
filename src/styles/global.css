@@ -6,8 +6,9 @@
 /*
  * The app is dark without the `.dark` class, and the values here are those of the look its views already have, written as
  * roles. Where each one comes from (with the Tailwind 4.3.3 palette colour it stands for) is listed in tokens.md of the
- * change start-page-ui: context/changes/start-page-ui/tokens.md, under context/archive/ once the change is closed. The
- * charts and the sidebar keep the defaults of shadcn, and so does the `.dark` block below, which nothing switches on.
+ * change start-page-ui: context/changes/start-page-ui/tokens.md, and for the error, success and warning roles in
+ * tokens.md of the change signin-page-ui; a closed change moves under context/archive/. The charts and the sidebar keep
+ * the defaults of shadcn, and so does the `.dark` block below, which nothing switches on.
  */
 :root {
   --radius: 0.625rem;
@@ -26,7 +27,11 @@
   --muted-foreground: oklch(93.2% 0.032 255.585 / 70%);
   --accent: oklch(1 0 0 / 20%);
   --accent-foreground: oklch(1 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(70.4% 0.191 22.216);
+  --destructive-surface: oklch(39.6% 0.141 25.723 / 30%);
+  --success: oklch(87.1% 0.15 154.449);
+  --warning: oklch(87.9% 0.169 91.605);
+  --warning-foreground: oklch(96.2% 0.059 95.617);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 20%);
   --ring: oklch(71.4% 0.203 305.504);
@@ -103,6 +108,10 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

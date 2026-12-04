@@ -11,11 +11,14 @@ export const EMPLOYEE_HOME = "/my-schedule";
 /** The planner's panel, the page the planner works from. */
 export const PLANNER_HOME = "/planner";
 
+/** The sign-in page. */
+export const SIGN_IN_PATH = "/auth/signin";
+
 // Single source of truth for who may open which path. Every path not listed here is planner-only (default deny), so a
 // new route stays closed until it is added on purpose. An object literal makes a duplicate key a compile error.
 const OPEN_PATHS: Readonly<Record<string, OpenLayer>> = {
   "/": "public",
-  "/auth/signin": "public",
+  [SIGN_IN_PATH]: "public",
   "/api/auth/signin": "public",
   "/api/auth/signout": "public",
   // The link in an invitation or password-reset e-mail is opened without a session; the token in it is the credential.
@@ -72,6 +75,14 @@ export function startPageRedirect(role: Role | null): string | null {
     return EMPLOYEE_HOME;
   }
   return role === "planner" ? PLANNER_HOME : null;
+}
+
+/**
+ * Where the sign-in page sends someone who is signed in already: to the part of the app their role has, or, without a
+ * role, to the start page, which says so and has the way to sign out. Null keeps the request on the form.
+ */
+export function signInPageRedirect(signedIn: boolean, role: Role | null): string | null {
+  return signedIn ? (startPageRedirect(role) ?? "/") : null;
 }
 
 /** Decides whether a request may open `pathname`. A role is only considered for signed-in users. */

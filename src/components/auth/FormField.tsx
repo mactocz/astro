@@ -2,8 +2,10 @@ import type { InputHTMLAttributes, ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// The field of the whole app. The focus is a ring; `outline-hidden` keeps an outline for the high contrast mode of a
+// system, which drops the shadow a ring is drawn with.
 const inputBase =
-  "w-full rounded-lg bg-white/10 border px-3 py-2 pl-10 text-white placeholder-white/40 focus:outline-none focus:ring-2 transition-colors [color-scheme:dark]";
+  "w-full rounded-lg bg-secondary border px-3 py-2 pl-10 text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 transition-colors scheme-dark";
 
 interface FormFieldProps {
   id: string;
@@ -53,11 +55,13 @@ export function FormField({
   const describedByIds = [error ? errorId : undefined, describedBy].filter(Boolean).join(" ");
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm text-blue-100/80">
+      <label htmlFor={id} className="text-muted-foreground mb-1 block text-sm">
         {label}
       </label>
       <div className="relative">
-        {icon ? <span className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/40">{icon}</span> : null}
+        {icon ? (
+          <span className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2">{icon}</span>
+        ) : null}
         <input
           id={id}
           name={name ?? id}
@@ -78,14 +82,16 @@ export function FormField({
           className={cn(
             inputBase,
             !icon && "pl-3",
-            error ? "border-red-400/60 focus:ring-red-400" : "border-white/20 focus:ring-purple-400",
-            readOnly && "cursor-not-allowed bg-white/5 text-white/60",
+            // Room for what sits on the right end of the field, so that the text does not run under it.
+            Boolean(endContent) && "pr-10",
+            error ? "border-destructive/60 focus-visible:ring-destructive" : "border-input focus-visible:ring-ring",
+            readOnly && "bg-muted text-muted-foreground cursor-not-allowed",
           )}
         />
         {endContent}
       </div>
       {error ? (
-        <p id={errorId} role="alert" className="mt-1 flex items-center gap-1 text-xs text-red-300">
+        <p id={errorId} role="alert" className="text-destructive mt-1 flex items-center gap-1 text-xs">
           <CircleAlert className="size-3" />
           {error}
         </p>
