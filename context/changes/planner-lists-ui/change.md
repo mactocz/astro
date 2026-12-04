@@ -1,7 +1,7 @@
 ---
 change_id: planner-lists-ui
 title: Planner lists ui
-status: new
+status: preparing
 created: 2026-12-04
 updated: 2026-12-04
 archived_at: null
