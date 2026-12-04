@@ -470,13 +470,13 @@ Bez migracji bazy i nowych zmiennych środowiskowych. Wdrożenie jak zwykle (`np
 
 #### Automated
 
-- [ ] 1.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 1.2 W `screenshots/before/` są zrzuty wszystkich pozycji zestawu `lists`
-- [ ] 1.3 Po próbnym pominięciu jednej podmiany skrypt kończy się błędem i nie zapisuje zrzutu (próba cofnięta)
+- [x] 1.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 1.2 W `screenshots/before/` są zrzuty wszystkich pozycji zestawu `lists`
+- [x] 1.3 Po próbnym pominięciu jednej podmiany skrypt kończy się błędem i nie zapisuje zrzutu (próba cofnięta)
 
 #### Manual
 
-- [ ] 1.4 Na zrzutach „przed” nie ma prawdziwych nazwisk, e-maili, nazw zmian ani etykiet
+- [x] 1.4 Na zrzutach „przed” nie ma prawdziwych nazwisk, e-maili, nazw zmian ani etykiet
 
 ### Phase 2: Wspólne elementy i grafiki
 

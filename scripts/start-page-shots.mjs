@@ -1,15 +1,20 @@
 // The visual gate of the views that read the design tokens: screenshots taken in a headless Chromium browser (Edge by
 // default) over the DevTools protocol, with no dependency. For a change of the look, run it before and after and compare
-// the two folders. There are two sets: `start` (the start page `/` and the pages its tokens and focus ring reach) and
-// `auth` (the sign-in and set-password pages in their states, and one form of the planner, which shares their fields).
+// the two folders. There are three sets: `start` (the start page `/` and the pages its tokens and focus ring reach),
+// `auth` (the sign-in and set-password pages in their states, and one form of the planner, which shares their fields) and
+// `lists` (the four lists of the planner, with a measurement of whether their action links fit).
 //
 // Run against a live server (`npm run build` and `npm run preview`, so the code that ships and no dev toolbar):
 //   BASE_URL=http://localhost:4321 SUPABASE_URL=<API_URL> SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> \
-//     node scripts/start-page-shots.mjs --out <dir> [--only start|auth]
+//     node scripts/start-page-shots.mjs --out <dir> [--only start|auth|lists]
 // Without SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY it takes the anonymous pages only. BROWSER_PATH names another
-// browser. With them it creates a planner account and an account with no role through the admin API and removes both
-// again, so, like the smoke test, it refuses to run against anything but a local app and a local Supabase. No page with
-// the data of an employee is on its list, because screenshots go into the repository.
+// browser. With them it creates a planner account (and, for `start` and `auth`, an account with no role) through the
+// admin API and removes them again, so, like the smoke test, it refuses to run against anything but a local app and a
+// local Supabase.
+//
+// Screenshots go into the repository and the lists show the data of employees, so `lists` replaces every text that is not
+// one of the app's own before it saves a picture, checks the page again, and saves nothing when something is left. A new
+// text on a list goes into APP_TEXTS or APP_PATTERNS below. The set sends no invitation.
 
 import { Buffer } from "node:buffer";
 import { spawn } from "node:child_process";
@@ -47,8 +52,8 @@ function localOrigin(name, value) {
   return url.origin;
 }
 
-const SETS = ["start", "auth"];
-const USAGE = "usage: node scripts/start-page-shots.mjs --out <dir> [--only start|auth]";
+const SETS = ["start", "auth", "lists"];
+const USAGE = "usage: node scripts/start-page-shots.mjs --out <dir> [--only start|auth|lists]";
 
 const outFlag = process.argv.indexOf("--out");
 const outDir = outFlag === -1 ? undefined : process.argv[outFlag + 1];
@@ -549,11 +554,291 @@ async function signedInAuthShots(tab, noRole, planner) {
   await stateShot(tab, "planner-shift-form-errors", "/shifts/new", () => pressSubmit(tab));
 }
 
+const LISTS = ["employees", "shifts", "schedules", "absences"];
+const LIST_WIDTHS = [MOBILE, 768, 1024, DESKTOP];
+// The Tab stops inside the page's content that get a picture, in each of the two colour modes.
+const LIST_FOCUS_STOPS = 3;
+
+// What stands in for the data: ordinary values for the pictures, and the longest the app accepts, with no space to break
+// at, for the measurement.
+const LIST_VALUES = {
+  ordinary: {
+    email: "zofia.przykladowa@example.com",
+    employees: "Przykładowa Zofia",
+    shifts: "Zmiana testowa",
+    schedules: "Etykieta testowa",
+    absences: "Przykładowa Zofia",
+  },
+  longest: {
+    email: `${"a".repeat(64)}@example.com`,
+    employees: `A${"a".repeat(99)} B${"a".repeat(99)}`,
+    shifts: `Z${"a".repeat(49)}`,
+    schedules: `E${"a".repeat(59)}`,
+    absences: `A${"a".repeat(99)} B${"a".repeat(99)}`,
+  },
+};
+
+// The texts of the app itself on the four lists. Anything else is taken for data: replaced inside a table or a card, and
+// refused anywhere else. Keep the patterns narrow: what they let through is not replaced.
+const APP_TEXTS = [
+  // The header.
+  ...["← Panel planisty", "Wyloguj się", "Pracownicy", "Zmiany", "Grafiki", "Nieobecności"],
+  // Headings of the columns.
+  ...["Nazwisko i imię", "E-mail", "Etat", "Konto", "Akcje", "Nazwa", "Godziny", "Czas trwania", "Okres", "Etykieta"],
+  ...["Wersja", "Suma obsady", "Utworzono", "Status", "Pracownik", "Rodzaj", "Dni"],
+  // Links and buttons.
+  ...["Dodaj pracownika", "Dodaj zmianę", "Nowy grafik", "Dodaj nieobecność", "Edytuj", "Obsadź", "Podgląd"],
+  ...["Zaproś", "Wyślij ponownie", "Resetuj hasło", "Wysyłanie...", "Pokaż wnioski", "Pokaż starsze"],
+  ...["Wróć do listy nieobecności", "Pokaż tylko ostatnie 12 miesięcy"],
+  // Values with a fixed set of words.
+  ...["—", "pełny etat", "Bez konta", "następnego dnia", "Szkic", "Zastąpiony", "Nieznany pracownik"],
+  ...["Urlop", "Zwolnienie lekarskie (L4)", "Inna nieobecność", "Zatwierdzona", "Wnioskowana", "Odrzucona"],
+  ...["Zgłoszona przez pracownika", "Dodaj e-mail pracownika"],
+  "Wysłano zbyt wiele wiadomości w krótkim czasie. Spróbuj ponownie za kilka minut.",
+  // Notes and empty lists.
+  "To szkic grafiku tygodniowego. Nie zastępuje rozkładu czasu pracy, który zgodnie z art. 129 § 3 Kodeksu pracy obejmuje co najmniej miesiąc i powinien być przekazany pracownikowi z tygodniowym wyprzedzeniem.",
+  "Pokazano nieobecności zakończone w ostatnich 12 miesiącach lub trwające.",
+  "Pokazano nierozpatrzone wnioski urlopowe, także z minionymi dniami.",
+  "Pokazano wszystkie nieobecności.",
+  "Brak nieobecności z ostatnich 12 miesięcy.",
+  "Nie ma nierozpatrzonych wniosków urlopowych.",
+  "Nie wpisano jeszcze żadnej nieobecności.",
+  "Nie dodano jeszcze żadnego pracownika.",
+  "Nie zdefiniowano jeszcze żadnej zmiany.",
+  "Nie utworzono jeszcze żadnego grafiku.",
+  "Nie udało się sprawdzić wniosków urlopowych.",
+  "Nie udało się sprawdzić kolizji z zatwierdzonymi grafikami.",
+];
+const DAY = String.raw`\d{2}\.\d{2}\.\d{4}`;
+const PERIOD = String.raw`\d{2}\.\d{2}(\.\d{4})?–\d{2}\.\d{2}\.\d{4}`;
+const DURATION = String.raw`(\d{1,2} h( \d{1,2} min)?|\d{1,2} min)`;
+const APP_PATTERNS = [
+  String.raw`shots-\d+-planner@example\.com`,
+  String.raw`(Pracownicy|Zmiany|Grafiki|Nieobecności) \(\d+\)`,
+  // A count or a version. Not longer, so that a number that identifies someone does not pass.
+  String.raw`\d{1,3}`,
+  String.raw`\d{1,3}/\d{1,3} etatu`,
+  DAY,
+  PERIOD,
+  `Zaproszony ${DAY} \\(link (ważny do|wygasł) ${DAY}\\)`,
+  `Zarejestrowany ${DAY}`,
+  `Zatwierdzony ${DAY}`,
+  String.raw`\d{2}:\d{2}–\d{2}:\d{2}`,
+  DURATION,
+  `Czas trwania: ${DURATION}`,
+  String.raw`(Wersja|Pracownicy|Suma obsady): \d{1,3}`,
+  `Utworzono: ${DAY}`,
+  `Status: (Szkic|Zastąpiony|Zatwierdzony ${DAY}|Zatwierdzona|Wnioskowana|Odrzucona)`,
+  `(${DAY}|${PERIOD}) \\((1 dzień|\\d{1,3} dni)\\)`,
+  `Koliduje z zatwierdzonym grafikiem ${PERIOD}`,
+  String.raw`Nierozpatrzone wnioski urlopowe: \d{1,4}`,
+  String.raw`Pokazano \d{1,4} najnowszych grafików\.`,
+  String.raw`Lista jest obcięta do najnowszych \d{1,4} nieobecności\.`,
+];
+
+// Run in the page: every text of the page that is shown or hidden by a width, and whether it is one of the app's own.
+const PAGE_TEXTS = `
+  const exact = new Set(${JSON.stringify(APP_TEXTS)});
+  const patterns = ${JSON.stringify(APP_PATTERNS)}.map((source) => new RegExp("^(?:" + source + ")$"));
+  const isAppText = (text) => exact.has(text) || patterns.some((pattern) => pattern.test(text));
+  const texts = () => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement.closest("script, style, template, noscript")) continue;
+      const text = node.nodeValue.replace(/\\s+/g, " ").trim();
+      if (text) found.push({ node, text });
+    }
+    return found;
+  };`;
+
+// Replaces the data in the tables and cards of a list: on the list of employees an address with an address.
+function substitute(tab, section, values) {
+  return tab.evaluate(`(() => {
+    ${PAGE_TEXTS}
+    const values = ${JSON.stringify(values)};
+    for (const { node, text } of texts()) {
+      if (isAppText(text) || !node.parentElement.closest("main tbody, main ul > li")) continue;
+      const isAddress = ${section === "employees"} && text.includes("@");
+      node.nodeValue = isAddress ? values.email : values[${JSON.stringify(section)}];
+    }
+  })()`);
+}
+
+// The check that stands apart from the replacement. It answers with counts and tag names only, never with a text of the
+// page.
+function leftover(tab, values) {
+  return tab.evaluate(`(() => {
+    ${PAGE_TEXTS}
+    const made = new Set(${JSON.stringify(Object.values(values))});
+    const all = texts();
+    const unknown = all.filter(({ text }) => !isAppText(text) && !made.has(text));
+    const addresses = all.map(({ text }) => text).join(" ").match(/[^\\s]+@[^\\s]+/g) ?? [];
+    return {
+      count: unknown.length,
+      tags: [...new Set(unknown.map(({ node }) => node.parentElement.tagName.toLowerCase()))],
+      addresses: addresses.filter((address) => !address.endsWith("@example.com")).length,
+    };
+  })()`);
+}
+
+// The only way a picture of a list is saved: replaced, checked, and only then taken.
+async function checkedShot(tab, name, section, take) {
+  const values = LIST_VALUES.ordinary;
+  await substitute(tab, section, values);
+  const { count, tags, addresses } = await leftover(tab, values);
+  if (count > 0 || addresses > 0) {
+    throw new Error(
+      `${name}: not saved, the page still has ${count} unknown texts (in ${tags.join(", ")}) and ${addresses} foreign addresses`,
+    );
+  }
+  await take();
+}
+
+// Whether the action links of the table are inside its frame, and whether the page scrolls sideways.
+const LIST_MEASURE = `(() => {
+  const page = { view: window.innerWidth, document: document.documentElement.scrollWidth };
+  const table = document.querySelector("main table");
+  if (!table || !table.checkVisibility()) return page;
+  const frame = table.parentElement;
+  const edge = frame.getBoundingClientRect().right;
+  const links = [...table.querySelectorAll("tbody td:last-child a")];
+  return {
+    ...page,
+    table: table.offsetWidth,
+    frame: frame.clientWidth,
+    overflow: getComputedStyle(frame).overflowX,
+    links: links.length,
+    outside: links.filter((link) => link.getBoundingClientRect().right > edge + 0.5).length,
+  };
+})()`;
+
+function describeMeasure(name, { view, document, table, frame, overflow, links, outside }) {
+  const inTable =
+    table === undefined
+      ? "no table shown"
+      : `table ${table} in frame ${frame} (${overflow}), ${links} action links, ${outside} outside`;
+  console.log(`measure ${name}: ${inTable}; page ${document} of ${view}`);
+}
+
+async function listPageShots(tab, section) {
+  for (const [kind, values] of Object.entries(LIST_VALUES)) {
+    for (const width of LIST_WIDTHS) {
+      await open(tab, `/${section}`, width);
+      await substitute(tab, section, values);
+      describeMeasure(`/${section} ${width} ${kind}`, await tab.evaluate(LIST_MEASURE));
+      // The pictures take the ordinary values at three widths; 1024 is measured only.
+      if (kind === "ordinary" && width !== 1024) {
+        const name = `list-${section}-${width}`;
+        await checkedShot(tab, name, section, () => captureWholePage(tab, name, width));
+      }
+    }
+  }
+}
+
+// A list in a viewport as tall as its content, with the data replaced, for pictures of single controls.
+async function openListInFull(tab, section) {
+  await openInFull(tab, `/${section}`);
+  await substitute(tab, section, LIST_VALUES.ordinary);
+  await resize(tab, DESKTOP, await contentHeight(tab), 2);
+  await sleep(TRANSITION_MS);
+}
+
+// The first stops inside the content of the page; the header is shared and has pictures of its own in `start`.
+async function listFocusShots(tab, section, mode) {
+  await openListInFull(tab, section);
+  let number = 0;
+  for await (const stop of tabStops(tab)) {
+    if (!(await tab.evaluate(`Boolean(document.activeElement.closest("main"))`))) continue;
+    const name = `list-${section}-${mode}-${++number}`;
+    await checkedShot(tab, name, section, () => captureElement(tab, name, stop.box));
+    const { tag, outline, shadow } = await tab.evaluate(FOCUSED);
+    console.log(`${name}: <${tag}> outline: ${outline}; box-shadow: ${shadow}`);
+    if (number === LIST_FOCUS_STOPS) break;
+  }
+}
+
+async function listHoverShots(tab, section) {
+  const targets = { add: "main a[href$='/new']", row: "main tbody td:last-child a" };
+  for (const [what, selector] of Object.entries(targets)) {
+    await openListInFull(tab, section);
+    const box = await tab.evaluate(`(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      if (!element) return null;
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    })()`);
+    const name = `list-${section}-hover-${what}`;
+    if (!box) {
+      console.log(`${name}: nothing to hover`);
+      continue;
+    }
+    await tab.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    });
+    await sleep(TRANSITION_MS);
+    await checkedShot(tab, name, section, () => captureElement(tab, name, box));
+    await tab.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+  }
+}
+
+// The invitation button while a mail is on its way and after a refusal. The answer is stood in for in the page, and the
+// route is blocked for the whole run as well, so no click here can send a mail.
+async function inviteStateShots(tab) {
+  const answers = {
+    pending: "() => new Promise(() => undefined)",
+    error: `async () => new Response('{"error":"rate_limited"}', { status: 429 })`,
+  };
+  for (const [state, answer] of Object.entries(answers)) {
+    await open(tab, "/employees", DESKTOP);
+    await tab.evaluate(`window.fetch = ${answer}`);
+    const clicked = await tab.evaluate(`(() => {
+      const button = [...document.querySelectorAll("main tbody button")].find((element) => !element.disabled);
+      button?.click();
+      return Boolean(button);
+    })()`);
+    const name = `list-employees-invite-${state}-${DESKTOP}`;
+    if (!clicked) {
+      console.log(`${name}: no employee can be invited, so no picture`);
+      continue;
+    }
+    await sleep(TRANSITION_MS);
+    await checkedShot(tab, name, "employees", () => captureWholePage(tab, name, DESKTOP));
+    console.log(`${name}: taken`);
+  }
+}
+
+async function listShots(tab, planner) {
+  await signInAs(tab, planner);
+  await tab.send("Network.setBlockedURLs", { urls: ["*/api/employees/*/invite"] });
+  for (const section of LISTS) {
+    await listPageShots(tab, section);
+    await listFocusShots(tab, section, "focus");
+    const emulate = (features) => tab.send("Emulation.setEmulatedMedia", { features });
+    await emulate([{ name: "forced-colors", value: "active" }]);
+    try {
+      await listFocusShots(tab, section, "forced-focus");
+    } finally {
+      await emulate([]);
+    }
+    await listHoverShots(tab, section);
+  }
+  await open(tab, "/absences?requests=1", DESKTOP);
+  const requests = `list-absences-requests-${DESKTOP}`;
+  await checkedShot(tab, requests, "absences", () => captureWholePage(tab, requests, DESKTOP));
+  await inviteStateShots(tab);
+}
+
 async function signedInShots(tab) {
-  const noRole = await createAccount("norole");
   const planner = await createAccount("planner", "planner");
-  if (sets.includes("start")) await signedInStartShots(tab, noRole, planner);
-  if (sets.includes("auth")) await signedInAuthShots(tab, noRole, planner);
+  if (sets.includes("start") || sets.includes("auth")) {
+    const noRole = await createAccount("norole");
+    if (sets.includes("start")) await signedInStartShots(tab, noRole, planner);
+    if (sets.includes("auth")) await signedInAuthShots(tab, noRole, planner);
+  }
+  if (sets.includes("lists")) await listShots(tab, planner);
   await tab.send("Network.clearBrowserCookies");
 }
 
