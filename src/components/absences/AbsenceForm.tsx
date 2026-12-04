@@ -15,7 +15,7 @@ interface Props {
   absence?: EditedAbsence;
 }
 
-const hintClass = "mt-1 text-xs text-blue-100/50";
+const hintClass = "text-muted-foreground mt-1 text-xs";
 const RANGE_HINT_ID = "absence-range";
 const TYPE_HINT_ID = "absence-type-hint";
 const TYPE_HINT = "Inna nieobecność jest traktowana jak usprawiedliwiona: obniża normę tygodniową tak samo jak urlop.";
@@ -48,7 +48,7 @@ function SelectField({ id, label, value, onChange, placeholder, options, error, 
   const describedByIds = [error ? errorId : undefined, describedBy].filter(Boolean).join(" ");
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm text-blue-100/80">
+      <label htmlFor={id} className="text-muted-foreground mb-1 block text-sm">
         {label}
       </label>
       <select
@@ -61,8 +61,8 @@ function SelectField({ id, label, value, onChange, placeholder, options, error, 
         aria-invalid={error ? true : undefined}
         aria-describedby={describedByIds || undefined}
         className={cn(
-          "w-full rounded-lg border bg-white/10 px-3 py-2 text-white [color-scheme:dark] transition-colors focus:ring-2 focus:outline-none",
-          error ? "border-red-400/60 focus:ring-red-400" : "border-white/20 focus:ring-purple-400",
+          "bg-secondary text-foreground w-full rounded-lg border px-3 py-2 scheme-dark transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
+          error ? "border-destructive/60 focus-visible:ring-destructive" : "border-input focus-visible:ring-ring",
         )}
       >
         <option value="">{placeholder}</option>
@@ -73,7 +73,7 @@ function SelectField({ id, label, value, onChange, placeholder, options, error, 
         ))}
       </select>
       {error ? (
-        <p id={errorId} role="alert" className="mt-1 flex items-center gap-1 text-xs text-red-300">
+        <p id={errorId} role="alert" className="text-destructive mt-1 flex items-center gap-1 text-xs">
           <CircleAlert className="size-3" />
           {error}
         </p>
@@ -176,14 +176,10 @@ export default function AbsenceForm({ employees, absence }: Props) {
       <ServerError message={serverError} />
 
       <div className="flex items-center gap-4 pt-2">
-        <Button
-          type="submit"
-          disabled={pending}
-          className="rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500"
-        >
+        <Button type="submit" disabled={pending} className="rounded-lg">
           {pending ? "Zapisywanie..." : "Zapisz"}
         </Button>
-        <a href="/absences" className="text-sm text-purple-300 hover:underline">
+        <a href="/absences" className="text-link text-sm hover:underline">
           Anuluj
         </a>
       </div>

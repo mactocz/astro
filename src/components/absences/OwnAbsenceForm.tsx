@@ -12,7 +12,7 @@ interface Props {
   today: string;
 }
 
-const hintClass = "mt-1 text-xs text-blue-100/50";
+const hintClass = "text-muted-foreground mt-1 text-xs";
 const TYPE_ERROR_ID = "type-error";
 const TYPE_HINT_ID = "own-absence-type-hint";
 const DATE_HINT_ID = "own-absence-date-hint";
@@ -46,7 +46,7 @@ export default function OwnAbsenceForm({ today }: Props) {
       {/* Locked while a request is on its way, so that what the answer is about is still what the fields say. */}
       <fieldset disabled={pending} className="min-w-0 space-y-4">
         <div>
-          <label htmlFor="type" className="mb-1 block text-sm text-blue-100/80">
+          <label htmlFor="type" className="text-muted-foreground mb-1 block text-sm">
             Rodzaj nieobecności
           </label>
           {/* A native list, like those of the planner's forms: it works with the keyboard and on a phone. */}
@@ -60,8 +60,10 @@ export default function OwnAbsenceForm({ today }: Props) {
             aria-invalid={fieldErrors.type ? true : undefined}
             aria-describedby={typeDescribedBy}
             className={cn(
-              "w-full rounded-lg border bg-white/10 px-3 py-2 text-white [color-scheme:dark] transition-colors focus:ring-2 focus:outline-none",
-              fieldErrors.type ? "border-red-400/60 focus:ring-red-400" : "border-white/20 focus:ring-purple-400",
+              "bg-secondary text-foreground w-full rounded-lg border px-3 py-2 scheme-dark transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
+              fieldErrors.type
+                ? "border-destructive/60 focus-visible:ring-destructive"
+                : "border-input focus-visible:ring-ring",
             )}
           >
             <option value="">Wybierz rodzaj nieobecności</option>
@@ -72,7 +74,7 @@ export default function OwnAbsenceForm({ today }: Props) {
             ))}
           </select>
           {fieldErrors.type ? (
-            <p id={TYPE_ERROR_ID} role="alert" className="mt-1 flex items-start gap-1 text-xs text-red-300">
+            <p id={TYPE_ERROR_ID} role="alert" className="text-destructive mt-1 flex items-start gap-1 text-xs">
               <CircleAlert className="mt-0.5 size-3 shrink-0" />
               {fieldErrors.type}
             </p>
@@ -125,7 +127,7 @@ export default function OwnAbsenceForm({ today }: Props) {
       {overlap ? (
         // A warning, not an error: nothing is wrong with the form, the report only needs a yes. Only the sentence is the
         // alert, so a screen reader does not read the list and the buttons out with it; the safe button takes the focus.
-        <div className="space-y-3 rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm text-amber-100/90">
+        <div className="border-warning/20 bg-warning/10 text-warning-foreground space-y-3 rounded-xl border px-4 py-3 text-sm">
           <p role="alert" className="flex items-start gap-2">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             {texts.overlapQuestion}
@@ -135,7 +137,7 @@ export default function OwnAbsenceForm({ today }: Props) {
               const { type, days, status, source } = describeOwnAbsence(absence);
               return (
                 // Two absences may be alike in every field, and the list does not change once it is shown.
-                <li key={index} className="rounded-lg border border-amber-300/20 px-3 py-2 break-words">
+                <li key={index} className="border-warning/20 rounded-lg border px-3 py-2 break-words">
                   <span className="block font-medium">{type}</span>
                   <span className="block">{days}</span>
                   <span className="block text-xs">{`${status}. ${source}.`}</span>
@@ -148,7 +150,7 @@ export default function OwnAbsenceForm({ today }: Props) {
               type="button"
               disabled={pending}
               onClick={form.confirmOverlap}
-              className="rounded-lg bg-amber-300 px-4 py-2 font-medium text-slate-900 transition-colors hover:bg-amber-200"
+              className="bg-warning text-background hover:bg-warning/90 rounded-lg"
             >
               {pending ? "Wysyłanie..." : texts.confirm}
             </Button>
@@ -158,18 +160,14 @@ export default function OwnAbsenceForm({ today }: Props) {
               disabled={pending}
               onClick={form.backToEditing}
               autoFocus
-              className="rounded-lg border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              className="border-input bg-secondary text-foreground hover:bg-accent hover:text-accent-foreground rounded-lg"
             >
               Wróć do edycji
             </Button>
           </div>
         </div>
       ) : (
-        <Button
-          type="submit"
-          disabled={pending}
-          className="w-full rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500 sm:w-auto"
-        >
+        <Button type="submit" disabled={pending} className="w-full rounded-lg sm:w-auto">
           {pending ? "Wysyłanie..." : texts.submit}
         </Button>
       )}

@@ -11118,6 +11118,12 @@ const steps = [
     "no message for a text from the address",
     "no-store",
   ),
+  // A body that is no form is one more failed attempt, not an error of the server.
+  [
+    `${anonymous.label}: POST /api/auth/signin with a JSON body`,
+    () => request(anonymous, "/api/auth/signin", { method: "POST", jsonText: "{}" }),
+    { status: 302, location: "/auth/signin?error=failed" },
+  ],
   // Anonymous: the gate answers 401 (never a redirect), JSON for API paths.
   visit(anonymous, "/dashboard", 401),
   visit(anonymous, "/my-schedule", 401),

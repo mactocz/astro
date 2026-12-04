@@ -12,7 +12,7 @@ interface Props {
   employee?: Employee;
 }
 
-const hintClass = "mt-1 text-xs text-blue-100/50";
+const hintClass = "text-muted-foreground mt-1 text-xs";
 const FTE_MESSAGE_ID = "fte-message";
 const EMAIL_LOCKED_ID = "email-locked";
 
@@ -41,8 +41,8 @@ function FteInput({ id, label, value, onChange, invalid }: FteInputProps) {
         onChange(e.target.value);
       }}
       className={cn(
-        "w-20 rounded-lg border bg-white/10 px-3 py-2 text-center text-white transition-colors focus:ring-2 focus:outline-none",
-        invalid ? "border-red-400/60 focus:ring-red-400" : "border-white/20 focus:ring-purple-400",
+        "bg-secondary text-foreground w-20 rounded-lg border px-3 py-2 text-center transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
+        invalid ? "border-destructive/60 focus-visible:ring-destructive" : "border-input focus-visible:ring-ring",
       )}
     />
   );
@@ -104,7 +104,7 @@ export default function EmployeeForm({ employee }: Props) {
       />
 
       <fieldset className="min-w-0">
-        <legend className="mb-1 text-sm text-blue-100/80">Etat</legend>
+        <legend className="text-muted-foreground mb-1 text-sm">Etat</legend>
         <div className="flex items-center gap-2">
           <FteInput
             id="fteNumerator"
@@ -115,7 +115,7 @@ export default function EmployeeForm({ employee }: Props) {
             }}
             invalid={Boolean(fieldErrors.fte)}
           />
-          <span aria-hidden="true" className="text-white/60">
+          <span aria-hidden="true" className="text-muted-foreground">
             /
           </span>
           <FteInput
@@ -129,7 +129,7 @@ export default function EmployeeForm({ employee }: Props) {
           />
         </div>
         {fieldErrors.fte ? (
-          <p id={FTE_MESSAGE_ID} className="mt-1 flex items-center gap-1 text-xs text-red-300">
+          <p id={FTE_MESSAGE_ID} className="text-destructive mt-1 flex items-center gap-1 text-xs">
             <CircleAlert className="size-3" />
             {fieldErrors.fte}
           </p>
@@ -143,14 +143,10 @@ export default function EmployeeForm({ employee }: Props) {
       <ServerError message={serverError} />
 
       <div className="flex items-center gap-4 pt-2">
-        <Button
-          type="submit"
-          disabled={pending}
-          className="rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500"
-        >
+        <Button type="submit" disabled={pending} className="rounded-lg">
           {pending ? "Zapisywanie..." : "Zapisz"}
         </Button>
-        <a href="/employees" className="text-sm text-purple-300 hover:underline">
+        <a href="/employees" className="text-link text-sm hover:underline">
           Anuluj
         </a>
       </div>

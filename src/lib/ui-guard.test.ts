@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import absenceForm from "@/components/absences/AbsenceForm.tsx?raw";
+import ownAbsenceForm from "@/components/absences/OwnAbsenceForm.tsx?raw";
 import appHeader from "@/components/AppHeader.astro?raw";
 import authCard from "@/components/auth/AuthCard.astro?raw";
 import formField from "@/components/auth/FormField.tsx?raw";
@@ -7,6 +9,7 @@ import serverError from "@/components/auth/ServerError.tsx?raw";
 import setPasswordForm from "@/components/auth/SetPasswordForm.tsx?raw";
 import signInForm from "@/components/auth/SignInForm.tsx?raw";
 import submitButton from "@/components/auth/SubmitButton.tsx?raw";
+import employeeForm from "@/components/employees/EmployeeForm.tsx?raw";
 import welcome from "@/components/Welcome.astro?raw";
 import setPasswordPage from "@/pages/auth/set-password.astro?raw";
 import signInPage from "@/pages/auth/signin.astro?raw";
@@ -50,6 +53,9 @@ const TOKEN_VIEWS: [file: string, source: string][] = [
   ["components/auth/SetPasswordForm.tsx", setPasswordForm],
   ["pages/auth/signin.astro", signInPage],
   ["pages/auth/set-password.astro", setPasswordPage],
+  ["components/absences/AbsenceForm.tsx", absenceForm],
+  ["components/absences/OwnAbsenceForm.tsx", ownAbsenceForm],
+  ["components/employees/EmployeeForm.tsx", employeeForm],
 ];
 
 /** The lines that hold a literal, each with its number, so that a failure says where to look. */

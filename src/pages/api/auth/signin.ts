@@ -9,7 +9,8 @@ import {
 } from "@/lib/services/sign-in";
 import { createClient } from "@/lib/supabase";
 
-// A field that is missing, or sent as a file, counts as left empty: Auth then refuses it like any wrong credentials.
+// A field that is missing, or sent as a file, counts as left empty, and Auth refuses it: an empty e-mail comes back as
+// `failed`.
 const textField = (form: FormData | null, name: string) => {
   const value = form?.get(name);
   return typeof value === "string" ? value : "";
@@ -44,7 +45,14 @@ export const POST: APIRoute = async (context) => {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    return retry(signInErrorCode(error));
+    const code = signInErrorCode(error);
+    // The page only gets a code, so the cause stays in the log.
+    // Status and code only: never the e-mail or a message.
+    if (code !== "invalid_credentials") {
+      // eslint-disable-next-line no-console -- the only trace of an Auth failure, visible in `wrangler tail`
+      console.error(`signin failed: ${error.status ?? "no status"} ${error.code ?? "no code"}`);
+    }
+    return retry(code);
   }
 
   // The role of the account that has just signed in: the locals still describe the session this request came with. As in

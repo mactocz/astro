@@ -38,7 +38,7 @@ export function EmployeePicker({
       id="employeeIds"
       tabIndex={-1}
       aria-describedby={error ? ERROR_ID : undefined}
-      className="min-w-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+      className="min-w-0 rounded-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-purple-400"
     >
       <legend className="mb-1 text-sm text-blue-100/80">Pracownicy w grafiku</legend>
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">

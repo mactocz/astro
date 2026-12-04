@@ -13,11 +13,11 @@ interface Props {
 }
 
 export default function SignInForm({ serverError, initialEmail = "" }: Props) {
-  const { email, password, errors, pending, change, submit } = useSignInForm(initialEmail);
+  const { formRef, email, password, errors, pending, change, submit } = useSignInForm(initialEmail);
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <form method="POST" action="/api/auth/signin" className="space-y-4" onSubmit={submit} noValidate>
+    <form ref={formRef} method="POST" action="/api/auth/signin" className="space-y-4" onSubmit={submit} noValidate>
       <FormField
         id="email"
         type="email"

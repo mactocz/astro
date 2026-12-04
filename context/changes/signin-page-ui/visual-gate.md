@@ -19,6 +19,9 @@ Hover zmienia: przełącznik hasła z `muted-foreground` na `foreground`; przyci
 przyciemnienie); link na `link-hover` z podkreśleniem. Fokus to pierścień z `--ring`, a w `forced-colors` obrys 2 px
 w kolorze systemu na każdym przystanku.
 
+Default: obie strony po polsku, na wspólnej karcie. Błąd: komunikat serwera w ramce `destructive-surface` nad
+przyciskiem, błędy pól czerwonym tekstem pod polami.
+
 Pozostałe widoki stron: `setpassword-rules-1280.png` (spełnione reguły, różne hasła),
 `setpassword-signedin-1280.png` (ostrzeżenie o otwartej sesji), `setpassword-invalid-1280.png` (nieprawidłowy link).
 
@@ -32,8 +35,10 @@ Wpływ wspólnych pól na formularz planisty: `planner-shift-form-1280.png`, `pl
 - Błąd `set-password` to też podstawiona odpowiedź, a nie odpowiedź aplikacji.
 - Odblokowanie przycisku na stronie przywróconej z pamięci przeglądarki sprawdzono tylko symulacją zdarzenia
   `pageshow`; w użytej przeglądarce „Wstecz” ładuje stronę od nowa.
-- Komunikatów `rate_limited` i `not_configured` nie ma na zrzutach; pilnują ich testy `sign-in.test.ts`.
-- Z sześciu pozostałych formularzy, które korzystają z `FormField`, na zrzutach jest tylko dodawanie zmiany.
+- Komunikatów `rate_limited`, `not_configured` i `failed` nie ma na zrzutach; pilnują ich testy `sign-in.test.ts`.
+- Z pięciu formularzy z `FormField` poza logowaniem i `set-password` na zrzutach jest tylko dodawanie zmiany.
+- Formularzy pracownika, nieobecności i własnej nieobecności, przeniesionych na tokeny po przeglądzie, nie ma na
+  zrzutach w repozytorium.
 - Baner braku konfiguracji ma własne kolory (`Banner.astro`), poza zakresem.
 - Firefox nie był sprawdzany.
 
