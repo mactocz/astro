@@ -470,27 +470,27 @@ Bez migracji bazy i nowych zmiennych środowiskowych. Wdrożenie jak zwykle (`np
 
 #### Automated
 
-- [x] 1.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 1.2 W `screenshots/before/` są zrzuty wszystkich pozycji zestawu `lists`
-- [x] 1.3 Po próbnym pominięciu jednej podmiany skrypt kończy się błędem i nie zapisuje zrzutu (próba cofnięta)
+- [x] 1.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — 28454f5
+- [x] 1.2 W `screenshots/before/` są zrzuty wszystkich pozycji zestawu `lists` — 28454f5
+- [x] 1.3 Po próbnym pominięciu jednej podmiany skrypt kończy się błędem i nie zapisuje zrzutu (próba cofnięta) — 28454f5
 
 #### Manual
 
-- [x] 1.4 Na zrzutach „przed” nie ma prawdziwych nazwisk, e-maili, nazw zmian ani etykiet
+- [x] 1.4 Na zrzutach „przed” nie ma prawdziwych nazwisk, e-maili, nazw zmian ani etykiet — 28454f5
 
 ### Phase 2: Wspólne elementy i grafiki
 
 #### Automated
 
-- [ ] 2.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 2.2 Strażnik z nowymi plikami przechodzi, a po próbnym dopisaniu literału oblewa (próba cofnięta)
-- [ ] 2.3 `npm run smoke` przechodzi na lokalnym stacku przeciw `npm run preview`
-- [ ] 2.4 Pomiar `/schedules` przy 768, 1024 i 1280 px: 0 linków akcji poza ramką, także z najdłuższymi nazwami
+- [x] 2.1 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 2.2 Strażnik z nowymi plikami przechodzi, a po próbnym dopisaniu literału oblewa (próba cofnięta)
+- [x] 2.3 `npm run smoke` przechodzi na lokalnym stacku przeciw `npm run preview`
+- [x] 2.4 Pomiar `/schedules` przy 768, 1024 i 1280 px: 0 linków akcji poza ramką, także z najdłuższymi nazwami
 
 #### Manual
 
-- [ ] 2.5 Lista grafików na desktopie, przy 768 px i na telefonie jest czytelna, a zwykłe wyrazy nie pękają w środku
-- [ ] 2.6 Fokus klawiatury na „Nowy grafik” i linkach wierszy to widoczny pierścień
+- [x] 2.5 Lista grafików na desktopie, przy 768 px i na telefonie jest czytelna, a zwykłe wyrazy nie pękają w środku
+- [x] 2.6 Fokus klawiatury na „Nowy grafik” i linkach wierszy to widoczny pierścień
 
 ### Phase 3: Zmiany
 

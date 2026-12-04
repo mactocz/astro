@@ -1,0 +1,23 @@
+---
+// The top of a list of the planner: its name with the number of items, and the way to add one.
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  title: string;
+  count: number;
+  actionHref: string;
+  actionLabel: string;
+}
+
+const { title, count, actionHref, actionLabel } = Astro.props;
+---
+
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <h1 class="from-title-from to-title-to bg-gradient-to-r bg-clip-text text-3xl font-bold text-transparent">
+    {title} ({count})
+  </h1>
+  <a href={actionHref} class:list={[cn(buttonVariants(), "rounded-lg")]}>
+    {actionLabel}
+  </a>
+</div>
