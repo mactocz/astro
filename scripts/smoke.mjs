@@ -75,8 +75,9 @@
 // the shifts of the dictionary changed since the current version, and the locked start date of the edit page of a draft of
 // a version), that a shift on an absence approved after its schedule carries a note under it on /my-schedule and is listed
 // in a section of its own on the planner's assignment page of the current version, the record of the approval staying as it
-// was (nothing of it for a leave request that waits, a rejected leave or a superseded version), and that public
-// registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts,
+// was (nothing of it for a leave request that waits, a rejected leave or a superseded version), that the header of the
+// planner's pages under the panel links the four sections and marks the current one (the panel itself has no such links),
+// and that public registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts,
 // employee, shift and schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and the app under
 // test must read the same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation route reads it
 // from there. Values come from `supabase status -o env`.
@@ -11086,6 +11087,50 @@ const absenceNoteSteps = [
   ),
 ];
 
+// The links between the sections, in the header of the planner's pages under the panel (not on the panel itself, whose
+// cards are the way in). The link of the current section carries aria-current: "page" on its list, "true" on a subpage.
+// The pages of the employee have no such links: the steps above assert their exact lists of links.
+const SECTION_LINKS = [
+  ["/employees", "Pracownicy"],
+  ["/shifts", "Zmiany"],
+  ["/schedules", "Grafiki"],
+  ["/absences", "Nieobecności"],
+];
+const sectionNavsOf = (html) =>
+  elementsOf(html, "nav").map((nav) => ({
+    label: attributeOf(tagsOf(nav, "nav")[0], "aria-label"),
+    links: elementsOf(nav, "a").map((link) => [
+      attributeOf(tagsOf(link, "a")[0], "href"),
+      textOf(link),
+      attributeOf(tagsOf(link, "a")[0], "aria-current") ?? null,
+    ]),
+  }));
+const plannerSeesSections = (path, currentHref, value) => [
+  `${planner.label}: GET ${path} links the four sections`,
+  () => request(planner, path),
+  {
+    status: 200,
+    bodyCheck: (html) =>
+      sameList(sectionNavsOf(html), [
+        {
+          label: "Sekcje planisty",
+          links: SECTION_LINKS.map(([href, text]) => [href, text, href === currentHref ? value : null]),
+        },
+      ]),
+    describe: `one nav "Sekcje planisty" with the four links and aria-current="${value}" on ${currentHref} alone`,
+    excerpt: (html) => JSON.stringify(sectionNavsOf(html)),
+  },
+];
+const plannerSectionSteps = [
+  ...SECTION_LINKS.map(([href]) => plannerSeesSections(href, href, "page")),
+  ...SECTION_LINKS.map(([href]) => plannerSeesSections(`${href}/new`, href, "true")),
+  [
+    `${planner.label}: GET /planner has no links of the sections`,
+    () => request(planner, "/planner"),
+    { status: 200, bodyCheck: (html) => sectionNavsOf(html).length === 0, describe: "no nav element" },
+  ],
+];
+
 const steps = [
   // The start page is public. It is the app's own page, in Polish, with the way to sign in.
   visitChecked(
@@ -11400,6 +11445,7 @@ const steps = [
   visit(planner, "/planner", 200, "Grafiki"),
   visit(planner, "/planner", 200, 'href="/schedules"'),
   visit(planner, "/planner/", 200),
+  ...plannerSectionSteps,
   [
     `${planner.label}: POST /api/employees creates an employee`,
     async () => {

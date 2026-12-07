@@ -17,6 +17,7 @@ import listHeader from "@/components/lists/ListHeader.astro?raw";
 import tableFrame from "@/components/lists/TableFrame.astro?raw";
 import scheduleNotice from "@/components/schedules/ScheduleNotice.astro?raw";
 import welcome from "@/components/Welcome.astro?raw";
+import errorPage from "@/pages/500.astro?raw";
 import absenceListPage from "@/pages/absences/index.astro?raw";
 import setPasswordPage from "@/pages/auth/set-password.astro?raw";
 import signInPage from "@/pages/auth/signin.astro?raw";
@@ -76,6 +77,7 @@ const TOKEN_VIEWS: [file: string, source: string][] = [
   ["components/employees/InviteButton.tsx", inviteButton],
   ["pages/employees/index.astro", employeeListPage],
   ["pages/absences/index.astro", absenceListPage],
+  ["pages/500.astro", errorPage],
 ];
 
 /** The lines that hold a literal, each with its number, so that a failure says where to look. */
