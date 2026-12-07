@@ -1,10 +1,10 @@
 ---
 change_id: planner-lists-ui
 title: Planner lists ui
-status: impl_reviewed
+status: archived
 created: 2026-12-04
 updated: 2026-12-07
-archived_at: null
+archived_at: 2026-12-07T07:36:53Z
 ---
 
 ## Notes
