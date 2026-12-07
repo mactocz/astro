@@ -1,20 +1,29 @@
 // The visual gate of the views that read the design tokens: screenshots taken in a headless Chromium browser (Edge by
 // default) over the DevTools protocol, with no dependency. For a change of the look, run it before and after and compare
-// the two folders. There are three sets: `start` (the start page `/` and the pages its tokens and focus ring reach),
-// `auth` (the sign-in and set-password pages in their states, and one form of the planner, which shares their fields) and
-// `lists` (the four lists of the planner, with a measurement of whether their action links fit).
+// the two folders. There are four sets: `start` (the start page `/` and the pages its tokens and focus ring reach),
+// `auth` (the sign-in and set-password pages in their states, and one form of the planner, which shares their fields),
+// `lists` (the four lists of the planner, with a measurement of whether their action links fit, the states of the invite
+// button and the header with the links of the sections at 390 px) and `error` (the error page a planner gets when a read
+// fails). The first three are the default run; `error` runs only with `--only error`, because it needs the app to read a
+// failing database (see below).
 //
 // Run against a live server (`npm run build` and `npm run preview`, so the code that ships and no dev toolbar):
 //   BASE_URL=http://localhost:4321 SUPABASE_URL=<API_URL> SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY> \
-//     node scripts/start-page-shots.mjs --out <dir> [--only start|auth|lists]
-// Without SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY it takes the anonymous pages only. BROWSER_PATH names another
-// browser. With them it creates a planner account (and, for `start` and `auth`, an account with no role) through the
-// admin API and removes them again, so, like the smoke test, it refuses to run against anything but a local app and a
-// local Supabase.
+//     node scripts/start-page-shots.mjs --out <dir> [--only start|auth|lists|error]
+// Without SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY it takes the anonymous pages only (`--only lists` and `--only error`
+// refuse to run without them). BROWSER_PATH names another browser. With them it creates a planner account (and, for
+// `start` and `auth`, an account with no role) through the admin API and removes them again, so, like the smoke test, it
+// refuses to run against anything but a local app and a local Supabase.
 //
 // Screenshots go into the repository and the lists show the data of employees, so `lists` replaces every text that is not
 // one of the app's own before it saves a picture, checks the page again, and saves nothing when something is left. A new
-// text on a list goes into APP_TEXTS or APP_PATTERNS below. The set sends no invitation.
+// text on a list goes into APP_TEXTS or APP_PATTERNS below. The set sends no invitation. The header shots are checked on
+// the header alone, and the error page against the closed list of its own four texts.
+//
+// `error` needs the app under test to read scripts/failing-supabase-proxy.mjs instead of the database (its header gives
+// the procedure: SUPABASE_URL in dist/server/.dev.vars points to the proxy). The SUPABASE_URL of this script is still the
+// real local stack: the planner account is made there through the admin API, and the sign-in through the app reaches it
+// through the proxy, which hands /auth/v1/* on. Every read then answers 500, and the pictures are the page that shows.
 
 import { Buffer } from "node:buffer";
 import { spawn } from "node:child_process";
@@ -52,15 +61,17 @@ function localOrigin(name, value) {
   return url.origin;
 }
 
-const SETS = ["start", "auth", "lists"];
-const USAGE = "usage: node scripts/start-page-shots.mjs --out <dir> [--only start|auth|lists]";
+const SETS = ["start", "auth", "lists", "error"];
+// `error` is left out of the default run: it is taken against an app that reads a failing database.
+const DEFAULT_SETS = ["start", "auth", "lists"];
+const USAGE = "usage: node scripts/start-page-shots.mjs --out <dir> [--only start|auth|lists|error]";
 
 const outFlag = process.argv.indexOf("--out");
 const outDir = outFlag === -1 ? undefined : process.argv[outFlag + 1];
 if (!outDir) abort(USAGE);
 const onlyFlag = process.argv.indexOf("--only");
 if (onlyFlag !== -1 && !SETS.includes(process.argv[onlyFlag + 1])) abort(USAGE);
-const sets = onlyFlag === -1 ? SETS : [process.argv[onlyFlag + 1]];
+const sets = onlyFlag === -1 ? DEFAULT_SETS : [process.argv[onlyFlag + 1]];
 
 // The set-password page renders its form for any token of the right shape: opening a link spends nothing, and nothing
 // here sends the form to the app.
@@ -71,6 +82,10 @@ if (Boolean(SUPABASE_URL) !== Boolean(SUPABASE_SERVICE_ROLE_KEY)) {
   abort("set both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, or neither (anonymous pages only)");
 }
 const supabaseOrigin = SUPABASE_URL ? localOrigin("SUPABASE_URL", SUPABASE_URL) : null;
+// A set asked for by name that needs the planner account must not end with nothing taken and no word about it.
+if (onlyFlag !== -1 && (sets.includes("lists") || sets.includes("error")) && !supabaseOrigin) {
+  abort(`the set ${sets[0]} needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY`);
+}
 if (!existsSync(BROWSER_PATH)) abort(`no browser at ${BROWSER_PATH}; set BROWSER_PATH`);
 
 const runId = Date.now();
@@ -374,15 +389,18 @@ function describeFocus(name, { tag, id, type, href, outline, shadow }) {
 }
 
 // Opens a page in a viewport as tall as its content, so that no element has to be scrolled to.
-async function openInFull(tab, path) {
-  await open(tab, path, DESKTOP, 2);
+async function openInFull(tab, path, expected = 200) {
+  await open(tab, path, DESKTOP, 2, expected);
   await resize(tab, DESKTOP, await contentHeight(tab), 2);
   await sleep(TRANSITION_MS);
 }
 
 // `view` names the files after the page and who is looking: the cookies of the tab decide which controls a page has.
-async function focusShots(tab, view, path = "/") {
-  await openInFull(tab, path);
+// `expected` is the status of a page that is meant to be an error page, and `check` runs once the page is open and before
+// anything is taken, for a page whose pictures need a check of their own.
+async function focusShots(tab, view, path = "/", { expected = 200, check } = {}) {
+  await openInFull(tab, path, expected);
+  await check?.();
   let number = 0;
   for await (const stop of tabStops(tab)) {
     const name = `${view}-focus-${++number}`;
@@ -393,15 +411,21 @@ async function focusShots(tab, view, path = "/") {
   if (number === 0) throw new Error(`nothing on ${path} takes the focus`);
 }
 
-// The same stops in the high contrast mode of a system, which drops the shadow a ring is drawn with.
-async function forcedFocusShots(tab, view, path) {
+// Runs the steps in the high contrast mode of a system, which drops the shadow a ring is drawn with and the colours of a
+// surface.
+async function inForcedColors(tab, steps) {
   const emulate = (features) => tab.send("Emulation.setEmulatedMedia", { features });
   await emulate([{ name: "forced-colors", value: "active" }]);
   try {
-    await focusShots(tab, `${view}-forced`, path);
+    await steps();
   } finally {
     await emulate([]);
   }
+}
+
+// The same stops in forced colours.
+function forcedFocusShots(tab, view, path, options) {
+  return inForcedColors(tab, () => focusShots(tab, `${view}-forced`, path, options));
 }
 
 async function hoverShots(tab, view, path = "/") {
@@ -578,6 +602,9 @@ const LIST_VALUES = {
   },
 };
 
+// What the view of the leave requests says when no request waits: the one empty state a picture is taken of.
+const REQUESTS_EMPTY = "Nie ma nierozpatrzonych wniosków urlopowych.";
+
 // The texts of the app itself on the four lists. Anything else is taken for data: replaced inside a table or a card, and
 // refused anywhere else. Keep the patterns narrow: what they let through is not replaced.
 const APP_TEXTS = [
@@ -601,7 +628,7 @@ const APP_TEXTS = [
   "Pokazano nierozpatrzone wnioski urlopowe, także z minionymi dniami.",
   "Pokazano wszystkie nieobecności.",
   "Brak nieobecności z ostatnich 12 miesięcy.",
-  "Nie ma nierozpatrzonych wniosków urlopowych.",
+  REQUESTS_EMPTY,
   "Nie wpisano jeszcze żadnej nieobecności.",
   "Nie dodano jeszcze żadnego pracownika.",
   "Nie zdefiniowano jeszcze żadnej zmiany.",
@@ -636,13 +663,14 @@ const APP_PATTERNS = [
   String.raw`Lista jest obcięta do najnowszych \d{1,4} nieobecności\.`,
 ];
 
-// Run in the page: every text of the page that is shown or hidden by a width, and whether it is one of the app's own.
+// Run in the page: every text of the page (or of the element given) that is shown or hidden by a width, and whether it is
+// one of the app's own.
 const PAGE_TEXTS = `
   const exact = new Set(${JSON.stringify(APP_TEXTS)});
   const patterns = ${JSON.stringify(APP_PATTERNS)}.map((source) => new RegExp("^(?:" + source + ")$"));
   const isAppText = (text) => exact.has(text) || patterns.some((pattern) => pattern.test(text));
-  const texts = () => {
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const texts = (root = document.body) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const found = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (node.parentElement.closest("script, style, template, noscript")) continue;
@@ -666,12 +694,12 @@ function substitute(tab, section, values) {
 }
 
 // The check that stands apart from the replacement. It answers with counts and tag names only, never with a text of the
-// page.
-function leftover(tab, values) {
+// page. `root` is a selector, for a check of one part of the page.
+function leftover(tab, values, root = "body") {
   return tab.evaluate(`(() => {
     ${PAGE_TEXTS}
     const made = new Set(${JSON.stringify(Object.values(values))});
-    const all = texts();
+    const all = texts(document.querySelector(${JSON.stringify(root)}));
     const unknown = all.filter(({ text }) => !isAppText(text) && !made.has(text));
     const addresses = all.map(({ text }) => text).join(" ").match(/[^\\s]+@[^\\s]+/g) ?? [];
     return {
@@ -810,25 +838,135 @@ async function inviteStateShots(tab) {
   }
 }
 
+// The button of an employee with no e-mail address: disabled for good, with the reason written next to it. The picture is
+// the row of that employee, so that the button is seen among its neighbours. A list with no such employee gives no picture,
+// and nothing is added or removed to make one.
+async function inviteDisabledShot(tab) {
+  const name = `list-employees-invite-disabled-${DESKTOP}`;
+  await openListInFull(tab, "employees");
+  const box = await tab.evaluate(`(() => {
+    const button = [...document.querySelectorAll("main tbody button")].find((element) => element.disabled);
+    if (!button) return null;
+    const { x, y, width, height } = button.closest("tr").getBoundingClientRect();
+    return { x, y, width, height };
+  })()`);
+  if (!box) {
+    console.log(`${name}: no employee without an e-mail address, so no picture`);
+    return;
+  }
+  await checkedShot(tab, name, "employees", () => captureElement(tab, name, box));
+  console.log(`${name}: taken`);
+}
+
+// The header of a planner's page alone, where the links of the sections are. The check is the one of the lists, run on the
+// header, and the picture is the box of the header and nothing around it, so no part of the page below it can get in.
+// `current` is the section the header must mark and how, so that the picture cannot be of another state than the name says.
+async function headerShot(tab, name, path, width, [currentText, currentValue]) {
+  await open(tab, path, width);
+  const current = await tab.evaluate(
+    `[...document.querySelectorAll("header nav a[aria-current]")].map((link) => link.textContent.trim() + "=" + link.getAttribute("aria-current"))`,
+  );
+  if (current.length !== 1 || current[0] !== `${currentText}=${currentValue}`) {
+    throw new Error(`${name}: expected ${currentText}=${currentValue} to be the one current section of ${path}`);
+  }
+  const { count, tags, addresses } = await leftover(tab, LIST_VALUES.ordinary, "header");
+  if (count > 0 || addresses > 0) {
+    throw new Error(
+      `${name}: not saved, the header still has ${count} unknown texts (in ${tags.join(", ")}) and ${addresses} foreign addresses`,
+    );
+  }
+  const box = await tab.evaluate(`(() => {
+    const { x, y, width, height } = document.querySelector("header").getBoundingClientRect();
+    return { x, y, width, height };
+  })()`);
+  await capture(tab, name, { clip: { ...box, scale: 1 } });
+  console.log(`${name}: ${currentText} is current (${currentValue}), ${Math.round(box.height)} px high`);
+}
+
+// The links of the sections at the width where the header takes three rows: on a list, on a subpage, and in forced colours,
+// where the current section has to differ by more than its background.
+async function listNavShots(tab) {
+  await headerShot(tab, `list-nav-${MOBILE}`, "/employees", MOBILE, ["Pracownicy", "page"]);
+  await headerShot(tab, `list-nav-subpage-${MOBILE}`, "/absences/new", MOBILE, ["Nieobecności", "true"]);
+  await inForcedColors(tab, () =>
+    headerShot(tab, `list-nav-forced-${MOBILE}`, "/employees", MOBILE, ["Pracownicy", "page"]),
+  );
+}
+
 async function listShots(tab, planner) {
   await signInAs(tab, planner);
   await tab.send("Network.setBlockedURLs", { urls: ["*/api/employees/*/invite"] });
   for (const section of LISTS) {
     await listPageShots(tab, section);
     await listFocusShots(tab, section, "focus");
-    const emulate = (features) => tab.send("Emulation.setEmulatedMedia", { features });
-    await emulate([{ name: "forced-colors", value: "active" }]);
-    try {
-      await listFocusShots(tab, section, "forced-focus");
-    } finally {
-      await emulate([]);
-    }
+    await inForcedColors(tab, () => listFocusShots(tab, section, "forced-focus"));
     await listHoverShots(tab, section);
   }
   await open(tab, "/absences?requests=1", DESKTOP);
   const requests = `list-absences-requests-${DESKTOP}`;
   await checkedShot(tab, requests, "absences", () => captureWholePage(tab, requests, DESKTOP));
+  // The empty state is shown only when the list really says so; nothing is removed to make it so.
+  const empty = `list-absences-requests-empty-${DESKTOP}`;
+  if (await tab.evaluate(`document.querySelector("main").textContent.includes(${JSON.stringify(REQUESTS_EMPTY)})`)) {
+    await checkedShot(tab, empty, "absences", () => captureWholePage(tab, empty, DESKTOP));
+    console.log(`${empty}: taken`);
+  } else {
+    console.log(`${empty}: the view lists requests, so no picture of an empty one`);
+  }
+  await listNavShots(tab);
   await inviteStateShots(tab);
+  await inviteDisabledShot(tab);
+}
+
+// What the error page says, and nothing else: it holds no data, so any other text means it is not the page expected.
+const ERROR_PATH = "/absences";
+const ERROR_PAGE_TEXTS = [
+  "Nie udało się wczytać strony",
+  "Coś poszło nie tak po stronie serwera. Spróbuj ponownie za chwilę.",
+  "Spróbuj ponownie",
+  "← Strona główna",
+];
+
+// The check before any picture of the error page, with counts only: its texts are exactly the four above, and the retry
+// link asks for the same address.
+async function checkErrorPage(tab, name) {
+  const { unknown, missing, retry } = await tab.evaluate(`(() => {
+    const allowed = ${JSON.stringify(ERROR_PAGE_TEXTS)};
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement.closest("script, style, template, noscript")) continue;
+      const text = node.nodeValue.replace(/\\s+/g, " ").trim();
+      if (text) found.push(text);
+    }
+    const retry = [...document.querySelectorAll("a")].find((link) => link.textContent.trim() === "Spróbuj ponownie");
+    return {
+      unknown: found.filter((text) => !allowed.includes(text)).length,
+      missing: allowed.filter((text) => !found.includes(text)).length,
+      retry: retry?.getAttribute("href") ?? null,
+    };
+  })()`);
+  if (unknown > 0 || missing > 0 || retry !== ERROR_PATH) {
+    throw new Error(
+      `${name}: not saved, the page is not the error page (${unknown} unknown texts, ${missing} missing, retry link ${retry === ERROR_PATH ? "right" : "wrong"})`,
+    );
+  }
+}
+
+// The error page of a signed-in planner, with every read of the database refused: a whole page at both widths, and the
+// focus of its two links in both colour modes. The app under test reads the failing stand-in (see the top of the file).
+async function errorShots(tab, planner) {
+  await signInAs(tab, planner);
+  for (const width of [DESKTOP, MOBILE]) {
+    const name = `list-error-${width}`;
+    await open(tab, ERROR_PATH, width, 1, 500);
+    await checkErrorPage(tab, name);
+    await captureWholePage(tab, name, width);
+    console.log(`${name}: 500 ${await tab.evaluate("location.pathname + location.search")}`);
+  }
+  const options = { expected: 500, check: () => checkErrorPage(tab, "list-error-focus") };
+  await focusShots(tab, "list-error", ERROR_PATH, options);
+  await forcedFocusShots(tab, "list-error", ERROR_PATH, options);
 }
 
 async function signedInShots(tab) {
@@ -839,6 +977,7 @@ async function signedInShots(tab) {
     if (sets.includes("auth")) await signedInAuthShots(tab, noRole, planner);
   }
   if (sets.includes("lists")) await listShots(tab, planner);
+  if (sets.includes("error")) await errorShots(tab, planner);
   await tab.send("Network.clearBrowserCookies");
 }
 

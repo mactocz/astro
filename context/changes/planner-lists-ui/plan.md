@@ -533,25 +533,25 @@ Bez migracji bazy i nowych zmiennych środowiskowych. Wdrożenie jak zwykle (`np
 
 #### Automated
 
-- [x] 6.1 `npm test` przechodzi z testami modułu sekcji
-- [x] 6.2 `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [x] 6.3 `npm run smoke` przechodzi z nowymi krokami na lokalnym stacku
-- [x] 6.4 Przez pośrednik każda z czterech list i jedna podstrona odpowiadają 500 z polską stroną błędu
+- [x] 6.1 `npm test` przechodzi z testami modułu sekcji — 2064995
+- [x] 6.2 `npm run lint`, `npx astro check` i `npm run build` przechodzą — 2064995
+- [x] 6.3 `npm run smoke` przechodzi z nowymi krokami na lokalnym stacku — 2064995
+- [x] 6.4 Przez pośrednik każda z czterech list i jedna podstrona odpowiadają 500 z polską stroną błędu — 2064995
 
 #### Manual
 
-- [x] 6.5 Strona błędu jest czytelna na desktopie i telefonie, a „Spróbuj ponownie” wraca na ten sam adres
-- [x] 6.6 Nawigacja mieści się w nagłówku na desktopie i telefonie i pokazuje bieżącą sekcję
+- [x] 6.5 Strona błędu jest czytelna na desktopie i telefonie, a „Spróbuj ponownie” wraca na ten sam adres — 2064995
+- [x] 6.6 Nawigacja mieści się w nagłówku na desktopie i telefonie i pokazuje bieżącą sekcję — 2064995
 
 ### Phase 7: Stany, bramka i zabezpieczenie
 
 #### Automated
 
-- [ ] 7.1 Strażnik oblewa po próbnym dopisaniu literału do listy (próba cofnięta)
-- [ ] 7.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [ ] 7.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A, i przeszła kontrola podmiany
+- [x] 7.1 Strażnik oblewa po próbnym dopisaniu literału do listy (próba cofnięta)
+- [x] 7.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
+- [x] 7.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A, i przeszła kontrola podmiany
 
 #### Manual
 
-- [ ] 7.4 Na zrzutach „po” nie ma prawdziwych danych, a w `visual-gate.md` każdy stan jest pokazany albo oznaczony N/A z powodem
-- [ ] 7.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i zgadza się z tym, czego pilnuje strażnik
+- [x] 7.4 Na zrzutach „po” nie ma prawdziwych danych, a w `visual-gate.md` każdy stan jest pokazany albo oznaczony N/A z powodem
+- [x] 7.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i zgadza się z tym, czego pilnuje strażnik
