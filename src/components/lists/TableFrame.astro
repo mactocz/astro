@@ -1,0 +1,20 @@
+---
+// The frame of the table of a list. It scrolls sideways when the table does not fit, so nothing is cut off for good.
+interface Props {
+  /** From this width the table is shown; below it the page shows its cards. */
+  from: "md" | "lg";
+}
+
+const { from } = Astro.props;
+---
+
+<div
+  class:list={[
+    "border-border bg-secondary relative hidden overflow-x-auto rounded-2xl border backdrop-blur-xl",
+    from === "lg" ? "lg:block" : "md:block",
+  ]}
+>
+  <table class="w-full text-left text-sm">
+    <slot />
+  </table>
+</div>

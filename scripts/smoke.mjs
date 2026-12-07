@@ -75,8 +75,10 @@
 // the shifts of the dictionary changed since the current version, and the locked start date of the edit page of a draft of
 // a version), that a shift on an absence approved after its schedule carries a note under it on /my-schedule and is listed
 // in a section of its own on the planner's assignment page of the current version, the record of the approval staying as it
-// was (nothing of it for a leave request that waits, a rejected leave or a superseded version), and that public
-// registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts,
+// was (nothing of it for a leave request that waits, a rejected leave or a superseded version), that the header of the
+// planner's pages under the panel links the four sections and marks the current one (the panel itself has no such links),
+// that the error page renders (a request for /500 gives the Polish page with the status 500, no-store and a retry link to
+// the same address), and that public registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts,
 // employee, shift and schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and the app under
 // test must read the same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation route reads it
 // from there. Values come from `supabase status -o env`.
@@ -2333,7 +2335,9 @@ const noCellWords = "brak tej zmiany tego dnia";
 // The elements with a tag name that do not nest (rows, cells, list items, links, paragraphs), each cut out whole.
 const elementsOf = (html, name) =>
   [...html.matchAll(new RegExp(`<${name}\\b${TAG_ATTRIBUTES}>[\\s\\S]*?</${name}>`, "g"))].map(([element]) => element);
-const textOf = (html) => html.replace(/<[^>]*>/g, "").trim();
+// Whole tags only: an attribute may hold a ">" (the class "has-[>svg]:px-3" of a button does), which must not end the tag.
+const ANY_TAG = new RegExp(`<${TAG_ATTRIBUTES}>`, "g");
+const textOf = (html) => html.replace(ANY_TAG, "").trim();
 const textsOf = (html, name) => elementsOf(html, name).map(textOf);
 // The <a> elements of a piece of HTML, each as { href, label, text }: the address, the aria-label and the text.
 const linksOf = (html) =>
@@ -11084,6 +11088,80 @@ const absenceNoteSteps = [
   ),
 ];
 
+// The links between the sections, in the header of the planner's pages under the panel (not on the panel itself, whose
+// cards are the way in). The link of the current section carries aria-current: "page" on its list, "true" on a subpage.
+// The pages of the employee have no such links: the steps above assert their exact lists of links.
+const SECTION_LINKS = [
+  ["/employees", "Pracownicy"],
+  ["/shifts", "Zmiany"],
+  ["/schedules", "Grafiki"],
+  ["/absences", "Nieobecności"],
+];
+const sectionNavsOf = (html) =>
+  elementsOf(html, "nav").map((nav) => ({
+    label: attributeOf(tagsOf(nav, "nav")[0], "aria-label"),
+    links: elementsOf(nav, "a").map((link) => [
+      attributeOf(tagsOf(link, "a")[0], "href"),
+      textOf(link),
+      attributeOf(tagsOf(link, "a")[0], "aria-current") ?? null,
+    ]),
+  }));
+const plannerSeesSections = (path, currentHref, value) => [
+  `${planner.label}: GET ${path} links the four sections`,
+  () => request(planner, path),
+  {
+    status: 200,
+    bodyCheck: (html) =>
+      sameList(sectionNavsOf(html), [
+        {
+          label: "Sekcje planisty",
+          links: SECTION_LINKS.map(([href, text]) => [href, text, href === currentHref ? value : null]),
+        },
+      ]),
+    describe: `one nav "Sekcje planisty" with the four links and aria-current="${value}" on ${currentHref} alone`,
+    excerpt: (html) => JSON.stringify(sectionNavsOf(html)),
+  },
+];
+const plannerSectionSteps = [
+  ...SECTION_LINKS.map(([href]) => plannerSeesSections(href, href, "page")),
+  ...SECTION_LINKS.map(([href]) => plannerSeesSections(`${href}/new`, href, "true")),
+  [
+    `${planner.label}: GET /planner has no links of the sections`,
+    () => request(planner, "/planner"),
+    { status: 200, bodyCheck: (html) => sectionNavsOf(html).length === 0, describe: "no nav element" },
+  ],
+];
+
+// The error page (src/pages/500.astro). A request for /500 itself renders it for the planner (default deny keeps everyone else
+// out) with the status 500, so the template is covered here: its Polish texts, no-store, and the retry link to the same address
+// with its query. The handler that shows it after a real failure is not: that needs a failing database, see
+// scripts/failing-supabase-proxy.mjs.
+const ERROR_PAGE_TITLE = "Nie udało się wczytać strony";
+const ERROR_PAGE_SENTENCE = "Coś poszło nie tak po stronie serwera. Spróbuj ponownie za chwilę.";
+const plannerSeesErrorPage = (path) => [
+  `${planner.label}: GET ${path} is the error page`,
+  () => request(planner, path),
+  {
+    status: 500,
+    contentType: "text/html",
+    cacheControl: "no-store",
+    bodyCheck: (html) =>
+      sameList(textsOf(html, "h1"), [ERROR_PAGE_TITLE]) &&
+      textsOf(html, "title")[0] === ERROR_PAGE_TITLE &&
+      textsOf(html, "p").includes(ERROR_PAGE_SENTENCE) &&
+      sameList(
+        linksOf(html).map(({ href, text }) => [href, text]),
+        [
+          [path, "Spróbuj ponownie"],
+          ["/", "← Strona główna"],
+        ],
+      ),
+    describe: `the title and h1 "${ERROR_PAGE_TITLE}", the sentence, a retry link to ${path} and the link to the start page`,
+    excerpt: (html) => JSON.stringify({ h1: textsOf(html, "h1"), links: linksOf(html) }),
+  },
+];
+const plannerErrorPageSteps = [plannerSeesErrorPage("/500"), plannerSeesErrorPage("/500?x=1")];
+
 const steps = [
   // The start page is public. It is the app's own page, in Polish, with the way to sign in.
   visitChecked(
@@ -11398,6 +11476,8 @@ const steps = [
   visit(planner, "/planner", 200, "Grafiki"),
   visit(planner, "/planner", 200, 'href="/schedules"'),
   visit(planner, "/planner/", 200),
+  ...plannerSectionSteps,
+  ...plannerErrorPageSteps,
   [
     `${planner.label}: POST /api/employees creates an employee`,
     async () => {

@@ -1,17 +1,24 @@
 ---
 // The one header of the app: the start page and every page of PlannerLayout. It reads the session of the request.
+import { PLANNER_SECTIONS, plannerSectionOf } from "@/lib/services/planner-sections";
+
 interface Props {
-  /** The way back to the planner's panel, for the pages under it. */
+  /** The way back to the planner's panel, for the pages under it; a planner also gets the links of the sections. */
   showBackLink?: boolean;
 }
 
 const { showBackLink = false } = Astro.props;
-const { user } = Astro.locals;
+const { user, role } = Astro.locals;
+const showSections = showBackLink && role === "planner";
+const currentSection = plannerSectionOf(Astro.url.pathname);
 
 // A link or the sign-out button. The ring takes the full `--ring`; `outline-hidden` keeps an outline for the high
 // contrast mode of a system, which drops the shadow a ring is drawn with.
 const linkClass =
   "rounded-sm text-link transition-colors hover:text-link-hover hover:underline focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring";
+// The current section differs by more than its colour: bold, underlined and on a surface of its own.
+const sectionClass =
+  "px-1.5 py-1 aria-[current]:bg-secondary aria-[current]:font-semibold aria-[current]:text-foreground aria-[current]:underline aria-[current]:underline-offset-4";
 ---
 
 <header class="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-2 text-sm">
@@ -19,6 +26,19 @@ const linkClass =
     <a href="/planner" class:list={["py-1", linkClass]}>
       ← Panel planisty
     </a>
+  )}
+  {showSections && (
+    <nav aria-label="Sekcje planisty" class="mr-auto flex flex-wrap items-center gap-1">
+      {PLANNER_SECTIONS.map(({ href, name }) => (
+        <a
+          href={href}
+          aria-current={currentSection?.href === href ? currentSection.current : undefined}
+          class:list={[linkClass, sectionClass]}
+        >
+          {name}
+        </a>
+      ))}
+    </nav>
   )}
   {user ? (
     <div class="ml-auto flex min-w-0 items-center gap-3">

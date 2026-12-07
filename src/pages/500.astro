@@ -1,0 +1,29 @@
+---
+// What a server error shows: a page of the app instead of an empty answer. Astro renders it for the request that failed,
+// through the middleware, or without it when the middleware itself threw, so it reads nothing from `Astro.locals`. It
+// shows nothing of the error either (Astro hands it over as the prop `error`).
+import AuthCard from "@/components/auth/AuthCard.astro";
+import { buttonVariants } from "@/components/ui/button";
+import Layout from "@/layouts/Layout.astro";
+import { cn } from "@/lib/utils";
+
+const title = "Nie udało się wczytać strony";
+// The address of the request that failed, so that the link asks for the same page with the same parameters. Exactly one
+// slash leads it, whatever came first, so that it can never read as the address of another host.
+const retryHref = `/${Astro.url.pathname.replace(/^\/+/, "")}${Astro.url.search}`;
+// A link asks with GET: after the failure of a POST there is only the way to the start page, which the card offers.
+const canRetry = Astro.request.method === "GET";
+// The page stands in for any other, also for one that must not be cached.
+Astro.response.headers.set("Cache-Control", "no-store");
+---
+
+<Layout title={title}>
+  <AuthCard title={title}>
+    <p class="text-muted-foreground text-center">Coś poszło nie tak po stronie serwera. Spróbuj ponownie za chwilę.</p>
+    {canRetry && (
+      <a href={retryHref} class:list={[cn(buttonVariants(), "mt-6 w-full rounded-lg")]}>
+        Spróbuj ponownie
+      </a>
+    )}
+  </AuthCard>
+</Layout>

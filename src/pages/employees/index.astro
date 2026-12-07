@@ -1,6 +1,24 @@
 ---
 import PlannerLayout from "@/layouts/PlannerLayout.astro";
 import InviteButton from "@/components/employees/InviteButton";
+import EmptyState from "@/components/lists/EmptyState.astro";
+import ListHeader from "@/components/lists/ListHeader.astro";
+import TableFrame from "@/components/lists/TableFrame.astro";
+import {
+  actionCellClass,
+  cardActionClass,
+  cardClass,
+  cardLineClass,
+  cardTitleClass,
+  cellClass,
+  headCellClass,
+  keyCellClass,
+  rowLinkClass,
+  tableBodyClass,
+  tableHeadClass,
+  typedAddressClass,
+  typedTextClass,
+} from "@/components/lists/classes";
 import { listEmployees } from "@/lib/employees";
 import { formatFteLabel } from "@/lib/services/employee";
 import { formatInviteLabel, inviteStatus } from "@/lib/services/invitation";
@@ -24,90 +42,80 @@ const isActive = (employee: Employee) => inviteStatus(employee, now).kind === "a
 Astro.response.headers.set("Cache-Control", "no-store");
 ---
 
-<PlannerLayout title="Pracownicy">
-  <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-    <h1 class="bg-gradient-to-r from-blue-200 to-purple-200 bg-clip-text text-3xl font-bold text-transparent">
-      Pracownicy ({employees.length})
-    </h1>
-    <a
-      href="/employees/new"
-      class="rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-500"
-    >
-      Dodaj pracownika
-    </a>
-  </div>
+<PlannerLayout title="Pracownicy" wide>
+  <ListHeader title="Pracownicy" count={employees.length} actionHref="/employees/new" actionLabel="Dodaj pracownika" />
 
   {employees.length === 0 ? (
-    <p class="rounded-2xl border border-white/10 bg-white/10 p-8 text-center text-blue-100/80 backdrop-blur-xl">
-      Nie dodano jeszcze żadnego pracownika.
-    </p>
+    <EmptyState>Nie dodano jeszcze żadnego pracownika.</EmptyState>
   ) : (
     <>
-      <div class="hidden overflow-hidden rounded-2xl border border-white/10 bg-white/10 backdrop-blur-xl md:block">
-        <table class="w-full text-left text-sm">
-          <thead class="border-b border-white/10 text-blue-100/60">
-            <tr>
-              <th scope="col" class="px-4 py-3 font-medium">
-                Nazwisko i imię
-              </th>
-              <th scope="col" class="px-4 py-3 font-medium">
-                E-mail
-              </th>
-              <th scope="col" class="px-4 py-3 font-medium">
-                Etat
-              </th>
-              <th scope="col" class="px-4 py-3 font-medium">
-                Konto
-              </th>
-              <th scope="col" class="px-4 py-3">
-                <span class="sr-only">Akcje</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-white/10">
-            {employees.map((employee) => (
-              <tr data-employee-id={employee.id}>
-                <td class="px-4 py-3 font-semibold text-white">
+      <TableFrame from="md">
+        <thead class:list={tableHeadClass}>
+          <tr>
+            <th scope="col" class:list={headCellClass}>
+              Nazwisko i imię
+            </th>
+            <th scope="col" class:list={headCellClass}>
+              E-mail
+            </th>
+            <th scope="col" class:list={headCellClass}>
+              Etat
+            </th>
+            <th scope="col" class:list={headCellClass}>
+              Konto
+            </th>
+            <th scope="col" class:list={headCellClass}>
+              <span class="sr-only">Akcje</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody class:list={tableBodyClass}>
+          {employees.map((employee) => (
+            <tr data-employee-id={employee.id}>
+              <td class:list={keyCellClass}>
+                <span class:list={typedTextClass}>
                   {employee.lastName} {employee.firstName}
-                </td>
-                <td class="px-4 py-3 break-all text-blue-100/80">{employee.email ?? "—"}</td>
-                <td class="px-4 py-3 whitespace-nowrap text-blue-100/80">{formatFteLabel(employee.fte)}</td>
-                <td class="px-4 py-3 text-blue-100/80">
-                  <p class="mb-2">{accountLabel(employee)}</p>
-                  <InviteButton
-                    employeeId={employee.id}
-                    hasEmail={employee.email !== null}
-                    hasAccount={employee.userId !== null}
-                    isActive={isActive(employee)}
-                    email={employee.email}
-                    client:load
-                  />
-                </td>
-                <td class="px-4 py-3 text-right">
-                  <a
-                    href={`/employees/${employee.id}`}
-                    aria-label={`Edytuj: ${employee.lastName} ${employee.firstName}`}
-                    class="text-purple-300 transition-colors hover:text-purple-100 hover:underline"
-                  >
-                    Edytuj
-                  </a>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                </span>
+              </td>
+              <td class:list={cellClass}>
+                <span class:list={typedAddressClass}>{employee.email ?? "—"}</span>
+              </td>
+              <td class:list={[cellClass, "whitespace-nowrap"]}>{formatFteLabel(employee.fte)}</td>
+              <td class:list={cellClass}>
+                <p class="mb-2">{accountLabel(employee)}</p>
+                <InviteButton
+                  employeeId={employee.id}
+                  hasEmail={employee.email !== null}
+                  hasAccount={employee.userId !== null}
+                  isActive={isActive(employee)}
+                  email={employee.email}
+                  client:load
+                />
+              </td>
+              <td class:list={actionCellClass}>
+                <a
+                  href={`/employees/${employee.id}`}
+                  aria-label={`Edytuj: ${employee.lastName} ${employee.firstName}`}
+                  class:list={rowLinkClass}
+                >
+                  Edytuj
+                </a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </TableFrame>
 
+      {/* The address comes before the account, so that it is read before the button that sends a mail to it. */}
       <ul class="space-y-3 md:hidden">
         {employees.map((employee) => (
-          <li
-            data-employee-id={employee.id}
-            class="rounded-2xl border border-white/10 bg-white/10 p-4 backdrop-blur-xl"
-          >
-            <p class="font-semibold text-white">
+          <li data-employee-id={employee.id} class:list={cardClass}>
+            <p class:list={[cardTitleClass, "wrap-anywhere"]}>
               {employee.lastName} {employee.firstName}
             </p>
-            <div class="mt-2 text-sm text-blue-100/80">
+            <p class:list={[cardLineClass, "wrap-anywhere"]}>{employee.email ?? "—"}</p>
+            <p class:list={cardLineClass}>{formatFteLabel(employee.fte)}</p>
+            <div class="mt-3 text-sm text-muted-foreground">
               <p class="mb-2">{accountLabel(employee)}</p>
               <InviteButton
                 employeeId={employee.id}
@@ -118,12 +126,10 @@ Astro.response.headers.set("Cache-Control", "no-store");
                 client:load
               />
             </div>
-            <p class="mt-3 text-sm break-all text-blue-100/80">{employee.email ?? "—"}</p>
-            <p class="mt-1 text-sm text-blue-100/80">{formatFteLabel(employee.fte)}</p>
             <a
               href={`/employees/${employee.id}`}
               aria-label={`Edytuj: ${employee.lastName} ${employee.firstName}`}
-              class="mt-3 inline-block py-1 text-sm text-purple-300 transition-colors hover:text-purple-100 hover:underline"
+              class:list={cardActionClass}
             >
               Edytuj
             </a>

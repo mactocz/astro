@@ -2,7 +2,6 @@ import { useId } from "react";
 import { CircleAlert } from "lucide-react";
 import { useInviteEmployee } from "@/components/hooks/useInviteEmployee";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 interface Props {
   employeeId: string;
@@ -29,6 +28,8 @@ export default function InviteButton({ employeeId, hasEmail, hasAccount, isActiv
   const { pending, invited, message, error, invite } = useInviteEmployee({ employeeId, email, hasAccount });
   const hintId = useId();
   const idleLabel = idleLabelOf(invited, isActive);
+  // The first invitation is the main action; sending again and a password reset are quieter.
+  const quiet = invited || isActive;
 
   return (
     <div className="flex flex-col items-start gap-1">
@@ -38,32 +39,28 @@ export default function InviteButton({ employeeId, hasEmail, hasAccount, isActiv
       <Button
         type="button"
         size="sm"
+        variant={quiet ? "secondary" : "default"}
         disabled={!hasEmail}
         aria-disabled={pending ? true : undefined}
         aria-describedby={hasEmail ? undefined : hintId}
         onClick={() => {
           void invite();
         }}
-        className={cn(
-          "rounded-lg px-3 font-medium text-white transition-colors aria-disabled:pointer-events-none aria-disabled:opacity-50",
-          invited || isActive
-            ? "border border-white/20 bg-white/10 hover:bg-white/20"
-            : "bg-purple-600 hover:bg-purple-500",
-        )}
+        className="rounded-lg aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
         {pending ? "Wysyłanie..." : idleLabel}
       </Button>
       {hasEmail ? null : (
-        <p id={hintId} className="text-xs text-blue-100/50">
+        <p id={hintId} className="text-muted-foreground text-xs">
           {NO_EMAIL_HINT}
         </p>
       )}
       {/* Always rendered, so a screen reader is already watching it when the text arrives. */}
-      <p role="status" className="text-xs break-all text-green-300">
+      <p role="status" className="text-success text-xs wrap-anywhere">
         {message}
       </p>
       {error ? (
-        <p role="alert" className="flex items-start gap-1 text-xs text-red-300">
+        <p role="alert" className="text-destructive flex items-start gap-1 text-xs">
           <CircleAlert className="mt-0.5 size-3 shrink-0" />
           {error}
         </p>

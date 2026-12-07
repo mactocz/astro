@@ -15,6 +15,9 @@ interface Props {
 const notice = Astro.props.approved ? APPROVED_NOTICE : DRAFT_NOTICE;
 ---
 
-<div role="note" class="mb-6 rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm text-amber-100/90">
+<div
+  role="note"
+  class="border-warning/20 bg-warning/10 text-warning-foreground mb-6 rounded-xl border px-4 py-3 text-sm"
+>
   {notice}
 </div>

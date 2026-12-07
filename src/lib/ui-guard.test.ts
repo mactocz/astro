@@ -10,10 +10,21 @@ import setPasswordForm from "@/components/auth/SetPasswordForm.tsx?raw";
 import signInForm from "@/components/auth/SignInForm.tsx?raw";
 import submitButton from "@/components/auth/SubmitButton.tsx?raw";
 import employeeForm from "@/components/employees/EmployeeForm.tsx?raw";
+import inviteButton from "@/components/employees/InviteButton.tsx?raw";
+import listClasses from "@/components/lists/classes.ts?raw";
+import emptyState from "@/components/lists/EmptyState.astro?raw";
+import listHeader from "@/components/lists/ListHeader.astro?raw";
+import tableFrame from "@/components/lists/TableFrame.astro?raw";
+import scheduleNotice from "@/components/schedules/ScheduleNotice.astro?raw";
 import welcome from "@/components/Welcome.astro?raw";
+import errorPage from "@/pages/500.astro?raw";
+import absenceListPage from "@/pages/absences/index.astro?raw";
 import setPasswordPage from "@/pages/auth/set-password.astro?raw";
 import signInPage from "@/pages/auth/signin.astro?raw";
+import employeeListPage from "@/pages/employees/index.astro?raw";
 import startPage from "@/pages/index.astro?raw";
+import scheduleListPage from "@/pages/schedules/index.astro?raw";
+import shiftListPage from "@/pages/shifts/index.astro?raw";
 
 // A colour or a size written into a view instead of read from the design tokens of `src/styles/global.css`: a hex value or
 // a colour function, a class of the Tailwind palette, or an arbitrary value or property. A colour name written into
@@ -56,6 +67,17 @@ const TOKEN_VIEWS: [file: string, source: string][] = [
   ["components/absences/AbsenceForm.tsx", absenceForm],
   ["components/absences/OwnAbsenceForm.tsx", ownAbsenceForm],
   ["components/employees/EmployeeForm.tsx", employeeForm],
+  ["components/lists/classes.ts", listClasses],
+  ["components/lists/EmptyState.astro", emptyState],
+  ["components/lists/ListHeader.astro", listHeader],
+  ["components/lists/TableFrame.astro", tableFrame],
+  ["components/schedules/ScheduleNotice.astro", scheduleNotice],
+  ["pages/schedules/index.astro", scheduleListPage],
+  ["pages/shifts/index.astro", shiftListPage],
+  ["components/employees/InviteButton.tsx", inviteButton],
+  ["pages/employees/index.astro", employeeListPage],
+  ["pages/absences/index.astro", absenceListPage],
+  ["pages/500.astro", errorPage],
 ];
 
 /** The lines that hold a literal, each with its number, so that a failure says where to look. */
