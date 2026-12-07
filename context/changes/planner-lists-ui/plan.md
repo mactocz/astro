@@ -547,11 +547,11 @@ Bez migracji bazy i nowych zmiennych środowiskowych. Wdrożenie jak zwykle (`np
 
 #### Automated
 
-- [x] 7.1 Strażnik oblewa po próbnym dopisaniu literału do listy (próba cofnięta)
-- [x] 7.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą
-- [x] 7.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A, i przeszła kontrola podmiany
+- [x] 7.1 Strażnik oblewa po próbnym dopisaniu literału do listy (próba cofnięta) — b0a4613
+- [x] 7.2 `npm run lint`, `npx astro check`, `npm test` i `npm run build` przechodzą — b0a4613
+- [x] 7.3 W `screenshots/after/` są zrzuty wszystkich stanów, które nie są N/A, i przeszła kontrola podmiany — b0a4613
 
 #### Manual
 
-- [x] 7.4 Na zrzutach „po” nie ma prawdziwych danych, a w `visual-gate.md` każdy stan jest pokazany albo oznaczony N/A z powodem
-- [x] 7.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i zgadza się z tym, czego pilnuje strażnik
+- [x] 7.4 Na zrzutach „po” nie ma prawdziwych danych, a w `visual-gate.md` każdy stan jest pokazany albo oznaczony N/A z powodem — b0a4613
+- [x] 7.5 Reguła w `CLAUDE.md` stoi poza blokiem 10x-cli i zgadza się z tym, czego pilnuje strażnik — b0a4613
