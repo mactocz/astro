@@ -77,7 +77,8 @@
 // in a section of its own on the planner's assignment page of the current version, the record of the approval staying as it
 // was (nothing of it for a leave request that waits, a rejected leave or a superseded version), that the header of the
 // planner's pages under the panel links the four sections and marks the current one (the panel itself has no such links),
-// and that public registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts,
+// that the error page renders (a request for /500 gives the Polish page with the status 500, no-store and a retry link to
+// the same address), and that public registration stays closed. Zero dependencies on purpose. It creates real accounts and removes its own accounts,
 // employee, shift and schedule rows with the service-role key, so it only runs against a LOCAL Supabase, and the app under
 // test must read the same stack (.env / .dev.vars), including SUPABASE_SERVICE_ROLE_KEY: the invitation route reads it
 // from there. Values come from `supabase status -o env`.
@@ -11131,6 +11132,36 @@ const plannerSectionSteps = [
   ],
 ];
 
+// The error page (src/pages/500.astro). A request for /500 itself renders it for the planner (default deny keeps everyone else
+// out) with the status 500, so the template is covered here: its Polish texts, no-store, and the retry link to the same address
+// with its query. The handler that shows it after a real failure is not: that needs a failing database, see
+// scripts/failing-supabase-proxy.mjs.
+const ERROR_PAGE_TITLE = "Nie udało się wczytać strony";
+const ERROR_PAGE_SENTENCE = "Coś poszło nie tak po stronie serwera. Spróbuj ponownie za chwilę.";
+const plannerSeesErrorPage = (path) => [
+  `${planner.label}: GET ${path} is the error page`,
+  () => request(planner, path),
+  {
+    status: 500,
+    contentType: "text/html",
+    cacheControl: "no-store",
+    bodyCheck: (html) =>
+      sameList(textsOf(html, "h1"), [ERROR_PAGE_TITLE]) &&
+      textsOf(html, "title")[0] === ERROR_PAGE_TITLE &&
+      textsOf(html, "p").includes(ERROR_PAGE_SENTENCE) &&
+      sameList(
+        linksOf(html).map(({ href, text }) => [href, text]),
+        [
+          [path, "Spróbuj ponownie"],
+          ["/", "← Strona główna"],
+        ],
+      ),
+    describe: `the title and h1 "${ERROR_PAGE_TITLE}", the sentence, a retry link to ${path} and the link to the start page`,
+    excerpt: (html) => JSON.stringify({ h1: textsOf(html, "h1"), links: linksOf(html) }),
+  },
+];
+const plannerErrorPageSteps = [plannerSeesErrorPage("/500"), plannerSeesErrorPage("/500?x=1")];
+
 const steps = [
   // The start page is public. It is the app's own page, in Polish, with the way to sign in.
   visitChecked(
@@ -11446,6 +11477,7 @@ const steps = [
   visit(planner, "/planner", 200, 'href="/schedules"'),
   visit(planner, "/planner/", 200),
   ...plannerSectionSteps,
+  ...plannerErrorPageSteps,
   [
     `${planner.label}: POST /api/employees creates an employee`,
     async () => {

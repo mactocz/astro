@@ -2,7 +2,6 @@ import { useId } from "react";
 import { CircleAlert } from "lucide-react";
 import { useInviteEmployee } from "@/components/hooks/useInviteEmployee";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 interface Props {
   employeeId: string;
@@ -40,18 +39,14 @@ export default function InviteButton({ employeeId, hasEmail, hasAccount, isActiv
       <Button
         type="button"
         size="sm"
-        variant={quiet ? "outline" : "default"}
+        variant={quiet ? "secondary" : "default"}
         disabled={!hasEmail}
         aria-disabled={pending ? true : undefined}
         aria-describedby={hasEmail ? undefined : hintId}
         onClick={() => {
           void invite();
         }}
-        // The outline variant sets no text colour of its own, so it would take the muted one of the cell around it.
-        className={cn(
-          "rounded-lg aria-disabled:pointer-events-none aria-disabled:opacity-50",
-          quiet && "text-foreground",
-        )}
+        className="rounded-lg aria-disabled:pointer-events-none aria-disabled:opacity-50"
       >
         {pending ? "Wysyłanie..." : idleLabel}
       </Button>

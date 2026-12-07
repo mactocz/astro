@@ -5,8 +5,11 @@ import EmptyState from "@/components/lists/EmptyState.astro";
 import ListHeader from "@/components/lists/ListHeader.astro";
 import TableFrame from "@/components/lists/TableFrame.astro";
 import {
+  actionCellClass,
+  cardActionClass,
   cardClass,
   cardLineClass,
+  cardTitleClass,
   cellClass,
   headCellClass,
   keyCellClass,
@@ -77,54 +80,54 @@ Astro.response.headers.set("Cache-Control", "no-store");
   ) : (
     <>
       <TableFrame from="lg">
-        <thead class={tableHeadClass}>
+        <thead class:list={tableHeadClass}>
           <tr>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Okres
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Etykieta
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Wersja
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Pracownicy
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Suma obsady
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Utworzono
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Status
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               <span class="sr-only">Akcje</span>
             </th>
           </tr>
         </thead>
-        <tbody class={tableBodyClass}>
+        <tbody class:list={tableBodyClass}>
           {rows.map((row) => (
             <tr>
               <td class:list={[keyCellClass, "whitespace-nowrap"]}>{row.period}</td>
-              <td class={cellClass}>
-                <span class={typedTextClass}>{row.label ?? "—"}</span>
+              <td class:list={cellClass}>
+                <span class:list={typedTextClass}>{row.label ?? "—"}</span>
               </td>
               <td class:list={[cellClass, "whitespace-nowrap"]}>{row.version}</td>
               <td class:list={[cellClass, "whitespace-nowrap"]}>{row.employeeCount}</td>
               <td class:list={[cellClass, "whitespace-nowrap"]}>{row.totalRequired}</td>
               <td class:list={[cellClass, "whitespace-nowrap"]}>{row.created}</td>
               <td class:list={[cellClass, "whitespace-nowrap"]}>{row.status}</td>
-              <td class="px-4 py-3 text-right whitespace-nowrap">
+              <td class:list={actionCellClass}>
                 {row.approved ? (
-                  <a href={`/schedules/${row.id}/assign`} aria-label={row.viewLabel} class={rowLinkClass}>
+                  <a href={`/schedules/${row.id}/assign`} aria-label={row.viewLabel} class:list={rowLinkClass}>
                     Podgląd
                   </a>
                 ) : (
                   <>
-                    <a href={`/schedules/${row.id}`} aria-label={row.editLabel} class={rowLinkClass}>
+                    <a href={`/schedules/${row.id}`} aria-label={row.editLabel} class:list={rowLinkClass}>
                       Edytuj
                     </a>
                     <a
@@ -144,29 +147,21 @@ Astro.response.headers.set("Cache-Control", "no-store");
 
       <ul class="space-y-3 lg:hidden">
         {rows.map((row) => (
-          <li class={cardClass}>
-            <p class="font-semibold text-foreground">{row.period}</p>
+          <li class:list={cardClass}>
+            <p class:list={cardTitleClass}>{row.period}</p>
             {row.label && <p class:list={[cardLineClass, "wrap-anywhere"]}>{row.label}</p>}
-            <p class={cardLineClass}>Wersja: {row.version}</p>
-            <p class={cardLineClass}>Pracownicy: {row.employeeCount}</p>
-            <p class={cardLineClass}>Suma obsady: {row.totalRequired}</p>
-            <p class={cardLineClass}>Utworzono: {row.created}</p>
-            <p class={cardLineClass}>Status: {row.status}</p>
+            <p class:list={cardLineClass}>Wersja: {row.version}</p>
+            <p class:list={cardLineClass}>Pracownicy: {row.employeeCount}</p>
+            <p class:list={cardLineClass}>Suma obsady: {row.totalRequired}</p>
+            <p class:list={cardLineClass}>Utworzono: {row.created}</p>
+            <p class:list={cardLineClass}>Status: {row.status}</p>
             {row.approved ? (
-              <a
-                href={`/schedules/${row.id}/assign`}
-                aria-label={row.viewLabel}
-                class:list={["mt-3 inline-block py-1 text-sm", rowLinkClass]}
-              >
+              <a href={`/schedules/${row.id}/assign`} aria-label={row.viewLabel} class:list={cardActionClass}>
                 Podgląd
               </a>
             ) : (
               <>
-                <a
-                  href={`/schedules/${row.id}`}
-                  aria-label={row.editLabel}
-                  class:list={["mt-3 inline-block py-1 text-sm", rowLinkClass]}
-                >
+                <a href={`/schedules/${row.id}`} aria-label={row.editLabel} class:list={cardActionClass}>
                   Edytuj
                 </a>
                 <a

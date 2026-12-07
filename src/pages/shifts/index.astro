@@ -4,8 +4,11 @@ import EmptyState from "@/components/lists/EmptyState.astro";
 import ListHeader from "@/components/lists/ListHeader.astro";
 import TableFrame from "@/components/lists/TableFrame.astro";
 import {
+  actionCellClass,
+  cardActionClass,
   cardClass,
   cardLineClass,
+  cardTitleClass,
   cellClass,
   headCellClass,
   keyCellClass,
@@ -35,35 +38,35 @@ const shifts = await listShifts(supabase);
   ) : (
     <>
       <TableFrame from="md">
-        <thead class={tableHeadClass}>
+        <thead class:list={tableHeadClass}>
           <tr>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Nazwa
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Godziny
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Czas trwania
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               <span class="sr-only">Akcje</span>
             </th>
           </tr>
         </thead>
-        <tbody class={tableBodyClass}>
+        <tbody class:list={tableBodyClass}>
           {shifts.map((shift) => (
             <tr>
-              <td class={keyCellClass}>
-                <span class={typedTextClass}>{shift.name}</span>
+              <td class:list={keyCellClass}>
+                <span class:list={typedTextClass}>{shift.name}</span>
               </td>
               <td class:list={[cellClass, "whitespace-nowrap"]}>
                 {formatShiftTimes(shift)}
                 {endsNextDay(shift) && <span class="ml-1 text-xs text-muted-foreground">następnego dnia</span>}
               </td>
               <td class:list={[cellClass, "whitespace-nowrap"]}>{formatDuration(shiftDurationMinutes(shift))}</td>
-              <td class="px-4 py-3 text-right whitespace-nowrap">
-                <a href={`/shifts/${shift.id}`} aria-label={`Edytuj: ${shift.name}`} class={rowLinkClass}>
+              <td class:list={actionCellClass}>
+                <a href={`/shifts/${shift.id}`} aria-label={`Edytuj: ${shift.name}`} class:list={rowLinkClass}>
                   Edytuj
                 </a>
               </td>
@@ -74,18 +77,14 @@ const shifts = await listShifts(supabase);
 
       <ul class="space-y-3 md:hidden">
         {shifts.map((shift) => (
-          <li class={cardClass}>
-            <p class="font-semibold wrap-anywhere text-foreground">{shift.name}</p>
-            <p class={cardLineClass}>
+          <li class:list={cardClass}>
+            <p class:list={[cardTitleClass, "wrap-anywhere"]}>{shift.name}</p>
+            <p class:list={cardLineClass}>
               {formatShiftTimes(shift)}
               {endsNextDay(shift) && <span class="ml-1 text-xs text-muted-foreground">następnego dnia</span>}
             </p>
-            <p class={cardLineClass}>Czas trwania: {formatDuration(shiftDurationMinutes(shift))}</p>
-            <a
-              href={`/shifts/${shift.id}`}
-              aria-label={`Edytuj: ${shift.name}`}
-              class:list={["mt-3 inline-block py-1 text-sm", rowLinkClass]}
-            >
+            <p class:list={cardLineClass}>Czas trwania: {formatDuration(shiftDurationMinutes(shift))}</p>
+            <a href={`/shifts/${shift.id}`} aria-label={`Edytuj: ${shift.name}`} class:list={cardActionClass}>
               Edytuj
             </a>
           </li>

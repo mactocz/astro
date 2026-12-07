@@ -68,9 +68,18 @@ const server = createServer((incoming, outgoing) => {
     },
   );
   upstream.on("error", () => {
+    // Once the headers are out, only closing the connection can still say that something broke.
+    if (outgoing.headersSent) {
+      outgoing.destroy();
+      return;
+    }
     outgoing.writeHead(502);
     outgoing.end();
     answered(502);
+  });
+  // A client that goes away before the answer is whole takes the request to the target with it.
+  outgoing.on("close", () => {
+    if (!outgoing.writableFinished) upstream.destroy();
   });
   incoming.pipe(upstream);
 });

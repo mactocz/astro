@@ -1,7 +1,7 @@
 ---
 change_id: planner-lists-ui
 title: Planner lists ui
-status: implemented
+status: impl_reviewed
 created: 2026-12-04
 updated: 2026-12-07
 archived_at: null
@@ -29,7 +29,12 @@ Zmiana wizualna prowadzona przez `/10x-ui`: audyt i poprawa list planisty.
   pracowników i nieobecności; fazy 4 i 5 zachowują `wide`. Podstrony i formularze zostają wąskie.
 - **Otwarta obserwacja** (po fazie 4, bez decyzji autora): komunikat błędu pod przyciskiem zaproszenia poszerza kolumnę
   „Konto” i przesuwa pozostałe kolumny, tak jak przed zmianą. Możliwa poprawka: ograniczyć szerokość komunikatu. Do
-  rozważenia przy stanach w fazie 7.
+  rozważenia przy stanach w fazie 7. Po fazie 7 nadal otwarta (opisana w `visual-gate.md`, „Czego bramka nie obejmuje”).
+- **Dodatki poza planem** (przegląd `reviews/impl-review.md`, F10, zaakceptowane): pomocnik `textOf` smoke testu tnie
+  całe znaczniki (`ANY_TAG`), bo klasy `buttonVariants` zawierają `>` (faza 5); zdanie o `500.astro` i linkach sekcji w
+  „Rendering mode” w `CLAUDE.md`; zrzuty `list-nav-subpage-390`, `list-nav-forced-390`,
+  `list-employees-invite-disabled-1280`, `list-absences-requests-empty-1280`; zestaw `error` skryptu zrzutów odmawia
+  pracy bez zmiennych Supabase. Poprawki z przeglądu (F1–F9) opisane w raporcie przeglądu.
 
 ### Pytanie badawcze
 

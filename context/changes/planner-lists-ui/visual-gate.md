@@ -28,8 +28,10 @@ przystanku.
 
 Default: cztery listy na wspólnych elementach (`ListHeader`, `EmptyState`, `TableFrame`, klasy z `classes.ts`). Tabela jest
 widoczna od `md` (grafiki od `lg`), poniżej są karty; ramka tabeli przewija się w bok zamiast ucinać akcje, a długie
-teksty łamią się w komórce. Błąd: strona z tytułem „Nie udało się wczytać strony”, zdaniem o błędzie po stronie serwera
-i dwoma linkami, bez treści błędu.
+teksty łamią się w komórce. Przyciski zaproszenia w stanach cichych („Resetuj hasło”, „Wyślij ponownie”) są w wariancie
+`secondary`: jasnoszara powierzchnia, odróżniona od fioletowego „Zaproś”. Błąd: strona z tytułem „Nie udało się wczytać
+strony”, zdaniem o błędzie po stronie serwera i dwoma linkami, bez treści błędu; „Spróbuj ponownie” jest tylko po
+żądaniu GET.
 
 Poza macierzą:
 
@@ -38,7 +40,8 @@ Poza macierzą:
   na zrzutach całych stron.
 - Pomiar akcji w ramce: skrypt wypisuje (`measure ...`) szerokość ramki i tabeli, liczbę linków akcji poza ramką i
   przewijanie strony w bok, dla wartości zwykłych i najdłuższych dozwolonych, przy 390, 768, 1024 i 1280 px. W przebiegu
-  fazy 7: zero linków akcji poza ramką przy 768, 1024 i 1280 px na czterech listach, także z najdłuższymi wartościami, i
+  fazy 7: zero linków akcji poza ramką przy 768, 1024 i 1280 px na czterech listach, także z najdłuższymi wartościami (nazwisko i imię po 100 znaków, e-mail 254 znaki, nazwa zmiany 50,
+  etykieta 60), i
   szerokość strony równa szerokości okna przy każdej z czterech szerokości. Tabeli nie ma przy 390 px, a na `/schedules`
   także przy 768 px (od 1024 px tabela, niżej karty).
 

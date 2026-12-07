@@ -5,8 +5,11 @@ import EmptyState from "@/components/lists/EmptyState.astro";
 import ListHeader from "@/components/lists/ListHeader.astro";
 import TableFrame from "@/components/lists/TableFrame.astro";
 import {
+  actionCellClass,
+  cardActionClass,
   cardClass,
   cardLineClass,
+  cardTitleClass,
   cellClass,
   headCellClass,
   keyCellClass,
@@ -47,38 +50,38 @@ Astro.response.headers.set("Cache-Control", "no-store");
   ) : (
     <>
       <TableFrame from="md">
-        <thead class={tableHeadClass}>
+        <thead class:list={tableHeadClass}>
           <tr>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Nazwisko i imię
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               E-mail
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Etat
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Konto
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               <span class="sr-only">Akcje</span>
             </th>
           </tr>
         </thead>
-        <tbody class={tableBodyClass}>
+        <tbody class:list={tableBodyClass}>
           {employees.map((employee) => (
             <tr data-employee-id={employee.id}>
-              <td class={keyCellClass}>
-                <span class={typedTextClass}>
+              <td class:list={keyCellClass}>
+                <span class:list={typedTextClass}>
                   {employee.lastName} {employee.firstName}
                 </span>
               </td>
-              <td class={cellClass}>
-                <span class={typedAddressClass}>{employee.email ?? "—"}</span>
+              <td class:list={cellClass}>
+                <span class:list={typedAddressClass}>{employee.email ?? "—"}</span>
               </td>
               <td class:list={[cellClass, "whitespace-nowrap"]}>{formatFteLabel(employee.fte)}</td>
-              <td class={cellClass}>
+              <td class:list={cellClass}>
                 <p class="mb-2">{accountLabel(employee)}</p>
                 <InviteButton
                   employeeId={employee.id}
@@ -89,11 +92,11 @@ Astro.response.headers.set("Cache-Control", "no-store");
                   client:load
                 />
               </td>
-              <td class="px-4 py-3 text-right whitespace-nowrap">
+              <td class:list={actionCellClass}>
                 <a
                   href={`/employees/${employee.id}`}
                   aria-label={`Edytuj: ${employee.lastName} ${employee.firstName}`}
-                  class={rowLinkClass}
+                  class:list={rowLinkClass}
                 >
                   Edytuj
                 </a>
@@ -106,12 +109,12 @@ Astro.response.headers.set("Cache-Control", "no-store");
       {/* The address comes before the account, so that it is read before the button that sends a mail to it. */}
       <ul class="space-y-3 md:hidden">
         {employees.map((employee) => (
-          <li data-employee-id={employee.id} class={cardClass}>
-            <p class="font-semibold wrap-anywhere text-foreground">
+          <li data-employee-id={employee.id} class:list={cardClass}>
+            <p class:list={[cardTitleClass, "wrap-anywhere"]}>
               {employee.lastName} {employee.firstName}
             </p>
             <p class:list={[cardLineClass, "wrap-anywhere"]}>{employee.email ?? "—"}</p>
-            <p class={cardLineClass}>{formatFteLabel(employee.fte)}</p>
+            <p class:list={cardLineClass}>{formatFteLabel(employee.fte)}</p>
             <div class="mt-3 text-sm text-muted-foreground">
               <p class="mb-2">{accountLabel(employee)}</p>
               <InviteButton
@@ -126,7 +129,7 @@ Astro.response.headers.set("Cache-Control", "no-store");
             <a
               href={`/employees/${employee.id}`}
               aria-label={`Edytuj: ${employee.lastName} ${employee.firstName}`}
-              class:list={["mt-3 inline-block py-1 text-sm", rowLinkClass]}
+              class:list={cardActionClass}
             >
               Edytuj
             </a>

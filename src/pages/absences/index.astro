@@ -4,8 +4,11 @@ import EmptyState from "@/components/lists/EmptyState.astro";
 import ListHeader from "@/components/lists/ListHeader.astro";
 import TableFrame from "@/components/lists/TableFrame.astro";
 import {
+  actionCellClass,
+  cardActionClass,
   cardClass,
   cardLineClass,
+  cardTitleClass,
   cellClass,
   headCellClass,
   keyCellClass,
@@ -195,32 +198,32 @@ Astro.response.headers.set("Cache-Control", "no-store");
   ) : (
     <>
       <TableFrame from="md">
-        <thead class={tableHeadClass}>
+        <thead class:list={tableHeadClass}>
           <tr>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Pracownik
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Rodzaj
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Dni
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               Status
             </th>
-            <th scope="col" class={headCellClass}>
+            <th scope="col" class:list={headCellClass}>
               <span class="sr-only">Akcje</span>
             </th>
           </tr>
         </thead>
-        <tbody class={tableBodyClass}>
+        <tbody class:list={tableBodyClass}>
           {rows.map((row) => (
             <tr data-absence-id={row.id}>
-              <td class={keyCellClass}>
-                <span class={typedTextClass}>{row.person}</span>
+              <td class:list={keyCellClass}>
+                <span class:list={typedTextClass}>{row.person}</span>
               </td>
-              <td class={cellClass}>{row.type}</td>
+              <td class:list={cellClass}>{row.type}</td>
               <td class:list={[cellClass, "whitespace-nowrap"]}>
                 {row.days}
                 {row.collisions.map((collision) => (
@@ -242,8 +245,8 @@ Astro.response.headers.set("Cache-Control", "no-store");
                   </span>
                 )}
               </td>
-              <td class="px-4 py-3 text-right whitespace-nowrap">
-                <a href={`/absences/${row.id}`} aria-label={row.actionLabel} class={rowLinkClass}>
+              <td class:list={actionCellClass}>
+                <a href={`/absences/${row.id}`} aria-label={row.actionLabel} class:list={rowLinkClass}>
                   {row.action}
                 </a>
               </td>
@@ -254,10 +257,10 @@ Astro.response.headers.set("Cache-Control", "no-store");
 
       <ul class="space-y-3 md:hidden">
         {rows.map((row) => (
-          <li data-absence-id={row.id} class={cardClass}>
-            <p class="font-semibold wrap-anywhere text-foreground">{row.person}</p>
-            <p class={cardLineClass}>{row.type}</p>
-            <p class={cardLineClass}>{row.days}</p>
+          <li data-absence-id={row.id} class:list={cardClass}>
+            <p class:list={[cardTitleClass, "wrap-anywhere"]}>{row.person}</p>
+            <p class:list={cardLineClass}>{row.type}</p>
+            <p class:list={cardLineClass}>{row.days}</p>
             {row.collisions.map((collision) => (
               <a
                 href={collision.href}
@@ -268,17 +271,13 @@ Astro.response.headers.set("Cache-Control", "no-store");
                 {collision.text}
               </a>
             ))}
-            <p class={cardLineClass}>Status: {row.status}</p>
+            <p class:list={cardLineClass}>Status: {row.status}</p>
             {row.source && (
               <p data-absence-source class="mt-1 text-xs text-muted-foreground">
                 {row.source}
               </p>
             )}
-            <a
-              href={`/absences/${row.id}`}
-              aria-label={row.actionLabel}
-              class:list={["mt-3 inline-block py-1 text-sm", rowLinkClass]}
-            >
+            <a href={`/absences/${row.id}`} aria-label={row.actionLabel} class:list={cardActionClass}>
               {row.action}
             </a>
           </li>

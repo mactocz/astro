@@ -594,7 +594,7 @@ const LIST_VALUES = {
     absences: "Przykładowa Zofia",
   },
   longest: {
-    email: `${"a".repeat(64)}@example.com`,
+    email: `${"a".repeat(242)}@example.com`,
     employees: `A${"a".repeat(99)} B${"a".repeat(99)}`,
     shifts: `Z${"a".repeat(49)}`,
     schedules: `E${"a".repeat(59)}`,
@@ -833,6 +833,14 @@ async function inviteStateShots(tab) {
       continue;
     }
     await sleep(TRANSITION_MS);
+    // The picture has to show the state it is named for: a click lost to an island that had not hydrated yet would leave a
+    // resting button, and the gate would pass without the state.
+    const shown = await tab.evaluate(
+      state === "pending"
+        ? `[...document.querySelectorAll("main tbody button")].some((button) => button.textContent.trim() === "Wysyłanie...")`
+        : `document.querySelectorAll('main tbody [role="alert"]').length > 0`,
+    );
+    if (!shown) throw new Error(`${name}: not saved, the ${state} state did not appear`);
     await checkedShot(tab, name, "employees", () => captureWholePage(tab, name, DESKTOP));
     console.log(`${name}: taken`);
   }
