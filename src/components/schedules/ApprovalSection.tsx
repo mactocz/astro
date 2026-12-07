@@ -2,6 +2,7 @@ import { TriangleAlert } from "lucide-react";
 import { ServerError } from "@/components/auth/ServerError";
 import type { useApproval } from "@/components/hooks/useApproval";
 import { Button } from "@/components/ui/button";
+import { UNCONFIRMED_SAVE_REASON } from "@/lib/services/save-outcome";
 import type { AssignmentInput, Violation } from "@/types";
 
 interface Props {
@@ -17,6 +18,10 @@ interface Props {
   failed: boolean;
   /** True while an assignment is being saved. */
   saving: boolean;
+  /** True while the server is asked after a save whose result is unknown. */
+  checking: boolean;
+  /** True while the grid holds a click whose result is unknown. */
+  unconfirmedClick: boolean;
   /** True for a version 2 and up (S-12), whose approval changes what the employees see. */
   newVersion: boolean;
 }
@@ -30,13 +35,17 @@ function blockedReason({
   violations,
   failed,
   saving,
+  unconfirmedClick,
   stale,
-}: Pick<Props, "violations" | "failed" | "saving"> & { stale: boolean }): string | null {
+}: Pick<Props, "violations" | "failed" | "saving" | "unconfirmedClick"> & { stale: boolean }): string | null {
   if (failed) {
     return "Nie można zatwierdzić: nie udało się policzyć wskazań. Odśwież stronę.";
   }
   if (stale) {
     return "Odśwież stronę, zanim spróbujesz zatwierdzić ponownie.";
+  }
+  if (unconfirmedClick) {
+    return UNCONFIRMED_SAVE_REASON;
   }
   if (violations.some((violation) => violation.severity === "critical")) {
     return "Nie można zatwierdzić: lista wskazań ma krytyczne naruszenia.";
@@ -49,9 +58,19 @@ function blockedReason({
  * approving is final. It lists the current warnings, and confirming sends their keys; the server counts the rules again
  * from the database and refuses when they differ.
  */
-export function ApprovalSection({ approval, basis, assignments, violations, failed, saving, newVersion }: Props) {
+export function ApprovalSection({
+  approval,
+  basis,
+  assignments,
+  violations,
+  failed,
+  saving,
+  checking,
+  unconfirmedClick,
+  newVersion,
+}: Props) {
   const { open, pending, failure, ask, cancel, approve, reload } = approval;
-  const reason = blockedReason({ violations, failed, saving, stale: failure?.reload === true });
+  const reason = blockedReason({ violations, failed, saving, unconfirmedClick, stale: failure?.reload === true });
   const warnings = violations.filter((violation) => violation.severity === "warning");
 
   return (
@@ -128,7 +147,8 @@ export function ApprovalSection({ approval, basis, assignments, violations, fail
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
           <Button
             type="button"
-            disabled={reason !== null}
+            // The check only disables: it passes, so it has no sentence of its own.
+            disabled={reason !== null || checking}
             aria-describedby={reason === null ? undefined : "approval-blocked"}
             onClick={ask}
             className="rounded-lg bg-purple-600 px-4 py-2 font-medium text-white transition-colors hover:bg-purple-500"

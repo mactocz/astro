@@ -10,3 +10,7 @@ archived_at: null
 ## Notes
 
 <!-- Free-form notes for this change: links, ad-hoc context, decisions that don't belong in research/frame/plan. -->
+
+- Po fazie 1, dla fazy 2: `route.fetch()` + `route.abort()` działa (`e2e/support/network.ts`, serwer 200, przeglądarka `net::ERR_FAILED`); zapas przez `page.request` nie jest potrzebny.
+- Po fazie 1, dla fazy 3: `e2e/support/database.ts` woła `save_schedule` z `p_confirm_removals`; zmienić razem z migracją (plan nie wymienia tego pliku).
+- Po fazie 1, dla fazy 4: zmienne to `API_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY` z `npx supabase status -o env` jako `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`; na tej maszynie `npx playwright install chromium` wymagało `NODE_OPTIONS=--use-system-ca`.

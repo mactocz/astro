@@ -9,7 +9,15 @@ export async function waitForIslands(page: Page): Promise<void> {
 }
 
 export async function openAssignmentPage(page: Page, draft: Draft): Promise<void> {
-  await page.goto(`/schedules/${draft.scheduleId}/assign`);
+  await page.goto(assignPath(draft));
+  await waitForIslands(page);
+}
+
+/** Does `action` and waits until the page has loaded again by itself and its islands work. */
+export async function expectReload(page: Page, action: () => Promise<void>): Promise<void> {
+  const reloaded = page.waitForEvent("load", { timeout: 10_000 });
+  await action();
+  await reloaded;
   await waitForIslands(page);
 }
 
@@ -29,4 +37,6 @@ export async function clickAndSave(button: Locator, draft: Draft): Promise<void>
   expect((await answer).status()).toBe(200);
 }
 
+export const assignPath = ({ scheduleId }: Draft): string => `/schedules/${scheduleId}/assign`;
 export const assignmentsPath = ({ scheduleId }: Draft): string => `/api/schedules/${scheduleId}/assignments`;
+export const approvePath = ({ scheduleId }: Draft): string => `/api/schedules/${scheduleId}/approve`;

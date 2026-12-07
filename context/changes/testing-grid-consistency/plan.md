@@ -368,30 +368,30 @@ Sprawdzenie serwera to jedno dodatkowe renderowanie strony obsadzania i tylko po
 
 #### Automated
 
-- [x] 1.1 `npm run test:e2e` przechodzi ze scenariuszem drugiej karty na lokalnym stacku
-- [x] 1.2 Z `SUPABASE_URL` spoza `127.0.0.1`/`localhost` przebieg kończy się błędem przed buildem
-- [x] 1.3 `npm run lint` i `npx astro check` przechodzą
-- [x] 1.4 `npm test` przechodzi i nie podejmuje plików z `e2e/`
+- [x] 1.1 `npm run test:e2e` przechodzi ze scenariuszem drugiej karty na lokalnym stacku — 8d5cfa0
+- [x] 1.2 Z `SUPABASE_URL` spoza `127.0.0.1`/`localhost` przebieg kończy się błędem przed buildem — 8d5cfa0
+- [x] 1.3 `npm run lint` i `npx astro check` przechodzą — 8d5cfa0
+- [x] 1.4 `npm test` przechodzi i nie podejmuje plików z `e2e/` — 8d5cfa0
 
 #### Manual
 
-- [x] 1.5 Po wyłączeniu porównania w `src/lib/shown-schedule.ts` test drugiej karty czerwienieje (zmiana cofnięta)
-- [x] 1.6 Po przebiegu w lokalnej bazie nie zostają wiersze ani konta testów e2e, a dane autora są nienaruszone
+- [x] 1.5 Po wyłączeniu porównania w `src/lib/shown-schedule.ts` test drugiej karty czerwienieje (zmiana cofnięta) — 8d5cfa0
+- [x] 1.6 Po przebiegu w lokalnej bazie nie zostają wiersze ani konta testów e2e, a dane autora są nienaruszone — 8d5cfa0
 
 ### Phase 2: Niepewne i odrzucone zapisy w siatce
 
 #### Automated
 
-- [ ] 2.1 Nowe scenariusze e2e są czerwone przed zmianą hooków z oczekiwanego powodu
-- [ ] 2.2 `npm test` przechodzi z testami `save-outcome`
-- [ ] 2.3 `npm run test:e2e` przechodzi w całości
-- [ ] 2.4 `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [ ] 2.5 `npm run smoke` przechodzi bez zmian w krokach strony obsadzania
+- [x] 2.1 Nowe scenariusze e2e są czerwone przed zmianą hooków z oczekiwanego powodu
+- [x] 2.2 `npm test` przechodzi z testami `save-outcome`
+- [x] 2.3 `npm run test:e2e` przechodzi w całości
+- [x] 2.4 `npm run lint`, `npx astro check` i `npm run build` przechodzą
+- [x] 2.5 `npm run smoke` przechodzi bez zmian w krokach strony obsadzania
 
 #### Manual
 
-- [ ] 2.6 Z przeglądarką offline kliknięcie daje komunikat z osobą, dniem i zmianą oraz blokuje zatwierdzanie i generowanie
-- [ ] 2.7 Nowe komunikaty i przycisk da się obsłużyć klawiaturą, a fokus nie ginie po kliknięciu
+- [x] 2.6 Z przeglądarką offline kliknięcie daje komunikat z osobą, dniem i zmianą oraz blokuje zatwierdzanie i generowanie
+- [x] 2.7 Nowe komunikaty i przycisk da się obsłużyć klawiaturą, a fokus nie ginie po kliknięciu
 
 ### Phase 3: Potwierdzenie usuwania związane z zestawem
 
