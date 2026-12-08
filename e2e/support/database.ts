@@ -105,7 +105,7 @@ export async function createDraft(testName: string): Promise<Draft> {
       p_label: prefix,
       p_staffing: [0, 1, 2].map((dayOffset) => ({ shiftId: shift.id, dayOffset, requiredCount: 2 })),
       p_employee_ids: people.map(({ id }) => id),
-      p_confirm_removals: false,
+      p_removal_token: null,
     }),
   );
 

@@ -896,31 +896,46 @@ describe("compareCells", () => {
 });
 
 describe("classifySaveFailure", () => {
-  it.each<[string, string | undefined, string | null | undefined, ReturnType<typeof classifySaveFailure>]>([
-    ["a schedule that is not there", "PT404", null, { kind: "not_found" }],
-    ["a schedule that is not there, whatever the details", "PT404", "3", { kind: "not_found" }],
-    ["a shift or an employee that does not exist", "23503", "Key is not present", { kind: "unknown_reference" }],
-    ["a foreign key violation without details", "23503", undefined, { kind: "unknown_reference" }],
-    ["a removal that needs a confirmation", "PT409", "3", { kind: "removal_unconfirmed", removed: 3 }],
-    ["the smallest removal", "PT409", "1", { kind: "removal_unconfirmed", removed: 1 }],
-    ["a removal of many", "PT409", "120", { kind: "removal_unconfirmed", removed: 120 }],
-    ["a removal without details", "PT409", undefined, { kind: "failed" }],
-    ["a removal with null details", "PT409", null, { kind: "failed" }],
-    ["a removal with empty details", "PT409", "", { kind: "failed" }],
-    ["a removal of zero", "PT409", "0", { kind: "failed" }],
-    ["a removal of a negative count", "PT409", "-2", { kind: "failed" }],
-    ["a removal with details that are not a number", "PT409", "many", { kind: "failed" }],
-    ["an approved schedule", "PT423", null, { kind: "schedule_approved" }],
-    ["an approved schedule, whatever the details", "PT423", "3", { kind: "schedule_approved" }],
-    ["a start date of a version that may not move", "PT422", null, { kind: "period_locked" }],
-    ["a start date that may not move, whatever the details", "PT422", "3", { kind: "period_locked" }],
-    ["an unknown code", "42501", "3", { kind: "failed" }],
-    ["a code of PostgREST itself", "PGRST301", null, { kind: "failed" }],
-    ["no code at all", undefined, undefined, { kind: "failed" }],
-    ["an empty code", "", "3", { kind: "failed" }],
-  ])("reads %s as its own kind (%s, %j)", (_label, code, details, expected) => {
+  // The token of a set of assignments, as `save_schedule` gives it in the hint.
+  const TOKEN = "0123456789abcdef0123456789abcdef";
+  const unconfirmed = (removed: number) => ({ kind: "removal_unconfirmed", removed, token: TOKEN }) as const;
+
+  it.each<
+    [
+      string,
+      string | undefined,
+      string | null | undefined,
+      string | null | undefined,
+      ReturnType<typeof classifySaveFailure>,
+    ]
+  >([
+    ["a schedule that is not there", "PT404", null, null, { kind: "not_found" }],
+    ["a schedule that is not there, whatever the details", "PT404", "3", TOKEN, { kind: "not_found" }],
+    ["a shift or an employee that does not exist", "23503", "Key is not present", null, { kind: "unknown_reference" }],
+    ["a foreign key violation without details", "23503", undefined, undefined, { kind: "unknown_reference" }],
+    ["a removal that needs a confirmation", "PT409", "3", TOKEN, unconfirmed(3)],
+    ["the smallest removal", "PT409", "1", TOKEN, unconfirmed(1)],
+    ["a removal of many", "PT409", "120", TOKEN, unconfirmed(120)],
+    ["a removal without details", "PT409", undefined, TOKEN, { kind: "failed" }],
+    ["a removal with null details", "PT409", null, TOKEN, { kind: "failed" }],
+    ["a removal with empty details", "PT409", "", TOKEN, { kind: "failed" }],
+    ["a removal of zero", "PT409", "0", TOKEN, { kind: "failed" }],
+    ["a removal of a negative count", "PT409", "-2", TOKEN, { kind: "failed" }],
+    ["a removal with details that are not a number", "PT409", "many", TOKEN, { kind: "failed" }],
+    ["a removal without a token", "PT409", "3", undefined, { kind: "failed" }],
+    ["a removal with a null token", "PT409", "3", null, { kind: "failed" }],
+    ["a removal with an empty token", "PT409", "3", "", { kind: "failed" }],
+    ["an approved schedule", "PT423", null, null, { kind: "schedule_approved" }],
+    ["an approved schedule, whatever the details", "PT423", "3", TOKEN, { kind: "schedule_approved" }],
+    ["a start date of a version that may not move", "PT422", null, null, { kind: "period_locked" }],
+    ["a start date that may not move, whatever the details", "PT422", "3", TOKEN, { kind: "period_locked" }],
+    ["an unknown code", "42501", "3", TOKEN, { kind: "failed" }],
+    ["a code of PostgREST itself", "PGRST301", null, null, { kind: "failed" }],
+    ["no code at all", undefined, undefined, undefined, { kind: "failed" }],
+    ["an empty code", "", "3", TOKEN, { kind: "failed" }],
+  ])("reads %s as its own kind (%s, %j, %j)", (_label, code, details, hint, expected) => {
     // toStrictEqual also tells the number 3 from the text "3".
-    expect(classifySaveFailure(code, details)).toStrictEqual(expected);
+    expect(classifySaveFailure(code, details, hint)).toStrictEqual(expected);
   });
 });
 

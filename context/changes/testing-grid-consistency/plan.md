@@ -382,30 +382,30 @@ Sprawdzenie serwera to jedno dodatkowe renderowanie strony obsadzania i tylko po
 
 #### Automated
 
-- [x] 2.1 Nowe scenariusze e2e są czerwone przed zmianą hooków z oczekiwanego powodu
-- [x] 2.2 `npm test` przechodzi z testami `save-outcome`
-- [x] 2.3 `npm run test:e2e` przechodzi w całości
-- [x] 2.4 `npm run lint`, `npx astro check` i `npm run build` przechodzą
-- [x] 2.5 `npm run smoke` przechodzi bez zmian w krokach strony obsadzania
+- [x] 2.1 Nowe scenariusze e2e są czerwone przed zmianą hooków z oczekiwanego powodu — 94edc49
+- [x] 2.2 `npm test` przechodzi z testami `save-outcome` — 94edc49
+- [x] 2.3 `npm run test:e2e` przechodzi w całości — 94edc49
+- [x] 2.4 `npm run lint`, `npx astro check` i `npm run build` przechodzą — 94edc49
+- [x] 2.5 `npm run smoke` przechodzi bez zmian w krokach strony obsadzania — 94edc49
 
 #### Manual
 
-- [x] 2.6 Z przeglądarką offline kliknięcie daje komunikat z osobą, dniem i zmianą oraz blokuje zatwierdzanie i generowanie
-- [x] 2.7 Nowe komunikaty i przycisk da się obsłużyć klawiaturą, a fokus nie ginie po kliknięciu
+- [x] 2.6 Z przeglądarką offline kliknięcie daje komunikat z osobą, dniem i zmianą oraz blokuje zatwierdzanie i generowanie — 94edc49
+- [x] 2.7 Nowe komunikaty i przycisk da się obsłużyć klawiaturą, a fokus nie ginie po kliknięciu — 94edc49
 
 ### Phase 3: Potwierdzenie usuwania związane z zestawem
 
 #### Automated
 
-- [ ] 3.1 `npx supabase migration up` stosuje migrację na lokalnej bazie bez resetu
-- [ ] 3.2 `npm test` przechodzi z nowymi przypadkami `classifySaveFailure`
-- [ ] 3.3 `npm run smoke` przechodzi z nowymi krokami zestawu
-- [ ] 3.4 `npm run test:e2e`, `npm run lint` i `npx astro check` przechodzą
+- [x] 3.1 `npx supabase migration up` stosuje migrację na lokalnej bazie bez resetu
+- [x] 3.2 `npm test` przechodzi z nowymi przypadkami `classifySaveFailure`
+- [x] 3.3 `npm run smoke` przechodzi z nowymi krokami zestawu
+- [x] 3.4 `npm run test:e2e`, `npm run lint` i `npx astro check` przechodzą
 
 #### Manual
 
-- [ ] 3.5 W dwóch kartach dodanie przypisania między pytaniem a potwierdzeniem daje ponowne pytanie z informacją o zmianie
-- [ ] 3.6 Dwa połączenia SQL: wstawienie przypisania czeka na zapis, a zapis i zatwierdzenie nie zakleszczają się
+- [x] 3.5 W dwóch kartach dodanie przypisania między pytaniem a potwierdzeniem daje ponowne pytanie z informacją o zmianie
+- [x] 3.6 Dwa połączenia SQL: wstawienie przypisania czeka na zapis, a zapis i zatwierdzenie nie zakleszczają się
 
 ### Phase 4: Dokumentacja i plan testów
 
