@@ -336,10 +336,10 @@ Brak migracji. Praca na branchu `testing-silent-violations` z pull requestem do 
 
 #### Automated
 
-- [x] 4.1 `npm test`, `npm run lint` i `npx astro check` przechodzą
-- [x] 4.2 `npx prettier --check context/foundation/test-plan.md` przechodzi
+- [x] 4.1 `npm test`, `npm run lint` i `npx astro check` przechodzą — 0a34351
+- [x] 4.2 `npx prettier --check context/foundation/test-plan.md` przechodzi — 0a34351
 
 #### Manual
 
-- [ ] 4.3 Autor potwierdza, że po §6.1, §6.2 i §6.6 da się dopisać test
-- [ ] 4.4 CI na pull requeście jest zielone
+- [x] 4.3 Autor potwierdza, że po §6.1, §6.2 i §6.6 da się dopisać test — 0a34351
+- [x] 4.4 CI na pull requeście jest zielone — 0a34351

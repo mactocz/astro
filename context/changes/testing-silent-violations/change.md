@@ -1,7 +1,7 @@
 ---
 change_id: testing-silent-violations
 title: "Naruszenie nie znika po cichu: testy reguł i odczytów (etap 2)"
-status: implementing
+status: implemented
 created: 2026-12-11
 updated: 2026-12-11
 archived_at: null
