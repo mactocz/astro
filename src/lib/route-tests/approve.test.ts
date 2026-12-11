@@ -1,8 +1,16 @@
 import type { APIContext } from "astro";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovalRequest } from "@/lib/services/approval";
-import { fakeSupabase, type ReadFault, type SentRequest } from "@/lib/testing/fake-supabase";
-import { ANNA, PIOTR, SCHEDULE_ID, buildRouteFixture, type Scenario, type Work } from "@/lib/testing/route-fixtures";
+import { callsOf, fakeSupabase, type ReadFault } from "@/lib/testing/fake-supabase";
+import {
+  ANNA,
+  BROKEN_DRAFT_READS,
+  PIOTR,
+  SCHEDULE_ID,
+  buildRouteFixture,
+  type Scenario,
+  type Work,
+} from "@/lib/testing/route-fixtures";
 import { POST } from "@/pages/api/schedules/[id]/approve";
 import type { Violation, ViolationRule, ViolationSeverity } from "@/types";
 
@@ -109,7 +117,6 @@ async function draft(scenario: Scenario, faults: Partial<Record<string, ReadFaul
 
 const listed = ({ violations = [] }: Answer): string[] => violations.map(({ severity, rule }) => `${severity} ${rule}`);
 const keysOf = ({ violations = [] }: Answer): string[] => violations.map(({ key }) => key);
-const calls = (requests: readonly SentRequest[]): string[] => requests.map(({ method, path }) => `${method} ${path}`);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -120,7 +127,7 @@ describe("POST /api/schedules/[id]/approve", () => {
     const { approve, sentWrites } = await draft(CLEAN);
 
     await expect(approve()).resolves.toStrictEqual({ status: 200, body: { approvedAt: APPROVED_AT } });
-    expect(calls(sentWrites())).toStrictEqual([APPROVE_CALL]);
+    expect(callsOf(sentWrites())).toStrictEqual([APPROVE_CALL]);
   });
 
   it.each(casesOf("critical"))(
@@ -154,7 +161,7 @@ describe("POST /api/schedules/[id]/approve", () => {
         status: 200,
         body: { approvedAt: APPROVED_AT },
       });
-      expect(calls(sentWrites())).toStrictEqual([APPROVE_CALL]);
+      expect(callsOf(sentWrites())).toStrictEqual([APPROVE_CALL]);
     },
   );
 
@@ -224,39 +231,18 @@ describe("POST /api/schedules/[id]/approve", () => {
 });
 
 describe("POST /api/schedules/[id]/approve with a broken read", () => {
-  // What the log of a failed read calls it.
-  const SCOPES = {
-    schedules: "schedules",
-    shifts: "shifts",
-    employees: "employees",
-    schedule_assignments: "assignments",
-    absences: "absences",
-  } as const;
-  // How the log says why the read failed, after the name of the read.
-  const CAUSES: Record<ReadFault, string> = {
-    error: String.raw`\.$`,
-    cut: String.raw`: the answer has \d+ of \d+ rows\.$`,
-    no_count: ": the database gave no exact count",
-  };
-
-  const brokenReads: { table: keyof typeof SCOPES; fault: ReadFault }[] = [
-    // The read of the schedule asks for no count (an open gap, H3), so only its failure can be told apart.
-    { table: "schedules", fault: "error" },
-    ...(["shifts", "employees", "schedule_assignments", "absences"] as const).flatMap((table) =>
-      (["error", "cut", "no_count"] as const).map((fault) => ({ table, fault })),
-    ),
-  ];
-
   // The draft is the one that is approved when its reads are whole, and the rows of a cut answer are all there: only the
   // failed read stands between the request and an approval.
-  it.each(brokenReads)("approves nothing when the read of $table gives $fault", async ({ table, fault }) => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const { approve, requests, sentWrites } = await draft(CLEAN, { [table]: fault });
+  it.each(BROKEN_DRAFT_READS)(
+    "approves nothing when the read of $table gives $fault",
+    async ({ table, fault, cause }) => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const { approve, requests, sentWrites } = await draft(CLEAN, { [table]: fault });
 
-    await expect(approve()).resolves.toStrictEqual({ status: 500, body: { error: "failed" } });
-    expect(calls(requests)).toContain(`GET /rest/v1/${table}`);
-    expect(sentWrites()).toStrictEqual([]);
-    const cause = String.raw`^approvals approve failed: Reading ${SCOPES[table]} failed \(\w+\)${CAUSES[fault]}`;
-    expect(log).toHaveBeenLastCalledWith(expect.stringMatching(new RegExp(cause)));
-  });
+      await expect(approve()).resolves.toStrictEqual({ status: 500, body: { error: "failed" } });
+      expect(callsOf(requests)).toContain(`GET /rest/v1/${table}`);
+      expect(sentWrites()).toStrictEqual([]);
+      expect(log).toHaveBeenLastCalledWith(expect.stringMatching(new RegExp(`^approvals approve failed: ${cause}`)));
+    },
+  );
 });

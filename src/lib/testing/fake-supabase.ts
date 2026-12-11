@@ -41,6 +41,10 @@ export interface SentRequest {
   body: unknown;
 }
 
+/** The requests as "GET /rest/v1/shifts", to compare them at a glance. */
+export const callsOf = (requests: readonly SentRequest[]): string[] =>
+  requests.map(({ method, path }) => `${method} ${path}`);
+
 const REST_PATH = "/rest/v1/";
 const RPC_PATH = "rpc/";
 

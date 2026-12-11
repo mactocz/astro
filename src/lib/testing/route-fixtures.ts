@@ -1,7 +1,43 @@
 // Test-only fixtures for the tests of the routes that act on what the assignment page shows (the approval, the proposal of
-// the generator): the rows of one draft and what its page sends. Not imported from application code.
+// the generator): the rows of one draft, what its page sends and the ways its reads go wrong. Not imported from
+// application code.
 import { approvalBasis } from "@/lib/services/approval";
+import type { ReadFault } from "@/lib/testing/fake-supabase";
 import type { AbsenceOption, AssignmentInput, Fte, StaffingCell } from "@/types";
+
+// How the log says why a read failed, after the name of the read.
+const CAUSES: Record<ReadFault, string> = {
+  error: String.raw`\.$`,
+  cut: String.raw`: the answer has \d+ of \d+ rows\.$`,
+  no_count: ": the database gave no exact count",
+};
+
+/**
+ * The end of the line a route logs about a read that failed, from "Reading" on, as the source of a regular expression.
+ * `scope` is what the data module calls the thing it reads.
+ */
+export const failedRead = (scope: string, fault: ReadFault): string =>
+  String.raw`Reading ${scope} failed \(\w+\)${CAUSES[fault]}`;
+
+// The reads of a draft that ask for an exact count: the table and what the log calls it.
+const COUNTED_READS = [
+  ["shifts", "shifts"],
+  ["employees", "employees"],
+  ["schedule_assignments", "assignments"],
+  ["absences", "absences"],
+] as const;
+
+/**
+ * Every way a read of a draft goes wrong that a route acting on the assignment page can tell: the table the fault is put
+ * on and the end of the line the route logs then.
+ */
+export const BROKEN_DRAFT_READS: readonly { table: string; fault: ReadFault; cause: string }[] = [
+  // The read of the schedule asks for no count (an open gap, H3), so only its failure can be told apart.
+  { table: "schedules", fault: "error", cause: failedRead("schedules", "error") },
+  ...COUNTED_READS.flatMap(([table, scope]) =>
+    (["error", "cut", "no_count"] as const).map((fault) => ({ table, fault, cause: failedRead(scope, fault) })),
+  ),
+];
 
 /** Monday 02.11.2026. Its seven days hold no holiday, so the norm of a full-time week is 40 h. */
 export const WEEK_START = "2026-11-02";
