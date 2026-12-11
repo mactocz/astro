@@ -397,23 +397,23 @@ Sprawdzenie serwera to jedno dodatkowe renderowanie strony obsadzania i tylko po
 
 #### Automated
 
-- [x] 3.1 `npx supabase migration up` stosuje migrację na lokalnej bazie bez resetu
-- [x] 3.2 `npm test` przechodzi z nowymi przypadkami `classifySaveFailure`
-- [x] 3.3 `npm run smoke` przechodzi z nowymi krokami zestawu
-- [x] 3.4 `npm run test:e2e`, `npm run lint` i `npx astro check` przechodzą
+- [x] 3.1 `npx supabase migration up` stosuje migrację na lokalnej bazie bez resetu — d20691f
+- [x] 3.2 `npm test` przechodzi z nowymi przypadkami `classifySaveFailure` — d20691f
+- [x] 3.3 `npm run smoke` przechodzi z nowymi krokami zestawu — d20691f
+- [x] 3.4 `npm run test:e2e`, `npm run lint` i `npx astro check` przechodzą — d20691f
 
 #### Manual
 
-- [x] 3.5 W dwóch kartach dodanie przypisania między pytaniem a potwierdzeniem daje ponowne pytanie z informacją o zmianie
-- [x] 3.6 Dwa połączenia SQL: wstawienie przypisania czeka na zapis, a zapis i zatwierdzenie nie zakleszczają się
+- [x] 3.5 W dwóch kartach dodanie przypisania między pytaniem a potwierdzeniem daje ponowne pytanie z informacją o zmianie — d20691f
+- [x] 3.6 Dwa połączenia SQL: wstawienie przypisania czeka na zapis, a zapis i zatwierdzenie nie zakleszczają się — d20691f
 
 ### Phase 4: Dokumentacja i plan testów
 
 #### Automated
 
-- [ ] 4.1 `npx prettier --check context/foundation/test-plan.md` przechodzi
-- [ ] 4.2 `CLAUDE.md` nie opisuje już `confirmRemoval` ani `p_confirm_removals` jako działającego mechanizmu
+- [x] 4.1 `npx prettier --check context/foundation/test-plan.md` przechodzi
+- [x] 4.2 `CLAUDE.md` nie opisuje już `confirmRemoval` ani `p_confirm_removals` jako działającego mechanizmu
 
 #### Manual
 
-- [ ] 4.3 §6.3 planu testów i sekcja Commands wystarczają, żeby uruchomić i dopisać test e2e
+- [x] 4.3 §6.3 planu testów i sekcja Commands wystarczają, żeby uruchomić i dopisać test e2e

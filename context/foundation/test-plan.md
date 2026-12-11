@@ -6,7 +6,7 @@
 >
 > Refresh: re-run `/10x-test-plan --refresh` when stale (see §8).
 >
-> Last updated: 2026-12-07
+> Last updated: 2026-12-09
 
 ## 1. Strategy
 
@@ -59,26 +59,26 @@ Poza mapą:
 
 ## 3. Phased Rollout
 
-| #   | Phase name                    | Goal (one line)                                                                      | Risks covered     | Test types              | Status        | Change folder            |
-| --- | ----------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ----------------------- | ------------- | ------------------------ |
-| 1   | Spójność siatki z bazą        | Dowieść, że planista nie zatwierdza ani nie traci tego, czego nie widzi na ekranie   | #1                | e2e (Playwright) + unit | change opened | testing-grid-consistency |
-| 2   | Naruszenie nie znika po cichu | Dowieść, że reguły zgadzają się z dokumentem, a brak danych nie udaje braku naruszeń | #2, #3            | unit + integration      | not started   | —                        |
-| 3   | Kompletna macierz dostępu     | Dowieść, że nowy obiekt bez zadeklarowanego dostępu dla każdej roli nie przechodzi   | #4                | integration             | not started   | —                        |
-| 4   | Bramki jakości                | Utrwalić poziom w CI, przy commicie i przed wdrożeniem                               | #5, cross-cutting | gates                   | not started   | —                        |
+| #   | Phase name                    | Goal (one line)                                                                      | Risks covered     | Test types              | Status      | Change folder            |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ----------------------- | ----------- | ------------------------ |
+| 1   | Spójność siatki z bazą        | Dowieść, że planista nie zatwierdza ani nie traci tego, czego nie widzi na ekranie   | #1                | e2e (Playwright) + unit | complete    | testing-grid-consistency |
+| 2   | Naruszenie nie znika po cichu | Dowieść, że reguły zgadzają się z dokumentem, a brak danych nie udaje braku naruszeń | #2, #3            | unit + integration      | not started | —                        |
+| 3   | Kompletna macierz dostępu     | Dowieść, że nowy obiekt bez zadeklarowanego dostępu dla każdej roli nie przechodzi   | #4                | integration             | not started | —                        |
+| 4   | Bramki jakości                | Utrwalić poziom w CI, przy commicie i przed wdrożeniem                               | #5, cross-cutting | gates                   | not started | —                        |
 
 ## 4. Stack
 
-Baza testów: `meaningful`. Vitest ma 32 pliki (co najmniej 765 przypadków), wszystkie w `src/lib/`; smoke test sprawdza HTTP, HTML i RLS. Wyspy i hooki React nie mają testów.
+Baza testów: `meaningful`. Przy otwarciu planu Vitest miał 32 pliki (co najmniej 765 przypadków), wszystkie w `src/lib/`, a etap 1 dodał do nich `save-outcome.test.ts` i przypadki `classifySaveFailure`; smoke test sprawdza HTTP, HTML i RLS. Wyspy i hooki React nie mają testów jednostkowych; siatkę obsadzania sprawdza od etapu 1 e2e (§6.3).
 
-| Layer            | Tool                                           | Version        | Notes                                                             |
-| ---------------- | ---------------------------------------------- | -------------- | ----------------------------------------------------------------- |
-| unit             | Vitest w workerd (`@cloudflare/vitest-plugin`) | 5.0.5, 1.4.4   | testy obok kodu, nigdy w `src/pages/`                             |
-| integration      | własny smoke test na lokalnym Supabase         | n/a            | `npm run smoke`; nigdy na produkcji                               |
-| API / DB failure | `scripts/failing-supabase-proxy.mjs`           | n/a            | zastępczy serwer bazy, dziś używany ręcznie                       |
-| e2e              | none yet — see Phase 1                         | —              | kandydat: `@playwright/test` (na npm 1.65.2, checked: 2026-12-07) |
-| accessibility    | none                                           | —              | żaden etap tego planu jej nie dodaje                              |
-| visual (ręczny)  | `scripts/start-page-shots.mjs`                 | n/a            | zrzuty do oceny człowieka, poza CI                                |
-| static           | ESLint, `astro check`, TypeScript              | 10.10.0, 6.0.3 | Astro 7.3.2, React 19.3.0, Supabase CLI 2.117.0                   |
+| Layer            | Tool                                           | Version        | Notes                                                                                                  |
+| ---------------- | ---------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------ |
+| unit             | Vitest w workerd (`@cloudflare/vitest-plugin`) | 5.0.5, 1.4.4   | testy obok kodu, nigdy w `src/pages/`                                                                  |
+| integration      | własny smoke test na lokalnym Supabase         | n/a            | `npm run smoke`; nigdy na produkcji                                                                    |
+| API / DB failure | `scripts/failing-supabase-proxy.mjs`           | n/a            | zastępczy serwer bazy, dziś używany ręcznie                                                            |
+| e2e              | `@playwright/test`, tylko Chromium             | 1.65.2         | `npm run test:e2e` na lokalnym Supabase, nigdy na hostowanej bazie; poza CI do etapu 4; przepis w §6.3 |
+| accessibility    | none                                           | —              | żaden etap tego planu jej nie dodaje                                                                   |
+| visual (ręczny)  | `scripts/start-page-shots.mjs`                 | n/a            | zrzuty do oceny człowieka, poza CI                                                                     |
+| static           | ESLint, `astro check`, TypeScript              | 10.10.0, 6.0.3 | Astro 7.3.2, React 19.3.0, Supabase CLI 2.117.0                                                        |
 
 **Stack grounding tools (current session):**
 
@@ -114,7 +114,12 @@ Do czasu uzupełnienia obowiązują konwencje z `CLAUDE.md` (sekcja Commands).
 
 ### 6.3 Adding an e2e test
 
-- TBD — see §3 Phase 1: przerwany zapis w siatce, asercja na ekranie i w bazie.
+- **Gdzie**: `e2e/<scenariusz>.spec.ts`, pomocniki w `e2e/support/` (`database.ts`: dane i odczyt bazy, `network.ts`: przerywanie żądań, `page.ts`: strona obsadzania, `run.ts`: stan przebiegu). Logowanie robi `e2e/auth.setup.ts` raz na przebieg, sprzątanie `e2e/cleanup.teardown.ts`. `npm test` (Vitest) nie podejmuje plików z `e2e/`. Wzorce do skopiowania: `e2e/uncertain-save.spec.ts` (przerwane żądania) i `e2e/second-tab.spec.ts` (druga karta).
+- **Uruchomienie**: `npm run test:e2e`. Wymaga `SUPABASE_URL`, `SUPABASE_KEY` i `SUPABASE_SERVICE_ROLE_KEY` lokalnego stacku (z `npx supabase status -o env`: `API_URL`, `ANON_KEY`, `SERVICE_ROLE_KEY`) i raz na maszynę `npx playwright install chromium`. Host inny niż `127.0.0.1` i `localhost` kończy przebieg przed buildem. Przebieg sam buduje aplikację i serwuje ją na porcie 4322 przeciw lokalnej bazie (szczegóły w `CLAUDE.md`, sekcja Commands); jeden worker, tylko Chromium, poza CI do etapu 4 (§5).
+- **Dane**: każdy test zaczyna od `createDraft("<nazwa testu>")`: własny grafik na tydzień od 2027-03-01 (bez święta), jedna zmiana 8-godzinna, dwie osoby na pełnym etacie i obsada dwóch osób w poniedziałek, wtorek i środę, bez przypisań (generator ma co dodać, a lista wskazań ma tylko ostrzeżenia o brakach). Dane powstają tokenem planisty z przebiegu, tak jak zrobiłaby to aplikacja. Przedrostki: wiersze `E2E-<runId>-<nazwa>`, konta `e2e-<runId>@example.com` (`runId` to `Date.now()` z początku przebiegu), inne niż `Smoke-` i `smoke-`, bo smoke usuwa swoje konta po przedrostku. Sprzątanie (projekt `cleanup`) usuwa tylko te przedrostki: grafiki, potem pracowników i zmiany, potem konta. Lokalnej bazy nie resetować, bo są w niej dane autora.
+- **Przerywanie żądań** (`e2e/support/network.ts`): `loseNextResponse` wykonuje zapis na serwerze (`route.fetch()`), a `fetch` strony odrzuca (`route.abort()`): „zapisane, ale odpowiedź zginęła”. `failNextResponse` daje stronie 500 po zapisie (`route.fulfill`). `cutOffCheck` sprawia, że strona obsadzania nie odpowiada na `fetch` (tak aplikacja sprawdza, czy serwer jest), a nawigacja przechodzi, bo trasa łapie tylko `resourceType() === "fetch"`; zwraca funkcję, która przywraca odpowiedź. `loseNextResponse` i `failNextResponse` zwracają `serverStatus`, więc test sprawdza, że serwer odpowiedział 200 i zapis naprawdę doszedł do bazy. Żądanie, które ma poczekać, wstrzymuje się własną trasą (`page.route` z zebranym `Route`, potem `fulfill` albo `continue`), jak w `e2e/refused-click.spec.ts`; z kilku pasujących tras pytana jest najpierw ostatnio dodana.
+- **Asercja**: zawsze oba brzegi, ekran (`aria-pressed`, `aria-busy`, `aria-disabled`, `getByRole("alert")`, przyciski) i baza odczytana kluczem service-role (`readAssignments`, `readStatus`). Po zerwanej odpowiedzi ekran ma prawo różnić się od bazy do przeładowania, więc to baza rozstrzyga; sama asercja na ekranie to antywzorzec z §2. Przycisk zmiany znajduje `entryButton(page, draft, osoba, "dd.mm")` po `aria-label`, a `clickAndSave` klika i czeka na 200 zapisu.
+- **Hydratacja**: serwer renderuje przyciski, zanim React przejmie wyspę, a kliknięcie przed tym nic nie robi. `waitForIslands` czeka, aż na stronie nie ma `astro-island[ssr]`; `openAssignmentPage` robi to po wejściu na stronę, a `expectReload(page, akcja)` po przeładowaniu, które strona robi sama (zdarzenie `load` jest zapisane przed akcją).
 
 ### 6.4 Adding a test for a new table, function or endpoint
 
@@ -128,12 +133,17 @@ Do czasu uzupełnienia obowiązują konwencje z `CLAUDE.md` (sekcja Commands).
 
 (Uzupełniane po każdym etapie.)
 
+- **Etap 1** (zmiana `testing-grid-consistency`, otwarta 2026-12-07): powstała infrastruktura e2e (§6.3) i dziewięć scenariuszy w trzech plikach: `second-tab.spec.ts` (zatwierdzenie i generowanie z nieaktualnej karty są odrzucane), `refused-click.spec.ts` (odrzucone kliknięcie zostaje z nazwą wpisu po cudzym sukcesie) i `uncertain-save.spec.ts` (utracona odpowiedź i 500 po zapisie kliknięcia oraz zatwierdzenia, także gdy strona jest nieosiągalna). Scenariusze `refused-click` i `uncertain-save` były najpierw czerwone z oczekiwanego powodu, potem zielone. Etap zmienił zachowanie w trzech miejscach: wynik zapisu „zapisane / odrzucone / niepewne” z samoczynnym przeładowaniem po niepewnym (`save-outcome.ts` z testami jednostkowymi, `useReconcile`), lista błędów kliknięć zamiast jednego komunikatu i potwierdzenie usunięcia przypisań związane z odciskiem zestawu zamiast flagi (migracja `20261207120000_save_schedule_removal_token.sql`, `npx supabase db push` przed wdrożeniem, kroki w `scripts/smoke.mjs`; szczegóły w `CLAUDE.md`).
+- `route.fetch()` z `route.abort()` odtwarza „zapisane, ale odpowiedź zginęła” wprost: zapasowa droga przez `page.request` nie była potrzebna. Przebieg zostawia po sobie przebudowane `dist/` z `dist/server/.dev.vars` wskazującym na lokalną bazę (bez klucza service-role) i wymaga lokalnego Chromium z `npx playwright install chromium`; na maszynie z proxy przechwytującym TLS pobranie wymagało `NODE_OPTIONS=--use-system-ca`.
+- Poza zakresem etapu: utracona odpowiedź generatora i blokady między sekcjami nie mają testu w przeglądarce; synchronizacji kart nie ma z założenia (kliknięcie nie niesie numeru wersji), więc testy sprawdzają odmowę zatwierdzenia i generowania z nieaktualnej karty, nie synchronizację. Przyjęte luki: §7.
+
 ## 7. What We Deliberately Don't Test
 
 Wyłączenia pochodzą z dokumentów, nie z pytania 5 wywiadu (nie zostało zadane); autor przyjął je razem z briefem 2026-12-07.
 
 - **Funkcje zaparkowane i gwarancja zgodności z prawem** — poza zakresem produktu. Re-evaluate if któraś trafi do roadmapy. (Source: PRD Non-Goals; roadmapa, Parked.)
 - **Ryzyka przyjęte przez autora** — zatwierdzenie ze skróconą listą wskazań przez bezpośrednie wywołanie bazy, potwierdzanie ostrzeżeń samymi kluczami, narastanie starych zgłoszeń i odrzuconych wniosków, ręczne kliknięcie z nieaktualnej karty zapisane jako wygenerowane. Re-evaluate if autor cofnie którąś decyzję. (Source: `CLAUDE.md`.)
+- **Trzy wąskie luki w spójności siatki, przyjęte przez autora 2026-12-07** — zapis propozycji generatora sprawdza aktualność strony i zapisuje bez blokady, więc zmiana między jednym a drugim nie zostanie wykryta; „Usuń wygenerowane” porównuje z siatką tylko liczbę wpisów, więc inny zestaw tej samej wielkości przejdzie; wyjście ze strony w trakcie zapisu nie zostało sprawdzone. Re-evaluate if autor cofnie którąś z tych decyzji. (Source: plan zmiany `testing-grid-consistency`; `CLAUDE.md`, akapit o wyniku zapisu w siatce.)
 - **Odpoczynek na styku dwóch grafików** — produkt go nie sprawdza i mówi o tym na stronie. Re-evaluate if reguły zaczną czytać sąsiedni grafik. (Source: `CLAUDE.md`; roadmapa, S-05.)
 
 ## 8. Freshness Ledger
