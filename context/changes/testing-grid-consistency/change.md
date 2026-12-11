@@ -1,9 +1,9 @@
 ---
 change_id: testing-grid-consistency
 title: Testing grid consistency
-status: implementing
+status: implemented
 created: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-11
 archived_at: null
 ---
 

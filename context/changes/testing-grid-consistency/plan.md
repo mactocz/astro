@@ -411,9 +411,9 @@ Sprawdzenie serwera to jedno dodatkowe renderowanie strony obsadzania i tylko po
 
 #### Automated
 
-- [x] 4.1 `npx prettier --check context/foundation/test-plan.md` przechodzi
-- [x] 4.2 `CLAUDE.md` nie opisuje już `confirmRemoval` ani `p_confirm_removals` jako działającego mechanizmu
+- [x] 4.1 `npx prettier --check context/foundation/test-plan.md` przechodzi — c25d244
+- [x] 4.2 `CLAUDE.md` nie opisuje już `confirmRemoval` ani `p_confirm_removals` jako działającego mechanizmu — c25d244
 
 #### Manual
 
-- [x] 4.3 §6.3 planu testów i sekcja Commands wystarczają, żeby uruchomić i dopisać test e2e
+- [x] 4.3 §6.3 planu testów i sekcja Commands wystarczają, żeby uruchomić i dopisać test e2e — c25d244
