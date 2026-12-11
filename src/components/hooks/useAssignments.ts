@@ -12,7 +12,13 @@ import {
   type AssignmentEntries,
   type ShownAssignment,
 } from "@/lib/services/assignment";
-import { classifySaveResponse, withClickError, withoutClickErrors, type ClickError } from "@/lib/services/save-outcome";
+import {
+  classifySaveResponse,
+  SAVE_TIMEOUT_MS,
+  withClickError,
+  withoutClickErrors,
+  type ClickError,
+} from "@/lib/services/save-outcome";
 import type { Assignment, AssignmentInput, StaffingCell } from "@/types";
 
 const SESSION_ERROR = "Sesja wygasła lub brak uprawnień. Zaloguj się ponownie.";
@@ -112,6 +118,8 @@ export function useAssignments({
         method: before ? "DELETE" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
+        // A save that never answers would keep the check, and with it the grid, waiting for good.
+        signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
       });
       const code = response.status === 200 ? null : await errorCode(response);
       const outcome = classifySaveResponse(response.status, code);
@@ -149,6 +157,8 @@ export function useAssignments({
   }
 
   function removeGenerated() {
+    // A message about an entry that is gone would send the planner to click it again, which would add it back.
+    setErrors((prev) => withoutClickErrors(prev, [...generatedKeys]));
     setAssigned(withoutGeneratedEntries);
   }
 

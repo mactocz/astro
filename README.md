@@ -56,6 +56,7 @@ npm run dev
 - `npm run lint:fix` - Auto-fix ESLint issues
 - `npm run format` - Run Prettier
 - `npm run smoke` - Smoke test the auth flow and role access against a running server (`BASE_URL`, defaults to `http://localhost:4321`); creates accounts in a local Supabase, see [Smoke test](#smoke-test)
+- `npm run test:e2e` - Browser tests of the assignment page (Playwright, Chromium) against a **local** Supabase only; they build and serve the app themselves and need `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (from `npx supabase status -o env`) and once `npx playwright install chromium`; run after a change to the assignment page, not part of CI
 
 ## Project Structure
 

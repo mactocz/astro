@@ -6,7 +6,7 @@
 >
 > Refresh: re-run `/10x-test-plan --refresh` when stale (see §8).
 >
-> Last updated: 2026-12-09
+> Last updated: 2026-12-11
 
 ## 1. Strategy
 
@@ -133,7 +133,7 @@ Do czasu uzupełnienia obowiązują konwencje z `CLAUDE.md` (sekcja Commands).
 
 (Uzupełniane po każdym etapie.)
 
-- **Etap 1** (zmiana `testing-grid-consistency`, otwarta 2026-12-07): powstała infrastruktura e2e (§6.3) i dziewięć scenariuszy w trzech plikach: `second-tab.spec.ts` (zatwierdzenie i generowanie z nieaktualnej karty są odrzucane), `refused-click.spec.ts` (odrzucone kliknięcie zostaje z nazwą wpisu po cudzym sukcesie) i `uncertain-save.spec.ts` (utracona odpowiedź i 500 po zapisie kliknięcia oraz zatwierdzenia, także gdy strona jest nieosiągalna). Scenariusze `refused-click` i `uncertain-save` były najpierw czerwone z oczekiwanego powodu, potem zielone. Etap zmienił zachowanie w trzech miejscach: wynik zapisu „zapisane / odrzucone / niepewne” z samoczynnym przeładowaniem po niepewnym (`save-outcome.ts` z testami jednostkowymi, `useReconcile`), lista błędów kliknięć zamiast jednego komunikatu i potwierdzenie usunięcia przypisań związane z odciskiem zestawu zamiast flagi (migracja `20261207120000_save_schedule_removal_token.sql`, `npx supabase db push` przed wdrożeniem, kroki w `scripts/smoke.mjs`; szczegóły w `CLAUDE.md`).
+- **Etap 1** (zmiana `testing-grid-consistency`, otwarta 2026-12-07): powstała infrastruktura e2e (§6.3) i dziewięć scenariuszy w trzech plikach: `second-tab.spec.ts` (zatwierdzenie i generowanie z nieaktualnej karty są odrzucane), `refused-click.spec.ts` (odrzucone kliknięcie zostaje z nazwą wpisu po cudzym sukcesie) i `uncertain-save.spec.ts` (utracona odpowiedź i 500 po zapisie kliknięcia oraz zatwierdzenia, także gdy strona jest nieosiągalna). Scenariusze `refused-click` i `uncertain-save` były najpierw czerwone z oczekiwanego powodu, potem zielone. Przegląd implementacji (2026-12-11) dodał dziesiąty, w `refused-click.spec.ts`: „Usuń wygenerowane” zdejmuje komunikat o odrzuconym wpisie, który usuwa. Etap zmienił zachowanie w trzech miejscach: wynik zapisu „zapisane / odrzucone / niepewne” z samoczynnym przeładowaniem po niepewnym (`save-outcome.ts` z testami jednostkowymi, `useReconcile`), lista błędów kliknięć zamiast jednego komunikatu i potwierdzenie usunięcia przypisań związane z odciskiem zestawu zamiast flagi (migracja `20261207120000_save_schedule_removal_token.sql`, `npx supabase db push` przed wdrożeniem, kroki w `scripts/smoke.mjs`; szczegóły w `CLAUDE.md`).
 - `route.fetch()` z `route.abort()` odtwarza „zapisane, ale odpowiedź zginęła” wprost: zapasowa droga przez `page.request` nie była potrzebna. Przebieg zostawia po sobie przebudowane `dist/` z `dist/server/.dev.vars` wskazującym na lokalną bazę (bez klucza service-role) i wymaga lokalnego Chromium z `npx playwright install chromium`; na maszynie z proxy przechwytującym TLS pobranie wymagało `NODE_OPTIONS=--use-system-ca`.
 - Poza zakresem etapu: utracona odpowiedź generatora i blokady między sekcjami nie mają testu w przeglądarce; synchronizacji kart nie ma z założenia (kliknięcie nie niesie numeru wersji), więc testy sprawdzają odmowę zatwierdzenia i generowania z nieaktualnej karty, nie synchronizację. Przyjęte luki: §7.
 
@@ -144,6 +144,7 @@ Wyłączenia pochodzą z dokumentów, nie z pytania 5 wywiadu (nie zostało zada
 - **Funkcje zaparkowane i gwarancja zgodności z prawem** — poza zakresem produktu. Re-evaluate if któraś trafi do roadmapy. (Source: PRD Non-Goals; roadmapa, Parked.)
 - **Ryzyka przyjęte przez autora** — zatwierdzenie ze skróconą listą wskazań przez bezpośrednie wywołanie bazy, potwierdzanie ostrzeżeń samymi kluczami, narastanie starych zgłoszeń i odrzuconych wniosków, ręczne kliknięcie z nieaktualnej karty zapisane jako wygenerowane. Re-evaluate if autor cofnie którąś decyzję. (Source: `CLAUDE.md`.)
 - **Trzy wąskie luki w spójności siatki, przyjęte przez autora 2026-12-07** — zapis propozycji generatora sprawdza aktualność strony i zapisuje bez blokady, więc zmiana między jednym a drugim nie zostanie wykryta; „Usuń wygenerowane” porównuje z siatką tylko liczbę wpisów, więc inny zestaw tej samej wielkości przejdzie; wyjście ze strony w trakcie zapisu nie zostało sprawdzone. Re-evaluate if autor cofnie którąś z tych decyzji. (Source: plan zmiany `testing-grid-consistency`; `CLAUDE.md`, akapit o wyniku zapisu w siatce.)
+- **Przeładowanie po niepewnym zapisie może wyprzedzić ten zapis, przyjęte przez autora 2026-12-11** — gdy odpowiedź ginie albo strona porzuca zapis po 30 s, a zapis na serwerze jeszcze czeka (np. na blokadę), odczyt strony przechodzi i pokazuje stan sprzed zapisu, który wchodzi chwilę później. Zatwierdzenie i generowanie z takiego widoku są odrzucane. Nieodtworzone, wynika z kodu. Re-evaluate if zapis kliknięcia zacznie nieść numer wersji albo planista zgłosi wpis, którego strona nie pokazała. (Source: przegląd implementacji `testing-grid-consistency`, F4.)
 - **Odpoczynek na styku dwóch grafików** — produkt go nie sprawdza i mówi o tym na stronie. Re-evaluate if reguły zaczną czytać sąsiedni grafik. (Source: `CLAUDE.md`; roadmapa, S-05.)
 
 ## 8. Freshness Ledger

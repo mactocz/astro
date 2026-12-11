@@ -65,17 +65,30 @@ export interface Draft {
 // Monday 1 March 2027: a week without a holiday.
 const START_DATE = "2027-03-01";
 
+let signedIn: ReturnType<typeof serviceClient> | undefined;
+
+// The planner of the run, signed in once and kept: the run has one worker, and Auth allows 30 sign-ins in 5 minutes.
+async function plannerClient(): Promise<ReturnType<typeof serviceClient>> {
+  if (signedIn) {
+    return signedIn;
+  }
+  const run = await readRun();
+  const client = createClient(env().SUPABASE_URL, env().SUPABASE_KEY, STATELESS);
+  const { error } = await client.auth.signInWithPassword({ email: run.email, password: run.password });
+  if (error) {
+    throw new Error(`signing in the planner: ${error.message}`);
+  }
+  signedIn = client;
+  return client;
+}
+
 /**
  * A draft of its own for one test: one shift of eight hours, two people on a full FTE and a need of two on Monday, Tuesday
  * and Wednesday. Nobody is assigned, so the generator has something to add and the rules report shortages only (warnings).
  */
 export async function createDraft(testName: string): Promise<Draft> {
   const run = await readRun();
-  const planner = createClient(env().SUPABASE_URL, env().SUPABASE_KEY, STATELESS);
-  const signIn = await planner.auth.signInWithPassword({ email: run.email, password: run.password });
-  if (signIn.error) {
-    throw new Error(`signing in the planner: ${signIn.error.message}`);
-  }
+  const planner = await plannerClient();
   const prefix = `E2E-${run.id}-${testName}`;
 
   const shift = dataOf<{ id: string; name: string }>(

@@ -15,7 +15,7 @@ import { unavailableShift } from "@/lib/schedule-options";
 import { absenceMarkers, formatAbsenceMarker } from "@/lib/services/absence";
 import { assignmentKey, employeeDayKey, type ShownAssignment } from "@/lib/services/assignment";
 import { summarizeViolations } from "@/lib/services/rules";
-import { hasUncertainError } from "@/lib/services/save-outcome";
+import { formatClickError, hasUncertainError } from "@/lib/services/save-outcome";
 import { PERIOD_DAYS, dayColumns } from "@/lib/services/schedule";
 import { formatCellMarker, formatViolationCounts } from "@/lib/services/violation-view";
 import { cn } from "@/lib/utils";
@@ -53,7 +53,7 @@ interface Props {
 // repeated here on purpose rather than lifted into a shared module.
 const stickyCell = "sticky left-0 z-10 min-w-44 max-w-56 border-r border-white/10 bg-slate-800";
 const shiftButtonClass =
-  "flex min-h-8 w-full items-start gap-1 rounded-md border px-1.5 py-1 text-left text-xs leading-snug transition-colors focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-hidden";
+  "flex min-h-8 w-full items-start gap-1 rounded-md border px-1.5 py-1 text-left text-xs leading-snug transition-colors focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-hidden aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
 // A pressed button differs from the others by fill, border, weight and a tick, not only by colour.
 const shiftButtonPressedClass = "border-purple-200 bg-purple-600 font-semibold text-white hover:bg-purple-500";
 const shiftButtonIdleClass = "border-white/20 bg-white/5 text-blue-100/80 hover:bg-white/15 hover:text-white";
@@ -286,11 +286,18 @@ export default function AssignmentGrid({ schedule, shifts, employees, assignment
         />
       )}
 
+      {/* Mounted before it has anything to say, so that a screen reader announces the sentence when it comes. */}
+      {readOnly ? null : (
+        <div role="status">
+          {checking ? <p className="text-muted-foreground mb-2 text-sm">Sprawdzam, czy zapis się udał…</p> : null}
+        </div>
+      )}
+
       {/* One message for each entry whose save is not confirmed, which stays until that entry is saved. */}
       {shownErrors.length > 0 ? (
         <div className="space-y-2">
-          {shownErrors.map(({ key, name, message }) => (
-            <ServerError key={key} message={`${name}: ${message}`} />
+          {shownErrors.map((error) => (
+            <ServerError key={error.key} message={formatClickError(error)} />
           ))}
         </div>
       ) : null}

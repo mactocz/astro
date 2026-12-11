@@ -109,6 +109,7 @@ test("the page is not loaded again while another save is on its way", async ({ p
 
   // The result of the first click is unknown, but loading the page now would cut off the second one.
   await expect(first).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("status").getByText("Sprawdzam, czy zapis się udał…")).toBeVisible();
   // Nothing to wait for: the test is that no load comes.
   await page.waitForTimeout(1_000);
   expect(loads).toBe(0);

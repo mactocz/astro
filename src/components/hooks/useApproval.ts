@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { useReconcile } from "@/components/hooks/useReconcile";
 import { APPROVAL_MESSAGES, type ApprovalRequest } from "@/lib/services/approval";
-import { classifySaveResponse } from "@/lib/services/save-outcome";
+import { classifySaveResponse, SAVE_TIMEOUT_MS } from "@/lib/services/save-outcome";
 
 const SESSION_ERROR = "Sesja wygasła lub brak uprawnień. Zaloguj się ponownie.";
 const NOT_FOUND_ERROR = "Nie znaleziono tego grafiku. Wróć do listy grafików i spróbuj ponownie.";
@@ -60,6 +60,7 @@ export function useApproval(scheduleId: string, reconcile: Pick<ReturnType<typeo
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
+        signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
       });
       if (response.status === 200) {
         // Stays pending until the page is gone.

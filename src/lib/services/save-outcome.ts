@@ -4,6 +4,9 @@
 /** `refused`: nothing was written, for sure. `unknown`: the database may hold the change. */
 export type SaveOutcome = "saved" | "refused" | "unknown";
 
+/** How long a save may go without an answer before the page gives it up, which makes it one without an answer. */
+export const SAVE_TIMEOUT_MS = 30_000;
+
 // The two answers with 503 that a route sends before it writes anything.
 const REFUSED_UNAVAILABLE: readonly unknown[] = ["not_configured", "rules_unavailable"];
 
@@ -30,22 +33,29 @@ export interface ClickError {
   message: string;
   /** True when the database may hold the change. */
   uncertain: boolean;
+  /** Why the latest try of an uncertain entry was refused. */
+  refusal?: string;
 }
 
 /**
- * The list with `error` for its entry: added at the end, or in place of the one that was there. An uncertain one stays as
- * it is when a later try of the same entry is refused, because the refusal says nothing about the earlier request, which
- * may have written. Only a success (`withoutClickErrors`) or loading the page again settles it.
+ * The list with `error` for its entry: added at the end, or in place of the one that was there. An uncertain one stays
+ * uncertain when a later try of the same entry is refused, because the refusal says nothing about the earlier request,
+ * which may have written; it takes the reason of that refusal, so that the try is not silent. Only a success
+ * (`withoutClickErrors`) or loading the page again settles it.
  */
 export function withClickError(errors: readonly ClickError[], error: ClickError): readonly ClickError[] {
   const previous = errors.find(({ key }) => key === error.key);
   if (previous === undefined) {
     return [...errors, error];
   }
-  if (previous.uncertain && !error.uncertain) {
-    return errors;
-  }
-  return errors.map((other) => (other === previous ? error : other));
+  const next = previous.uncertain && !error.uncertain ? { ...previous, refusal: error.message } : error;
+  return errors.map((other) => (other === previous ? next : other));
+}
+
+/** The sentence of one entry: its name, what is known about it and, if so, why the latest try was refused. */
+export function formatClickError({ name, message, refusal }: ClickError): string {
+  const sentence = `${name}: ${message}`;
+  return refusal === undefined ? sentence : `${sentence} Ostatnia próba: ${refusal}`;
 }
 
 /** The list without the errors of these entries; the same list when none of them has one. */

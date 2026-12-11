@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   classifySaveResponse,
+  formatClickError,
   hasUncertainError,
   withClickError,
   withoutClickErrors,
@@ -57,8 +58,30 @@ describe("withClickError", () => {
     expect(withClickError([refused("a")], unknown("a"))).toEqual([unknown("a")]);
   });
 
-  it("keeps an uncertain result when a later try is refused", () => {
-    expect(withClickError([unknown("a")], refused("a"))).toEqual([unknown("a")]);
+  it("keeps an uncertain result when a later try is refused, and takes its reason", () => {
+    expect(withClickError([unknown("a")], refused("a"))).toEqual([{ ...unknown("a"), refusal: "Odmowa." }]);
+  });
+
+  it("keeps only the reason of the latest try", () => {
+    const first = withClickError([unknown("a")], refused("a"));
+    expect(withClickError(first, refused("a", "Inna."))).toEqual([{ ...unknown("a"), refusal: "Inna." }]);
+  });
+
+  it("drops the reason when a later try has an unknown result again", () => {
+    const refusedLater = withClickError([unknown("a")], refused("a"));
+    expect(withClickError(refusedLater, unknown("a"))).toEqual([unknown("a")]);
+  });
+});
+
+describe("formatClickError", () => {
+  it("names the entry and what is known about it", () => {
+    expect(formatClickError(unknown("a"))).toBe("wpis a: Nie wiadomo.");
+  });
+
+  it("adds why the latest try was refused", () => {
+    expect(formatClickError({ ...unknown("a"), refusal: "Odmowa." })).toBe(
+      "wpis a: Nie wiadomo. Ostatnia próba: Odmowa.",
+    );
   });
 });
 

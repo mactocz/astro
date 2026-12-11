@@ -51,3 +51,29 @@ test("a refused click stays reported, by name, when another click succeeds", asy
   await expect(first).toHaveAttribute("aria-pressed", "true");
   expect(await readAssignments(draft)).toEqual(["0 A manual", "0 B manual"]);
 });
+
+// A message about an entry that is gone would send the planner to click it again, which would add it back.
+test("removing the generated entries takes the refusal about one of them away", async ({ page }) => {
+  const draft = await createDraft("refused-generated");
+  await openAssignmentPage(page, draft);
+  const generation = page.getByRole("region", { name: "Generowanie" });
+  const entry = entryButton(page, draft, draft.people[0], "01.03");
+  await generation.getByRole("button", { name: "Wygeneruj", exact: true }).click();
+  await expect(entry).toHaveAttribute("aria-pressed", "true");
+
+  // Refused without reaching the server.
+  await page.route(
+    (url) => url.pathname === assignmentsPath(draft),
+    (route) => route.fulfill({ status: 422, json: { error: "unknown_reference" } }),
+  );
+  await entry.click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(REFUSAL);
+
+  await generation.getByRole("button", { name: "Usuń wygenerowane" }).click();
+  await generation.getByRole("button", { name: "Usuń", exact: true }).click();
+
+  await expect(entry).toHaveAttribute("aria-pressed", "false");
+  await expect(alert).toHaveCount(0);
+  expect(await readAssignments(draft)).toEqual([]);
+});
