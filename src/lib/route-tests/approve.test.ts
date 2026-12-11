@@ -124,10 +124,13 @@ afterEach(() => {
 
 describe("POST /api/schedules/[id]/approve", () => {
   it("approves a draft with nothing to report through one call of approve_schedule", async () => {
-    const { approve, sentWrites } = await draft(CLEAN);
+    const { approve, sentWrites, queryOf } = await draft(CLEAN);
 
     await expect(approve()).resolves.toStrictEqual({ status: 200, body: { approvedAt: APPROVED_AT } });
     expect(callsOf(sentWrites())).toStrictEqual([APPROVE_CALL]);
+    // The absences that share a day with the seven days and the one after them: a night shift of Sunday runs into it.
+    const absences = queryOf("GET", "absences");
+    expect([absences.get("start_date"), absences.get("end_date")]).toStrictEqual(["lte.2026-11-09", "gte.2026-11-02"]);
   });
 
   it.each(casesOf("critical"))(

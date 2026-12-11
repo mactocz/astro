@@ -50,7 +50,7 @@ afterEach(() => {
 
 describe("POST /api/my-absences", () => {
   it("stores a report whose days are free, for the person of the session", async () => {
-    const { report, sentWrites } = session();
+    const { report, sentWrites, queryOf } = session();
 
     await expect(report()).resolves.toStrictEqual({
       status: 201,
@@ -74,6 +74,10 @@ describe("POST /api/my-absences", () => {
         body: { employee_id: ANNA, type: "sick_leave", start_date: "2090-03-06", end_date: "2090-03-08" },
       },
     ]);
+    // Whose employee was asked for, and the days that were checked: those of the whole report.
+    expect(queryOf("GET", "employees").get("user_id")).toBe(`eq.${USER_ID}`);
+    const absences = queryOf("GET", "absences");
+    expect([absences.get("start_date"), absences.get("end_date")]).toStrictEqual(["lte.2090-03-08", "gte.2090-03-06"]);
   });
 
   it("stores nothing for days that overlap an absence of the person, without the confirmation", async () => {

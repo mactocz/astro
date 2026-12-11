@@ -95,6 +95,17 @@ describe("DELETE /api/schedules/[id]/generated", () => {
     return { ...database, remove };
   }
 
+  it("removes the generated entries of this schedule only and says how many", async () => {
+    const database = fakeSupabase({ writes: { schedule_assignments: { count: 2 } } });
+    const context = { locals: { supabase: database.client }, params: { id: SCHEDULE_ID } };
+
+    const response = await DELETE(context as unknown as APIContext);
+
+    await expect(response.json()).resolves.toStrictEqual({ removed: 2 });
+    const query = database.queryOf("DELETE", "schedule_assignments");
+    expect([query.get("schedule_id"), query.get("source")]).toStrictEqual([`eq.${SCHEDULE_ID}`, "eq.generated"]);
+  });
+
   it("answers that none were removed from a draft with nothing generated", async () => {
     const { remove, requests } = removal();
 

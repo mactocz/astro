@@ -2,8 +2,12 @@
 // are read by the library itself. Not imported from application code.
 //
 // The filters, the order and the limit of a query are ignored: the rows a test gives for a table are the whole answer to a
-// read of it. A table, view or function the test says nothing about is never answered with an empty list: the request
-// fails and so does the test.
+// read of it. So where it matters which rows a request is about, the test asks `queryOf` for its query string. A table,
+// view or function the test says nothing about is never answered with an empty list: the request fails and so does the
+// test.
+//
+// Two things it does not do as the database does: a failed HEAD comes with a body that has a code (the real one has no
+// body), and a write without `rows` answers `data: null` also after `.select()`, where the database answers `[]`.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { onTestFinished } from "vitest";
 
@@ -11,7 +15,7 @@ import { onTestFinished } from "vitest";
  * How a read of a table or view goes wrong. `error`: the database answers 500 (never 503 or 520, after which postgrest-js
  * reads again, with a growing wait). `cut`: the count says one row more than the answer holds, an empty one too, as when
  * the server cuts an answer off; every row given is still in the answer, so only a check of the count can tell.
- * `no_count`: the answer comes without a count.
+ * `no_count`: the answer comes without a count, with `*` in its place, as PostgREST writes it when it counted nothing.
  */
 export type ReadFault = "error" | "cut" | "no_count";
 
@@ -60,10 +64,10 @@ function readAnswer(method: string, rows: readonly unknown[], fault: ReadFault |
   }
   const range = rows.length === 0 ? "*" : `0-${rows.length - 1}`;
   const total = rows.length + (fault === "cut" ? 1 : 0);
-  const headers: Record<string, string> = { "content-type": "application/json" };
-  if (fault !== "no_count") {
-    headers["content-range"] = `${range}/${total}`;
-  }
+  const headers = {
+    "content-type": "application/json",
+    "content-range": `${range}/${fault === "no_count" ? "*" : total}`,
+  };
   return new Response(method === "HEAD" ? null : JSON.stringify(rows), { status: 200, headers });
 }
 
@@ -74,10 +78,13 @@ function writeAnswer({ rows, count }: WriteAnswer): Response {
 
 /**
  * A client of the given database and the requests it has sent; `sentWrites` gives those that are not reads (every `rpc`
- * among them). Call it inside a test: it reports a request the test gave no answer for when that test ends.
+ * among them) and `queryOf` the query string of the one request of a method to a table. Call it inside a test: it reports
+ * a request the test gave no answer for when that test ends.
  */
 export function fakeSupabase({ tables = {}, functions = {}, writes = {}, faults = {} }: FakeDatabase) {
   const requests: SentRequest[] = [];
+  // Apart from `requests`, so that a test can compare a sent write as a whole without spelling out its query.
+  const queries: { call: string; query: URLSearchParams }[] = [];
   const unanswered: string[] = [];
   // The code under test turns a failed request into a refusal of its own, which a test of a refusal would take for a pass,
   // so the test is failed from here.
@@ -113,10 +120,11 @@ export function fakeSupabase({ tables = {}, functions = {}, writes = {}, faults 
 
   const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init);
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
     const sent = await request.text();
     const body = sent === "" ? undefined : (JSON.parse(sent) as unknown);
     requests.push({ method: request.method, path: pathname, body });
+    queries.push({ call: `${request.method} ${pathname}`, query: searchParams });
     return answer(request.method, pathname);
   };
 
@@ -125,5 +133,14 @@ export function fakeSupabase({ tables = {}, functions = {}, writes = {}, faults 
     global: { fetch: fakeFetch },
   }) as SupabaseClient;
 
-  return { client, requests, sentWrites: () => requests.filter(({ method }) => !isRead(method)) };
+  function queryOf(method: string, table: string): URLSearchParams {
+    const call = `${method} ${REST_PATH}${table}`;
+    const found = queries.filter((entry) => entry.call === call);
+    if (found.length !== 1) {
+      throw new Error(`fake-supabase: ${found.length} requests ${call}, expected one`);
+    }
+    return found[0].query;
+  }
+
+  return { client, requests, queryOf, sentWrites: () => requests.filter(({ method }) => !isRead(method)) };
 }

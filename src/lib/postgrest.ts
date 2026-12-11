@@ -10,13 +10,14 @@ export function isUuid(value: string): boolean {
 /**
  * Refuses an answer that is shorter than the exact number of rows the database counted for the same request, because the
  * server cut it off (its `max_rows`, which the hosted project sets on its own) and whoever judges the rows would judge an
- * incomplete set. `exactCount` is the `count` of a request made with `{ count: "exact" }`; it is `null` when the database
- * gave none, and then nothing shows the answer to be complete, so that is refused too. A count below the number of rows is
- * not a cut-off answer (rows came in between the two readings), so it is let through. Throws an `Error` that names `scope`
- * (what was read) and `action`.
+ * incomplete set. `exactCount` is the `count` of a request made with `{ count: "exact" }`; when the database gave none it is
+ * `null`, or `NaN` for an answer with `*` in the place of the number (what PostgREST writes when it counted nothing), and
+ * then nothing shows the answer to be complete, so that is refused too. A count below the number of rows is not a cut-off
+ * answer (rows came in between the two readings), so it is let through. Throws an `Error` that names `scope` (what was
+ * read) and `action`.
  */
 export function assertExactCount(scope: string, rowCount: number, exactCount: number | null, action: string): void {
-  if (exactCount === null) {
+  if (exactCount === null || !Number.isInteger(exactCount)) {
     throw new Error(
       `Reading ${scope} failed (${action}): the database gave no exact count to check the answer against.`,
     );
