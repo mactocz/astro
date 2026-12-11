@@ -302,24 +302,24 @@ Brak migracji. Praca na branchu `testing-silent-violations` z pull requestem do 
 
 #### Automated
 
-- [x] 1.1 `npm test` przechodzi z nowymi przypadkami
-- [x] 1.2 Test doby czerwienieje po zamianie `<` na `<=` w `rules.ts:379`
-- [x] 1.3 Test odpoczynku tygodniowego czerwienieje przy bezwarunkowym `earlier = next` w `restGaps`
-- [x] 1.4 `npm run lint` i `npx astro check` przechodzą
-- [x] 1.5 W `src`, `supabase` i `scripts` zmienione są tylko pliki testów
+- [x] 1.1 `npm test` przechodzi z nowymi przypadkami — 758c5b2
+- [x] 1.2 Test doby czerwienieje po zamianie `<` na `<=` w `rules.ts:379` — 758c5b2
+- [x] 1.3 Test odpoczynku tygodniowego czerwienieje przy bezwarunkowym `earlier = next` w `restGaps` — 758c5b2
+- [x] 1.4 `npm run lint` i `npx astro check` przechodzą — 758c5b2
+- [x] 1.5 W `src`, `supabase` i `scripts` zmienione są tylko pliki testów — 758c5b2
 
 ### Phase 2: Atrapa bazy i trasa zatwierdzania
 
 #### Automated
 
-- [ ] 2.1 `npm test` przechodzi z testami trasy zatwierdzania
-- [ ] 2.2 Testy czerwienieją po usunięciu `absences` z `safeEvaluate`
-- [ ] 2.3 Testy czerwienieją po usunięciu `absences` z `summarizeWorkload`
-- [ ] 2.4 Testy czerwienieją, gdy filtr krytycznych pomija `absence`
-- [ ] 2.5 Testy czerwienieją, gdy filtr ostrzeżeń pomija `absence_requested`
-- [ ] 2.6 Testy czerwienieją po usunięciu `assertExactCount` w `assignments.ts` i `shifts.ts`
-- [ ] 2.7 `npm run lint` i `npx astro check` przechodzą
-- [ ] 2.8 W `src`, `supabase` i `scripts` zmienione są tylko testy i `src/lib/testing/`
+- [x] 2.1 `npm test` przechodzi z testami trasy zatwierdzania
+- [x] 2.2 Testy czerwienieją po usunięciu `absences` z `safeEvaluate`
+- [x] 2.3 Testy czerwienieją po usunięciu `absences` z `summarizeWorkload`
+- [x] 2.4 Testy czerwienieją, gdy filtr krytycznych pomija `absence`
+- [x] 2.5 Testy czerwienieją, gdy filtr ostrzeżeń pomija `absence_requested`
+- [x] 2.6 Testy czerwienieją po usunięciu `assertExactCount` w `assignments.ts` i `shifts.ts`
+- [x] 2.7 `npm run lint` i `npx astro check` przechodzą
+- [x] 2.8 W `src`, `supabase` i `scripts` zmienione są tylko testy i `src/lib/testing/`
 
 ### Phase 3: Pozostałe trasy i moduły odczytów
 
