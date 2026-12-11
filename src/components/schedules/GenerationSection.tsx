@@ -2,6 +2,7 @@ import { TriangleAlert } from "lucide-react";
 import { ServerError } from "@/components/auth/ServerError";
 import type { useGeneration } from "@/components/hooks/useGeneration";
 import { Button } from "@/components/ui/button";
+import { UNCONFIRMED_SAVE_REASON } from "@/lib/services/save-outcome";
 
 /** The id of the description that every generated shift button of the grid points to. */
 export const GENERATED_ENTRY_ID = "generated-entry-description";
@@ -21,16 +22,25 @@ interface Props {
   saving: boolean;
   /** True while the schedule is being approved. */
   approving: boolean;
+  /** True while the server is asked after a save whose result is unknown. */
+  checking: boolean;
+  /** True while the grid holds a click whose result is unknown. */
+  unconfirmedClick: boolean;
+  /** True after an approval whose result is unknown. */
+  unconfirmedApproval: boolean;
 }
 
-// Why nothing can be generated or removed until the page is loaded again, or null. The passing reasons (a click or an
-// approval on its way) only disable the buttons: a sentence that came and went with every click would move the grid
-// under the pointer.
-function blockedReason(failed: boolean, stale: boolean): string | null {
+// Why nothing can be generated or removed until the page is loaded again (or the uncertain click is saved), or null. The
+// passing reasons (a click, an approval or a check on its way) only disable the buttons: a sentence that came and went
+// with every click would move the grid under the pointer.
+function blockedReason(failed: boolean, stale: boolean, unconfirmedClick: boolean): string | null {
   if (failed) {
     return "Nie można generować: nie udało się policzyć wskazań. Odśwież stronę.";
   }
-  return stale ? "Odśwież stronę, zanim spróbujesz ponownie." : null;
+  if (stale) {
+    return "Odśwież stronę, zanim spróbujesz ponownie.";
+  }
+  return unconfirmedClick ? UNCONFIRMED_SAVE_REASON : null;
 }
 
 const secondaryButtonClass = "rounded-lg border-white/20 bg-white/10 text-white hover:bg-white/20 hover:text-white";
@@ -48,10 +58,13 @@ export function GenerationSection({
   failed,
   saving,
   approving,
+  checking,
+  unconfirmedClick,
+  unconfirmedApproval,
 }: Props) {
   const { running, pending, confirming, notice, failure, ask, cancel, reload } = generation;
-  const reason = blockedReason(failed, failure?.reload === true);
-  const disabled = reason !== null || saving || approving || pending;
+  const reason = blockedReason(failed, failure?.reload === true || unconfirmedApproval, unconfirmedClick);
+  const disabled = reason !== null || saving || approving || checking || pending;
   const describedBy = reason === null ? undefined : "generation-blocked";
 
   return (

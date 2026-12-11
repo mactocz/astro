@@ -329,9 +329,10 @@ export function sortSchedules<T extends { id: string; startDate: string; created
 }
 
 // What `save_schedule` raises, as PostgREST reports it: PT404 for a schedule that is not there (or not visible), 23503 for
-// a foreign key violation (a shift or an employee that does not exist), PT409 for a save that would drop assignments,
-// whose `details` holds how many, PT423 for a schedule that is approved and so locked (S-08), and PT422, raised by a
-// trigger of the table, for another start date of a version 2 and up (S-12).
+// a foreign key violation (a shift or an employee that does not exist), PT409 for a save that would drop assignments
+// without a confirmation of exactly those, whose `details` holds how many and `hint` the token of that set, PT423 for a
+// schedule that is approved and so locked (S-08), and PT422, raised by a trigger of the table, for another start date of
+// a version 2 and up (S-12).
 const SAVE_NOT_FOUND = "PT404";
 const SAVE_SCHEDULE_APPROVED = "PT423";
 const SAVE_FOREIGN_KEY_VIOLATION = "23503";
@@ -342,18 +343,20 @@ const SAVE_PERIOD_LOCKED = "PT422";
 export const PERIOD_LOCKED_MESSAGE = "Data początkowa wersji jest stała.";
 
 /**
- * What a failed save of a schedule means, from the code and the details of the PostgREST error. A PT409 is
+ * What a failed save of a schedule means, from the code, the details and the hint of the PostgREST error. A PT409 is
  * `removal_unconfirmed` only when its details read (`Number.parseInt`) as a whole number from 1 up, the count of
- * assignments the save would remove: a count that is missing, zero, negative or not a number cannot be shown to the
- * planner to confirm, so it is `failed` like any code this does not know.
+ * assignments the save would remove, and its hint is not empty, the token of that set: a count that is missing, zero,
+ * negative or not a number cannot be shown to the planner to confirm, and without the token a confirmation has nothing to
+ * send back, so either is `failed` like any code this does not know.
  */
 export function classifySaveFailure(
   code: string | undefined,
   details: string | null | undefined,
+  hint: string | null | undefined,
 ):
   | { kind: "not_found" }
   | { kind: "unknown_reference" }
-  | { kind: "removal_unconfirmed"; removed: number }
+  | { kind: "removal_unconfirmed"; removed: number; token: string }
   | { kind: "schedule_approved" }
   | { kind: "period_locked" }
   | { kind: "failed" } {
@@ -371,8 +374,8 @@ export function classifySaveFailure(
   }
   if (code === SAVE_REMOVAL_UNCONFIRMED) {
     const removed = Number.parseInt(details ?? "", 10);
-    if (!Number.isNaN(removed) && removed >= 1) {
-      return { kind: "removal_unconfirmed", removed };
+    if (!Number.isNaN(removed) && removed >= 1 && hint) {
+      return { kind: "removal_unconfirmed", removed, token: hint };
     }
   }
   return { kind: "failed" };

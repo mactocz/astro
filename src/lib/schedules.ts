@@ -52,11 +52,13 @@ interface ScheduleRow {
 }
 
 type SaveFailure = "not_found" | "unknown_reference" | "schedule_approved" | "period_locked" | "failed";
-// removal_unconfirmed carries the number of assignments the save would have removed, so it is a variant of its own.
+// removal_unconfirmed carries the number of assignments the save would have removed and the token of that set, so it is a
+// variant of its own.
 interface RemovalUnconfirmed {
   ok: false;
   error: "removal_unconfirmed";
   removed: number;
+  removalToken: string;
 }
 export type SaveScheduleResult = { ok: true; id: string } | { ok: false; error: SaveFailure } | RemovalUnconfirmed;
 // version_draft_exists carries the id of the draft the series already has, so it is a variant of its own.
@@ -104,16 +106,16 @@ function readFailure(action: string, error: PostgrestError): Error {
 }
 
 function saveFailure(error: PostgrestError): { ok: false; error: SaveFailure } | RemovalUnconfirmed {
-  // What the code and the details of the error mean is decided by classifySaveFailure; only a failure it does not know is
-  // logged.
-  const failure = classifySaveFailure(error.code, error.details);
+  // What the code, the details and the hint of the error mean is decided by classifySaveFailure; only a failure it does
+  // not know is logged.
+  const failure = classifySaveFailure(error.code, error.details, error.hint);
   switch (failure.kind) {
     case "not_found":
       return { ok: false, error: "not_found" };
     case "unknown_reference":
       return { ok: false, error: "unknown_reference" };
     case "removal_unconfirmed":
-      return { ok: false, error: "removal_unconfirmed", removed: failure.removed };
+      return { ok: false, error: "removal_unconfirmed", removed: failure.removed, removalToken: failure.token };
     case "schedule_approved":
       return { ok: false, error: "schedule_approved" };
     case "period_locked":
@@ -184,16 +186,17 @@ export async function isScheduleApproved(supabase: SupabaseClient, id: string): 
  * function: a new one for an `id` of null, otherwise it changes the date and the label of that schedule and brings its
  * grid and its employees to the input, keeping the assignments of every cell and person that stays. `not_found` when no
  * schedule is visible with this id (missing, or hidden by RLS); `unknown_reference` when a shift or an employee of the
- * input does not exist; `removal_unconfirmed`, with the number of assignments concerned, when the save would remove a cell
- * or a person that has assignments and `confirmRemoval` is not true (it is meant for the second attempt, after the planner
- * was told that number); `schedule_approved` when the schedule is approved and so locked; `period_locked` when the input
- * moves the start date of a version 2 and up. Either way nothing is stored.
+ * input does not exist; `removal_unconfirmed`, with the number of assignments concerned and the token of that set, when
+ * the save would remove a cell or a person that has assignments and `removalToken` is not that token (it is meant for the
+ * second attempt, after the planner was told that number; a set that has changed since is refused again, with its own
+ * number and token); `schedule_approved` when the schedule is approved and so locked; `period_locked` when the input moves
+ * the start date of a version 2 and up. Either way nothing is stored.
  */
 export async function saveSchedule(
   supabase: SupabaseClient,
   id: string | null,
   input: ScheduleInput,
-  confirmRemoval = false,
+  removalToken: string | null = null,
 ): Promise<SaveScheduleResult> {
   if (id !== null && !isUuid(id)) {
     return { ok: false, error: "not_found" };
@@ -205,7 +208,7 @@ export async function saveSchedule(
     p_label: input.label,
     p_staffing: input.staffing.map(({ shiftId, dayOffset, requiredCount }) => ({ shiftId, dayOffset, requiredCount })),
     p_employee_ids: input.employeeIds,
-    p_confirm_removals: confirmRemoval,
+    p_removal_token: removalToken,
   });
   if (response.error) {
     return saveFailure(response.error);

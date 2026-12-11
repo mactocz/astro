@@ -7,6 +7,12 @@ dist/
 # dependencies
 node_modules/
 
+# browser tests (Playwright): reports, traces and the session of the test account
+test-results/
+playwright-report/
+blob-report/
+e2e/.auth/
+
 # logs
 npm-debug.log*
 yarn-debug.log*

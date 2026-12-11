@@ -4,7 +4,7 @@
 // and no session writes the user_id, invited_at and activated_at columns; the refusals of the database name their cause,
 // the status with the SQLSTATE and the message, so a missing table or a mistyped argument does not pass for one), that a
 // schedule is saved atomically through the save_schedule function (a save changes only the difference, so it keeps the
-// assignments of what stays and refuses to drop those of a removed cell or person without a confirmation), that an
+// assignments of what stays and drops those of a removed cell or person only with the token of that set), that an
 // assignment keeps to its foreign keys and constraints and only a planner reads and changes it, that an absence keeps to
 // its constraints and column grants (no session writes its status, who entered it, or the person of a row it changes), a
 // planner reads and changes every one and it goes with its employee, that an employee reads the absences of their own row
@@ -29,8 +29,9 @@
 // the function mark_account_active records the activation of the caller's own row only (an account without a role, an
 // anonymous caller and another employee change nothing, the first activation stays), that the employee, shift and schedule API
 // routes keep to the role gate, the validation and their status codes (the routes that add and remove one assignment of
-// a schedule are idempotent, and the save of a schedule answers 409 with the number of assignments it would remove until
-// the body confirms the removal), that the view behind the schedule list counts the people and the required staffing of
+// a schedule are idempotent, and the save of a schedule answers 409 with the number of assignments it would remove and the
+// token of that set until the body sends that token back, so an assignment added or swapped for another since the question
+// brings the question back), that the view behind the schedule list counts the people and the required staffing of
 // each schedule, hides them from everyone but a planner and takes no write, that the employee, shift and schedule pages
 // open for the planner only (the schedule list, form and assignment page show what the database holds, down to which
 // shift button of which person is on and which violations of the work-time rules the page lists for it: a schedule of
@@ -876,16 +877,37 @@ const failedReplacement = () => ({
 });
 
 // The named arguments of save_schedule for a state; an `id` of null creates a schedule, any other saves over that one.
-// `confirmRemovals` says whether the assignments of a removed cell or person may go with it; the function has no default
-// arguments, so all six are always sent (an explicit null is the caller's to pass).
-const saveScheduleArgs = (state, id = null, confirmRemovals = false) => ({
+// `removalToken` confirms that the assignments of a removed cell or person may go with it: it is the token that the refusal
+// of such a save named, and null confirms nothing. The function has no default arguments, so all six are always sent.
+const saveScheduleArgs = (state, id = null, removalToken = null) => ({
   p_schedule_id: id,
   p_start_date: state.startDate,
   p_label: state.label,
   p_staffing: state.staffing,
   p_employee_ids: state.employeeIds,
-  p_confirm_removals: confirmRemovals,
+  p_removal_token: removalToken,
 });
+
+// The token of a set of assignments as save_schedule gives it: an md5 in hexadecimal. `anyRemovalToken` has that form and
+// is the token of no set, for the saves that must be refused before a token is looked at.
+const isRemovalToken = (value) => typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
+const anyRemovalToken = "0".repeat(32);
+// The tokens that refused saves named, each kept by its step for the later ones that send it.
+const removalTokens = {};
+// A save over RPC by the planner. `confirm` and `keep` name entries of `removalTokens`: the first is sent as the
+// confirmation (without it, null), the second takes the token that the refusal names. `state` and `id` are functions,
+// because the ids in them are only known once earlier steps have run.
+const plannerSaves =
+  (state, id, { confirm, keep } = {}) =>
+  async () => {
+    const result = await rpc(
+      "save_schedule",
+      await accessToken(planner),
+      saveScheduleArgs(state(), id(), removalTokens[confirm] ?? null),
+    );
+    if (keep !== undefined) removalTokens[keep] = parseJson(result.body)?.hint;
+    return result;
+  };
 
 // `check` predicates for the three tables, each given the state the schedule should be in and, as a function, the id of
 // the schedule (the smoke schedule unless another one is named). The cells and the people come back in no promised
@@ -1205,11 +1227,18 @@ const withoutPersonAssignSchedule = () => assignState("-no-person", { B: 4, C: 1
 const refusedCellAssignSchedule = () => assignState("-refused-cell", { B: 4, C: 1, D: 2, E: 1 });
 const refusedPersonAssignSchedule = () => assignState("-refused-person", { B: 4, C: 1, D: 2, E: 1 }, [smokeEmployeeId]);
 const refusedBothAssignSchedule = () => assignState("-refused-both", { C: 1, D: 2, E: 1 }, [smokeEmployeeId]);
-// The arguments of the signature that save_schedule had before S-04, which no longer exists.
+// The arguments of two signatures that save_schedule had and that no longer exist: the five of before S-04, and the six with
+// the flag p_confirm_removals where the token is now. A call of either shape finds no function.
 const oldSignatureArgs = () => {
   const args = saveScheduleArgs({ ...createdAssignSchedule(), label: `${assignScheduleLabel}-old-signature` });
-  delete args.p_confirm_removals;
+  delete args.p_removal_token;
   return args;
+};
+const flagSignatureArgs = () => ({ ...oldSignatureArgs(), p_confirm_removals: true });
+const noSuchFunction = {
+  statusNotClass: 2,
+  check: (error) => error.code === "PGRST202",
+  describe: "an error with the code PGRST202 (no such function)",
 };
 
 const assignmentIn = (cell, employeeId) => {
@@ -1263,9 +1292,13 @@ const isAssignments = (expected) => (rows) =>
     rows.map((row) => assignmentKey(row.shift_id, row.day_offset, row.employee_id)),
     expected().map((assignment) => assignmentKey(assignment.shiftId, assignment.dayOffset, assignment.employeeId)),
   );
-// PT409 is the refusal of a save that would take assignments along; the count comes back as text in `details`.
+// PT409 is the refusal of a save that would take assignments along; the count comes back as text in `details`, and the
+// token of the set in `hint`.
 const refusesRemoval = (count) => (error) =>
-  error.code === "PT409" && error.message === "Assignments would be removed" && error.details === String(count);
+  error.code === "PT409" &&
+  error.message === "Assignments would be removed" &&
+  error.details === String(count) &&
+  isRemovalToken(error.hint);
 const isAssignScheduleId = (id) => id === assignScheduleId;
 
 const plannerReadsAssignments = (name, expected, what) => [
@@ -1283,25 +1316,26 @@ const plannerReadsAssignSchedule = (name, state, expected, what) => [
   plannerReadsAssignments(name, expected, what),
 ];
 
-// A save of the assignment schedule over itself that the planner makes; `confirmRemovals` is passed on as it is.
-const plannerSavesAssignSchedule = (description, state, expected, confirmRemovals = false) => [
+// A save of the assignment schedule over itself that the planner makes; `tokens` says which one it sends and which one it
+// keeps (see `plannerSaves`).
+const plannerSavesAssignSchedule = (description, state, expected, tokens) => [
   `${planner.label}: rpc save_schedule ${description}`,
-  async () =>
-    rpc("save_schedule", await accessToken(planner), saveScheduleArgs(state(), assignScheduleId, confirmRemovals)),
+  plannerSaves(state, () => assignScheduleId, tokens),
   expected,
 ];
 const savesAssignSchedule = { status: 200, check: isAssignScheduleId, describe: "the id of the same schedule" };
 const refusesRemovalOf = (count) => ({
   status: 409,
   check: refusesRemoval(count),
-  describe: `an error with the code PT409, the message "Assignments would be removed" and the details "${count}"`,
+  describe: `an error with the code PT409, the message "Assignments would be removed", the details "${count}" and the token of the set in the hint`,
 });
 
 // A signed-in account without planner rights, at a time when the assignment schedule holds all six assignments: the table
 // looks empty, the policy turns down an insert, a delete and an update of a required count touch no row (the policies hide
 // them), and a save that would take assignments along with a removed cell finds no schedule, even though it carries the
-// confirmation (so that only the policies stand in the way). Each answer names its cause (see `policyTurnsDown`). The
-// planner's reads afterwards are the proof that nothing changed.
+// token of that very set, which the planner's step before these keeps as `others` (so that only the policies stand in the
+// way). Each answer names its cause (see `policyTurnsDown`). The planner's reads afterwards are the proof that nothing
+// changed.
 const notPlannerAssignmentSteps = (actor) => [
   [
     `${actor.label}: schedule_assignments read returns an empty list`,
@@ -1344,7 +1378,11 @@ const notPlannerAssignmentSteps = (actor) => [
       rpc(
         "save_schedule",
         await accessToken(actor),
-        saveScheduleArgs(assignState(`-${actor.label}-rpc`, { B: 3, C: 1, D: 2 }), assignScheduleId, true),
+        saveScheduleArgs(
+          assignState(`-${actor.label}-rpc`, { B: 3, C: 1, D: 2 }),
+          assignScheduleId,
+          removalTokens.others,
+        ),
       ),
     scheduleHidden,
   ],
@@ -1384,7 +1422,11 @@ const anonymousAssignmentSteps = [
       rpc(
         "save_schedule",
         undefined,
-        saveScheduleArgs(assignState(`-${anonymous.label}-rpc`, { B: 3, C: 1, D: 2 }), assignScheduleId, true),
+        saveScheduleArgs(
+          assignState(`-${anonymous.label}-rpc`, { B: 3, C: 1, D: 2 }),
+          assignScheduleId,
+          removalTokens.others,
+        ),
       ),
     { statusNotClass: 2, check: isFunctionDenied, describe: "a permission error (42501) for the function itself" },
   ],
@@ -1951,8 +1993,9 @@ const visitApiSchedulePage = (actor, status, expected) => [
 // needs a neighbour of another person in the same cell), every other step works with the first one. No employee of this
 // run is left to be outside the roster (the employee of the database steps does not exist yet), so the steps for a person
 // outside the roster name the id that no employee has: it breaks the same foreign key, the one to the roster. The saves
-// that drop cells A and B, which then hold assignments, are refused (409) until the body confirms them with
-// `confirmRemoval: true`. Every state is a function, because the ids in it are only known once earlier steps have run.
+// that drop cells A and B, which then hold assignments, are refused (409) until the body sends back the `removalToken` of
+// exactly the assignments in them. Every state is a function, because the ids in it are only known once earlier steps have
+// run.
 const routeScheduleLabel = `Smoke-${runId}-route-assign`;
 let routeScheduleId;
 const routeAssignmentsUrl = () => `/api/schedules/${routeScheduleId}/assignments`;
@@ -2031,10 +2074,34 @@ const deniedAssignmentCalls = (actor, status, reason) =>
 const isAssignmentWritten = (body) => body.ok === true && Object.keys(body).length === 1;
 const wasWritten = { status: 200, check: isAssignmentWritten, describe: "ok: true and nothing else" };
 const isUnsupportedMediaType = (body) => body.error === "unsupported_media_type";
-// The route does not take the confirmation of the save for one unless it is exactly true; the 409 says how many
-// assignments it would have removed.
+// The 409 of a save that would remove assignments says how many and names the token of that set, the one confirmation the
+// route takes.
 const wouldRemoveAssignments = (count) => (body) =>
-  body.error === "assignments_would_be_removed" && body.removed === count && Object.keys(body).length === 2;
+  body.error === "assignments_would_be_removed" &&
+  body.removed === count &&
+  isRemovalToken(body.removalToken) &&
+  Object.keys(body).length === 3;
+// A PUT of the route schedule that is refused for the `count` assignments it would remove. `body` is a function, as the
+// ids and tokens in it are only known once earlier steps have run. The token of the answer is kept in `removalTokens` as
+// `keep`; it must be the one kept as `sameAs` (the set is the same) and not the one kept as `differsFrom` (it has changed).
+const plannerIsAskedAboutRemoval = (name, body, count, { keep, sameAs, differsFrom } = {}) => [
+  `${planner.label}: PUT /api/schedules/<id> ${name}`,
+  async () => {
+    const result = await request(planner, routeScheduleUrl(), { method: "PUT", json: body() });
+    if (keep !== undefined) removalTokens[keep] = parseJson(result.body)?.removalToken;
+    return result;
+  },
+  {
+    status: 409,
+    contentType: "application/json",
+    cacheControl: "no-store",
+    check: (answer) =>
+      wouldRemoveAssignments(count)(answer) &&
+      (sameAs === undefined || answer.removalToken === removalTokens[sameAs]) &&
+      (differsFrom === undefined || answer.removalToken !== removalTokens[differsFrom]),
+    describe: `the error assignments_would_be_removed, removed: ${count} and the removalToken of that set, nothing else`,
+  },
+];
 const isRouteScheduleSaved = (body) =>
   isUuidText(body.id) && body.id === routeScheduleId && Object.keys(body).length === 1;
 
@@ -5753,7 +5820,11 @@ const approvalDatabaseSteps = [
   [
     `${planner.label}: rpc save_schedule on the approved schedule is rejected`,
     async () =>
-      rpc("save_schedule", await accessToken(planner), saveScheduleArgs(approvalState(), approvalScheduleId, true)),
+      rpc(
+        "save_schedule",
+        await accessToken(planner),
+        saveScheduleArgs(approvalState(), approvalScheduleId, anyRemovalToken),
+      ),
     alreadyApproved,
   ],
   ...plannerReadsSchedule(
@@ -6207,7 +6278,7 @@ const approvalRouteSteps = [
     "/api/schedules/<id> of the approved schedule is refused",
     "PUT",
     () => `/api/schedules/${approveRouteScheduleId}`,
-    () => ({ ...approveRouteState(), label: `${approveRouteLabel}-changed`, confirmRemoval: true }),
+    () => ({ ...approveRouteState(), label: `${approveRouteLabel}-changed`, removalToken: anyRemovalToken }),
     { status: 409, check: answersError("schedule_approved") },
   ),
   ...[
@@ -7436,15 +7507,23 @@ const versionDatabaseSteps = [
   })),
 
   // The start date of a version stays: the save that would also drop a person and cells changes nothing. With the date of
-  // the draft the same save goes through.
+  // the draft the same save goes through. Both send the token of that removal, which a refusal before them names.
+  [
+    `${planner.label}: rpc save_schedule taking the employee off the draft of R is refused without a confirmation`,
+    plannerSaves(
+      () => verState("R2"),
+      () => verIds.R2,
+      { keep: "version" },
+    ),
+    refusesRemovalOf(2),
+  ],
   [
     `${planner.label}: rpc save_schedule moving the start date of the draft of R is rejected`,
-    async () =>
-      rpc(
-        "save_schedule",
-        await accessToken(planner),
-        saveScheduleArgs({ ...verState("R2"), startDate: daysFromMyToday(verStarts.R + 1) }, verIds.R2, true),
-      ),
+    plannerSaves(
+      () => ({ ...verState("R2"), startDate: daysFromMyToday(verStarts.R + 1) }),
+      () => verIds.R2,
+      { confirm: "version" },
+    ),
     refusedWith(422, "PT422", "schedules: the start date of a version cannot change"),
   ],
   plannerReadsVersionHeaders("is unchanged after the refused writes to the draft of R", [
@@ -7457,7 +7536,11 @@ const versionDatabaseSteps = [
   ...plannerReadsVersion("of the draft of R after the refused writes", "R2", "R1"),
   [
     `${planner.label}: rpc save_schedule takes the employee off the draft of R`,
-    async () => rpc("save_schedule", await accessToken(planner), saveScheduleArgs(verState("R2"), verIds.R2, true)),
+    plannerSaves(
+      () => verState("R2"),
+      () => verIds.R2,
+      { confirm: "version" },
+    ),
     { status: 200, check: (id) => id === verIds.R2, describe: "the id of the same schedule" },
   ],
   ...plannerReadsVersion("of the corrected draft of R", "R2", "R2"),
@@ -10321,8 +10404,21 @@ const approvedCollisionSteps = [
   ],
   listShowsCollisions("the same links while the new version is a draft", collisionsOfVersion1),
   [
+    `${planner.label}: rpc save_schedule taking the shift of day 1 off the new version is refused without a confirmation`,
+    plannerSaves(
+      () => collState("v2"),
+      () => collIds.v2,
+      { keep: "collision" },
+    ),
+    refusesRemovalOf(1),
+  ],
+  [
     `${planner.label}: rpc save_schedule takes the shift of day 1 off the new version`,
-    async () => rpc("save_schedule", await accessToken(planner), saveScheduleArgs(collState("v2"), collIds.v2, true)),
+    plannerSaves(
+      () => collState("v2"),
+      () => collIds.v2,
+      { confirm: "collision" },
+    ),
     { status: 200, check: (id) => id === collIds.v2, describe: "the id of the same schedule" },
   ],
   plannerApprovesCollSchedule("v2", () => [collReportBody(), collEntryBody(), collFreeDayBody()]),
@@ -11936,7 +12032,9 @@ const steps = [
     wasWritten,
   ),
   // The save of the schedule over the routes: it refuses to drop cells A and B once they hold an assignment each, unless
-  // the body confirms it with exactly `confirmRemoval: true`. A refused save changes nothing, its label included.
+  // the body sends back the `removalToken` of exactly the assignments the refusal was about. A refused save changes
+  // nothing, its label included. Between a question and its confirmation the steps do what a second tab could: add an
+  // assignment to the set, and swap one of the set for another so that its size stays.
   plannerCallsAssignments(
     "POST",
     "adds an assignment in cell A",
@@ -11957,16 +12055,11 @@ const steps = [
     routeAssignmentsOf("A", "B", "C"),
     "the route schedule, with an assignment in each of its three cells",
   ),
-  plannerPutsSchedule(
-    "/api/schedules/<id> dropping two cells with assignments is refused without a confirmation",
-    routeScheduleUrl,
-    {
-      status: 409,
-      cacheControl: "no-store",
-      check: wouldRemoveAssignments(2),
-      describe: "the error assignments_would_be_removed and removed: 2, nothing else",
-    },
+  plannerIsAskedAboutRemoval(
+    "dropping two cells with assignments is refused without a confirmation",
     refusedRouteSchedule,
+    2,
+    { keep: "route" },
   ),
   ...plannerReadsRouteSchedule(
     "is unchanged after the refused PUT",
@@ -11974,25 +12067,65 @@ const steps = [
     routeAssignmentsOf("A", "B", "C"),
     "the route schedule, unchanged, with the label of before the refused save",
   ),
-  plannerPutsSchedule(
-    '/api/schedules/<id> with confirmRemoval "yes" is refused like no confirmation',
-    routeScheduleUrl,
-    {
-      status: 409,
-      cacheControl: "no-store",
-      check: wouldRemoveAssignments(2),
-      describe: "the error assignments_would_be_removed and removed: 2, nothing else",
-    },
-    () => ({ ...refusedRouteSchedule(), confirmRemoval: "yes" }),
+  plannerIsAskedAboutRemoval(
+    "with confirmRemoval true is refused like no confirmation",
+    () => ({ ...refusedRouteSchedule(), confirmRemoval: true }),
+    2,
+    { sameAs: "route" },
   ),
   ...plannerReadsRouteSchedule(
-    'is unchanged after the PUT with confirmRemoval "yes"',
+    "is unchanged after the PUT with confirmRemoval true",
     routeSchedule,
     routeAssignmentsOf("A", "B", "C"),
     "the route schedule, unchanged, with the label of before the refused save",
   ),
+  plannerCallsAssignments(
+    "POST",
+    "adds an assignment in cell A for the second person, after the question",
+    routeAssignmentsUrl,
+    () => ({ json: routeAssignment("A", secondApiEmployeeId) }),
+    wasWritten,
+  ),
+  plannerIsAskedAboutRemoval(
+    "with the token of before an assignment was added is refused with the new count and token",
+    () => ({ ...refusedRouteSchedule(), removalToken: removalTokens.route }),
+    3,
+    { keep: "routeAdded", differsFrom: "route" },
+  ),
+  ...plannerReadsRouteSchedule(
+    "is unchanged after the PUT with the token of before the added assignment",
+    routeSchedule,
+    routeAssignmentsAmong(["A", "first"], ["A", "second"], ["B", "first"], ["C", "first"]),
+    "the route schedule, unchanged, with the assignment added after the question",
+  ),
+  plannerCallsAssignments(
+    "DELETE",
+    "removes the assignment of cell B of the first person, after the second question",
+    routeAssignmentsUrl,
+    () => ({ json: routeAssignment("B") }),
+    wasWritten,
+  ),
+  plannerCallsAssignments(
+    "POST",
+    "adds the assignment of cell B for the second person in its place",
+    routeAssignmentsUrl,
+    () => ({ json: routeAssignment("B", secondApiEmployeeId) }),
+    wasWritten,
+  ),
+  plannerIsAskedAboutRemoval(
+    "with the token of before one assignment was swapped for another is refused with the same count and a new token",
+    () => ({ ...refusedRouteSchedule(), removalToken: removalTokens.routeAdded }),
+    3,
+    { keep: "routeSwapped", differsFrom: "routeAdded" },
+  ),
+  ...plannerReadsRouteSchedule(
+    "is unchanged after the PUT with the token of before the swap",
+    routeSchedule,
+    routeAssignmentsAmong(["A", "first"], ["A", "second"], ["B", "second"], ["C", "first"]),
+    "the route schedule, unchanged, with the swapped assignment",
+  ),
   plannerPutsSchedule(
-    "/api/schedules/<id> with confirmRemoval true drops the cells and their assignments",
+    "/api/schedules/<id> with the current removalToken drops the cells and their assignments",
     routeScheduleUrl,
     {
       status: 200,
@@ -12000,7 +12133,7 @@ const steps = [
       check: isRouteScheduleSaved,
       describe: "the id of the same schedule and nothing else",
     },
-    () => ({ ...trimmedRouteSchedule(), confirmRemoval: true }),
+    () => ({ ...trimmedRouteSchedule(), removalToken: removalTokens.routeSwapped }),
   ),
   ...plannerReadsRouteSchedule(
     "shows the schedule without cells A and B and only the assignment of cell C",
@@ -13843,8 +13976,8 @@ const steps = [
   // and the person must belong to the schedule (composite foreign keys), the source is manual or generated, an entry is
   // never updated, and nobody but a planner sees or changes one. A save of the schedule changes only the difference: it
   // keeps the assignments of every cell and person that stays, and it takes those of a removed cell or person along only
-  // when the caller confirms (PT409 otherwise, with nothing changed). These steps use a schedule of their own (see
-  // assignState), after the shifts and people above.
+  // when the caller sends the token of exactly that set (PT409 otherwise, with nothing changed). These steps use a schedule
+  // of their own (see assignState), after the shifts and people above.
   [
     `${planner.label}: rpc save_schedule creates the schedule for the assignment steps`,
     async () => {
@@ -13860,19 +13993,20 @@ const steps = [
     () => [],
     "the new assignment schedule (4 cells, 2 people, no assignments)",
   ),
-  // The function has six parameters and no defaults; the signature of five was dropped, so a call of the old shape finds
+  // The function has six parameters and no defaults; the old signatures were dropped, so a call of either old shape finds
   // no function (PostgREST: PGRST202) and, above all, creates nothing.
   [
     `${planner.label}: rpc save_schedule with the five arguments of the old signature is rejected`,
     async () => rpc("save_schedule", await accessToken(planner), oldSignatureArgs()),
-    {
-      statusNotClass: 2,
-      check: (error) => error.code === "PGRST202",
-      describe: "an error with the code PGRST202 (no such function)",
-    },
+    noSuchFunction,
   ],
   [
-    `${planner.label}: schedules read finds no schedule left by the old signature`,
+    `${planner.label}: rpc save_schedule with the flag p_confirm_removals in place of the token is rejected`,
+    async () => rpc("save_schedule", await accessToken(planner), flagSignatureArgs()),
+    noSuchFunction,
+  ],
+  [
+    `${planner.label}: schedules read finds no schedule left by the old signatures`,
     async () =>
       schedulesTable("GET", { token: await accessToken(planner), query: `?label=like.${assignScheduleLabel}-old*` }),
     { status: 200, check: isEmptyList, describe: "an empty list" },
@@ -13935,6 +14069,13 @@ const steps = [
     { status: 201 },
   ],
   plannerReadsAssignments("shows all six assignments", allAssignments, "the six assignments"),
+  // The set that the accounts below try to remove, as the planner is asked about it: they send its token.
+  plannerSavesAssignSchedule(
+    "dropping a cell with assignments names the set that the other accounts then try to confirm",
+    () => assignState("-refused-others", { B: 3, C: 1, D: 2 }),
+    refusesRemovalOf(2),
+    { keep: "others" },
+  ),
   ...notPlannerAssignmentSteps(employee),
   ...notPlannerAssignmentSteps(noRole),
   ...anonymousAssignmentSteps,
@@ -13995,14 +14136,16 @@ const steps = [
     allAssignments,
     "the assignment schedule, unchanged",
   ),
-  // Removing a cell or a person that holds assignments: refused without a confirmation, with the count in the error and
-  // nothing changed (the label of the refused save included), then done with it, as the planner, and only those
-  // assignments go. Cell A holds two assignments, the API employee three of the four that are left after it, and a save
-  // that drops cell B and the API employee together touches four (not five: an assignment is counted once).
+  // Removing a cell or a person that holds assignments: refused without a confirmation, with the count and the token of the
+  // set in the error and nothing changed (the label of the refused save included), then done with that token, as the
+  // planner, and only those assignments go. Cell A holds two assignments, the API employee three of the four that are left
+  // after it, and a save that drops cell B and the API employee together touches four (not five: an assignment is counted
+  // once), which the token of the three does not confirm.
   plannerSavesAssignSchedule(
     "dropping a cell with assignments is refused without a confirmation",
     refusedCellAssignSchedule,
     refusesRemovalOf(2),
+    { keep: "cell" },
   ),
   ...plannerReadsAssignSchedule(
     "is unchanged after the refused removal of a cell",
@@ -14014,7 +14157,7 @@ const steps = [
     "dropping the cell with a confirmation removes its assignments",
     withoutCellAssignSchedule,
     savesAssignSchedule,
-    true,
+    { confirm: "cell" },
   ),
   ...plannerReadsAssignSchedule(
     "shows the schedule without cell A and the two assignments in it",
@@ -14026,6 +14169,7 @@ const steps = [
     "dropping a person with assignments is refused without a confirmation",
     refusedPersonAssignSchedule,
     refusesRemovalOf(3),
+    { keep: "person" },
   ),
   ...plannerReadsAssignSchedule(
     "is unchanged after the refused removal of a person",
@@ -14034,10 +14178,10 @@ const steps = [
     "the assignment schedule, unchanged, with the label of before the refused save",
   ),
   plannerSavesAssignSchedule(
-    "dropping a cell and a person is refused when the confirmation is null, and counts each assignment once",
+    "dropping a cell and a person is refused with the token of the person alone, and counts each assignment once",
     refusedBothAssignSchedule,
     refusesRemovalOf(4),
-    null,
+    { confirm: "person" },
   ),
   ...plannerReadsAssignSchedule(
     "is unchanged after the refused removal of a cell and a person",
@@ -14049,7 +14193,7 @@ const steps = [
     "dropping the person with a confirmation removes their assignments",
     withoutPersonAssignSchedule,
     savesAssignSchedule,
-    true,
+    { confirm: "person" },
   ),
   ...plannerReadsAssignSchedule(
     "shows the schedule without the API employee and the three assignments of that person",

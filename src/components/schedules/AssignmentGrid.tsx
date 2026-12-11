@@ -4,15 +4,18 @@ import { ServerError } from "@/components/auth/ServerError";
 import { useApproval } from "@/components/hooks/useApproval";
 import { useAssignments } from "@/components/hooks/useAssignments";
 import { useGeneration } from "@/components/hooks/useGeneration";
+import { useReconcile } from "@/components/hooks/useReconcile";
 import { useViolations } from "@/components/hooks/useViolations";
 import { useWorkload, type WorkloadText } from "@/components/hooks/useWorkload";
 import { ApprovalSection } from "@/components/schedules/ApprovalSection";
 import { GENERATED_ENTRY_ID, GenerationSection } from "@/components/schedules/GenerationSection";
 import { ViolationList } from "@/components/schedules/ViolationList";
+import { Button } from "@/components/ui/button";
 import { unavailableShift } from "@/lib/schedule-options";
 import { absenceMarkers, formatAbsenceMarker } from "@/lib/services/absence";
 import { assignmentKey, employeeDayKey, type ShownAssignment } from "@/lib/services/assignment";
 import { summarizeViolations } from "@/lib/services/rules";
+import { formatClickError, hasUncertainError } from "@/lib/services/save-outcome";
 import { PERIOD_DAYS, dayColumns } from "@/lib/services/schedule";
 import { formatCellMarker, formatViolationCounts } from "@/lib/services/violation-view";
 import { cn } from "@/lib/utils";
@@ -50,7 +53,7 @@ interface Props {
 // repeated here on purpose rather than lifted into a shared module.
 const stickyCell = "sticky left-0 z-10 min-w-44 max-w-56 border-r border-white/10 bg-slate-800";
 const shiftButtonClass =
-  "flex min-h-8 w-full items-start gap-1 rounded-md border px-1.5 py-1 text-left text-xs leading-snug transition-colors focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-hidden";
+  "flex min-h-8 w-full items-start gap-1 rounded-md border px-1.5 py-1 text-left text-xs leading-snug transition-colors focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-hidden aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
 // A pressed button differs from the others by fill, border, weight and a tick, not only by colour.
 const shiftButtonPressedClass = "border-purple-200 bg-purple-600 font-semibold text-white hover:bg-purple-500";
 const shiftButtonIdleClass = "border-white/20 bg-white/5 text-blue-100/80 hover:bg-white/15 hover:text-white";
@@ -190,12 +193,14 @@ function PersonHours({ hours }: { hours: WorkloadText | undefined }) {
 
 export default function AssignmentGrid({ schedule, shifts, employees, assignments, absences, approved, basis }: Props) {
   const readOnly = approved !== undefined;
-  const approval = useApproval(schedule.id);
-  const { list, byEmployeeDay, coverage, generatedKeys, busy, error, toggle, addGenerated, removeGenerated } =
+  const reconcile = useReconcile(schedule.id);
+  const approval = useApproval(schedule.id, reconcile);
+  const { list, byEmployeeDay, coverage, generatedKeys, busy, errors, toggle, addGenerated, removeGenerated } =
     useAssignments({
       scheduleId: schedule.id,
       staffing: schedule.staffing,
       initial: assignments,
+      reconcile,
     });
   const generation = useGeneration({
     scheduleId: schedule.id,
@@ -203,8 +208,14 @@ export default function AssignmentGrid({ schedule, shifts, employees, assignment
     onAdded: addGenerated,
     onRemoved: removeGenerated,
   });
-  // While the schedule is being approved, or a proposal stored or removed, nothing changes under it.
-  const locked = approval.pending || generation.pending;
+  // After a save whose result is unknown, until the server has said whether the page can be loaded again.
+  const checking = reconcile.state === "checking";
+  // An uncertain click is told only once the page turned out to be out of reach: when it answers, it is loaded again
+  // without a word.
+  const shownErrors = checking ? errors.filter((error) => !error.uncertain) : errors;
+  const unconfirmedClick = hasUncertainError(shownErrors);
+  // While the schedule is being approved, a proposal stored or removed, or the server asked, nothing changes under it.
+  const locked = approval.pending || generation.pending || checking;
   // The rules read the optimistic list of the hook, so they follow every click, a click that is taken back included. They get
   // the shifts of the dictionary only, never the placeholder of `shiftLayout`, which has no hours. The absences are what the
   // page loaded: nothing in the grid changes them.
@@ -269,10 +280,32 @@ export default function AssignmentGrid({ schedule, shifts, employees, assignment
           failed={violations.failed}
           saving={busy.size > 0}
           approving={approval.pending}
+          checking={checking}
+          unconfirmedClick={unconfirmedClick}
+          unconfirmedApproval={approval.unconfirmed}
         />
       )}
 
-      <ServerError message={error} />
+      {/* Mounted before it has anything to say, so that a screen reader announces the sentence when it comes. */}
+      {readOnly ? null : (
+        <div role="status">
+          {checking ? <p className="text-muted-foreground mb-2 text-sm">Sprawdzam, czy zapis się udał…</p> : null}
+        </div>
+      )}
+
+      {/* One message for each entry whose save is not confirmed, which stays until that entry is saved. */}
+      {shownErrors.length > 0 ? (
+        <div className="space-y-2">
+          {shownErrors.map((error) => (
+            <ServerError key={error.key} message={formatClickError(error)} />
+          ))}
+        </div>
+      ) : null}
+      {unconfirmedClick ? (
+        <Button type="button" variant="outline" onClick={reconcile.reload} className="mt-2">
+          Odśwież stronę
+        </Button>
+      ) : null}
 
       {/* `relative`: the visually hidden texts (`sr-only`) are positioned absolutely, and without a positioned scroll container
           they escape its clipping and widen the whole page on a narrow screen. */}
@@ -324,21 +357,22 @@ export default function AssignmentGrid({ schedule, shifts, employees, assignment
                             const key = assignmentKey(employee.id, column.offset, shift.id);
                             const inFlight = busy.has(key);
                             const generated = !readOnly && generatedKeys.has(key);
+                            const label = `${employee.name}, ${column.label}, ${shiftTitle(shift)}`;
                             return (
                               <button
                                 key={shift.id}
                                 type="button"
                                 disabled={readOnly}
                                 aria-pressed={pressed}
-                                aria-label={`${employee.name}, ${column.label}, ${shiftTitle(shift)}`}
+                                aria-label={label}
                                 // The name stays as it is; that the entry is generated is its description.
                                 aria-describedby={generated ? GENERATED_ENTRY_ID : undefined}
                                 // Not `disabled` while the request is in flight: the button would drop the keyboard focus. A
                                 // click in the meantime is ignored by the hook.
                                 aria-busy={inFlight ? true : undefined}
-                                // While an approval or a generation is on its way nothing changes under it; an open
-                                // confirmation closes, so it does not come back after the save and take the focus, and the
-                                // sentences about the last generation go.
+                                // While an approval or a generation is on its way, or the server is asked after an unknown
+                                // result, nothing changes under it; an open confirmation closes, so it does not come back
+                                // after the save and take the focus, and the sentences about the last generation go.
                                 aria-disabled={locked ? true : undefined}
                                 onClick={() => {
                                   if (locked) {
@@ -346,7 +380,7 @@ export default function AssignmentGrid({ schedule, shifts, employees, assignment
                                   }
                                   approval.cancel();
                                   generation.cancel();
-                                  void toggle(employee.id, column.offset, shift.id);
+                                  void toggle(employee.id, column.offset, shift.id, label);
                                 }}
                                 className={cn(
                                   shiftButtonClass,
@@ -459,6 +493,8 @@ export default function AssignmentGrid({ schedule, shifts, employees, assignment
           failed={violations.failed}
           // A proposal that is being stored or removed is assignments being saved.
           saving={busy.size > 0 || generation.pending}
+          checking={checking}
+          unconfirmedClick={unconfirmedClick}
           newVersion={schedule.version >= 2}
         />
       )}

@@ -34,6 +34,15 @@ const MOVE_NOTE_ID = "startDate-assignments";
 const VERSION_DATE_NOTE = "Data początkowa wersji jest stała: wersja dotyczy tych samych dni co poprzednia.";
 const OUTCOME_UNKNOWN_NOTE =
   "Nie wiadomo, czy grafik został zapisany: nie przyszła odpowiedź z serwera. Zapis jest wyłączony, żeby nie utworzyć drugiego takiego samego grafiku. Najpierw sprawdź listę grafików.";
+// Added to the question about a removal when it comes back after a confirmation, because the assignments are not the ones
+// the planner confirmed any more.
+const REMOVAL_CHANGED_NOTE =
+  "Przypisania zmieniły się od poprzedniego pytania. Sprawdź liczbę i potwierdź jeszcze raz.";
+
+function removalWarning(count: number, repeated: boolean): string {
+  const warning = `Zapis usunie przypisania pracowników. Liczba przypisań do usunięcia: ${count}. Dotyczy zmiany lub osoby, którą usuwasz z grafiku.`;
+  return repeated ? `${warning} ${REMOVAL_CHANGED_NOTE}` : warning;
+}
 
 // The line under the date field: the seven days the typed date starts, or null while it is not a valid date.
 function periodPreview(startDate: string): string | null {
@@ -154,11 +163,15 @@ export default function ScheduleForm({ shifts, employees, schedule, assignmentCo
 
       {removal ? (
         // A warning, not an error: nothing is wrong with the form, the save only needs a yes. Only the sentence is the alert,
-        // so a screen reader does not read the buttons out with it; the safe button takes the focus.
-        <div className="space-y-3 rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm text-amber-100/90">
+        // so a screen reader does not read the buttons out with it; the safe button takes the focus. The key makes a question
+        // about another set a new block, so it is announced and takes the focus again.
+        <div
+          key={removal.token}
+          className="space-y-3 rounded-xl border border-amber-300/20 bg-amber-300/10 px-4 py-3 text-sm text-amber-100/90"
+        >
           <p role="alert" className="flex items-start gap-2">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            {`Zapis usunie przypisania pracowników. Liczba przypisań do usunięcia: ${removal.count}. Dotyczy zmiany lub osoby, którą usuwasz z grafiku.`}
+            {removalWarning(removal.count, removal.repeated)}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button

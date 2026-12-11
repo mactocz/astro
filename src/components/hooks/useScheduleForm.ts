@@ -24,10 +24,13 @@ export interface ScheduleFormValues {
 
 /**
  * A save that the server refused because it would delete assignments with a cell or a person: how many it would delete,
- * and the already validated value to send again once the planner confirms.
+ * the token of that set and the already validated value, both to send once the planner confirms.
  */
 export interface PendingRemoval {
   count: number;
+  token: string;
+  /** True when this question answers a confirmation: the assignments changed since the planner was asked before. */
+  repeated: boolean;
   value: ScheduleInput;
 }
 
@@ -104,29 +107,40 @@ interface ErrorBody {
   unknownReference: boolean;
   /** True for a 409 `schedule_approved`: the schedule was approved in the meantime and is locked. */
   approved: boolean;
-  /** The number of assignments the save would delete, from a 409 `assignments_would_be_removed`; null for anything else. */
-  removed: number | null;
+  /**
+   * The number of assignments the save would delete and the token of that set, from a 409
+   * `assignments_would_be_removed`; null for anything else.
+   */
+  removal: { count: number; token: string } | null;
 }
 
-// The `errors` of a 422 answer, whether it is the `unknown_reference` one, and the `removed` of a 409 answer (a whole
-// number of 1 or more, or it is no confirmation to ask for); none of them when the body is not JSON.
+// The `errors` of a 422 answer, whether it is the `unknown_reference` one, and the `removed` and `removalToken` of a 409
+// answer (a whole number of 1 or more and a text that is not empty, or it is no confirmation to ask for); none of them
+// when the body is not JSON.
 async function readErrorBody(response: Response): Promise<ErrorBody> {
   try {
-    const body = (await response.json()) as { errors?: unknown; error?: unknown; removed?: unknown } | null;
+    const body = (await response.json()) as {
+      errors?: unknown;
+      error?: unknown;
+      removed?: unknown;
+      removalToken?: unknown;
+    } | null;
     return {
       errors: typeof body?.errors === "object" && body.errors !== null ? body.errors : null,
       unknownReference: body?.error === "unknown_reference",
       approved: body?.error === "schedule_approved",
-      removed:
+      removal:
         body?.error === "assignments_would_be_removed" &&
         typeof body.removed === "number" &&
         Number.isInteger(body.removed) &&
-        body.removed >= 1
-          ? body.removed
+        body.removed >= 1 &&
+        typeof body.removalToken === "string" &&
+        body.removalToken !== ""
+          ? { count: body.removed, token: body.removalToken }
           : null,
     };
   } catch {
-    return { errors: null, unknownReference: false, approved: false, removed: null };
+    return { errors: null, unknownReference: false, approved: false, removal: null };
   }
 }
 
@@ -151,7 +165,7 @@ export function useScheduleForm({
   // The shift added last: the first cell of its row takes the keyboard focus when the row appears.
   const [focusShiftId, setFocusShiftId] = useState<string | null>(null);
   // Set when the server refused a save that would delete assignments; the form then asks for a confirmation. Any change to
-  // a value clears it (the server asks again if the number differs for the new value).
+  // a value clears it (the server asks again for what the new value would delete).
   const [removal, setRemoval] = useState<PendingRemoval | null>(null);
   // Set when the request to create a schedule threw: no answer came back, so it is not known whether the schedule was
   // stored. A new POST could add it a second time (a period is not unique, on purpose), so saving stays blocked until the
@@ -219,20 +233,21 @@ export function useScheduleForm({
     clearError("employeeIds");
   }
 
-  // `confirmRemoval` is true only when the planner has confirmed a refused save: the body then carries `confirmRemoval:
-  // true`, and the server deletes the assignments of the cells and people the value leaves out.
-  async function save(value: ScheduleInput, confirmRemoval = false) {
+  // `removalToken` is set only when the planner has confirmed a refused save: the body then carries the token of the set
+  // the question was about, and the server deletes the assignments of the cells and people the value leaves out if they
+  // are still exactly that set.
+  async function save(value: ScheduleInput, removalToken: string | null = null) {
     setFieldErrors({});
     setServerError(null);
     setPending(true);
     // What to ask the planner to confirm once this save is over. A retry leaves the old question on screen while it runs
-    // and replaces it with the answer: the new count when the server refuses again, nothing for any other outcome.
+    // and replaces it with the answer: the new question when the server refuses again, nothing for any other outcome.
     let refused: PendingRemoval | null = null;
     try {
       const response = await fetch(schedule ? `/api/schedules/${schedule.id}` : "/api/schedules", {
         method: schedule ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(confirmRemoval ? { ...value, confirmRemoval: true } : value),
+        body: JSON.stringify(removalToken === null ? value : { ...value, removalToken }),
       });
       if (response.status === 200 || response.status === 201) {
         // Stays pending until the page is gone, so a second click cannot save twice. `replace` keeps the saved form out
@@ -241,13 +256,13 @@ export function useScheduleForm({
         return;
       }
       if (response.status === 409) {
-        // Nothing was stored. A 409 that does not say how many assignments it is about is no question to put to the
-        // planner, so it is a failed save like any other.
+        // Nothing was stored. A 409 that does not say how many assignments it is about, or has no token to confirm them
+        // with, is no question to put to the planner, so it is a failed save like any other.
         const body = await readErrorBody(response);
-        if (body.removed === null) {
+        if (body.removal === null) {
           setServerError(body.approved ? APPROVAL_MESSAGES.schedule_approved : SAVE_ERROR);
         } else {
-          refused = { count: body.removed, value };
+          refused = { ...body.removal, repeated: removalToken !== null, value };
         }
       } else if (response.status === 422) {
         const body = await readErrorBody(response);
@@ -314,7 +329,7 @@ export function useScheduleForm({
     if (pending || !removal) {
       return;
     }
-    await save(removal.value, true);
+    await save(removal.value, removal.token);
   }
 
   function backToEditing() {
