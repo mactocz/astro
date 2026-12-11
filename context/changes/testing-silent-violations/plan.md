@@ -325,19 +325,19 @@ Brak migracji. Praca na branchu `testing-silent-violations` z pull requestem do 
 
 #### Automated
 
-- [x] 3.1 `npm test` przechodzi z testami pozostałych tras i modułów
-- [x] 3.2 Testy generatora czerwienieją po usunięciu sprawdzenia `readShownSchedule`
-- [x] 3.3 Testy własnych nieobecności czerwienieją, gdy błąd odczytu zamienia się w pustą listę
-- [x] 3.4 Testy `approvals.ts` czerwienieją po usunięciu `assertExactCount`
-- [x] 3.5 `npm run lint` i `npx astro check` przechodzą
-- [x] 3.6 W `src`, `supabase` i `scripts` zmienione są tylko testy i `src/lib/testing/`
+- [x] 3.1 `npm test` przechodzi z testami pozostałych tras i modułów — 7609fd1
+- [x] 3.2 Testy generatora czerwienieją po usunięciu sprawdzenia `readShownSchedule` — 7609fd1
+- [x] 3.3 Testy własnych nieobecności czerwienieją, gdy błąd odczytu zamienia się w pustą listę — 7609fd1
+- [x] 3.4 Testy `approvals.ts` czerwienieją po usunięciu `assertExactCount` — 7609fd1
+- [x] 3.5 `npm run lint` i `npx astro check` przechodzą — 7609fd1
+- [x] 3.6 W `src`, `supabase` i `scripts` zmienione są tylko testy i `src/lib/testing/` — 7609fd1
 
 ### Phase 4: Cookbook i zamknięcie etapu
 
 #### Automated
 
-- [ ] 4.1 `npm test`, `npm run lint` i `npx astro check` przechodzą
-- [ ] 4.2 `npx prettier --check context/foundation/test-plan.md` przechodzi
+- [x] 4.1 `npm test`, `npm run lint` i `npx astro check` przechodzą
+- [x] 4.2 `npx prettier --check context/foundation/test-plan.md` przechodzi
 
 #### Manual
 
