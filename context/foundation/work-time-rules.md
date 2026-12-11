@@ -1,6 +1,6 @@
 ---
 title: Reguły czasu pracy w MVP (Polska) — wartości progów i źródła
-status: decyzje D1-D6 zaakceptowane przez autora 2026-10-16; wartości z aktów zweryfikowane w tekście (nie jest poradą prawną); decyzja D7 (nieobecności a norma tygodniowa) zaakceptowana przez autora 2026-11-26
+status: decyzje D1-D6 zaakceptowane przez autora 2026-10-16; wartości z aktów zweryfikowane w tekście (nie jest poradą prawną); decyzja D7 (nieobecności a norma tygodniowa) zaakceptowana przez autora 2026-11-26; decyzja D8 (zmiany dzielone) przyjęta przez autora 2026-12-11
 researched_at: 2026-10-16
 jurisdiction: PL, Kodeks pracy
 legal_state: Kodeks pracy, tekst jednolity Dz.U. 2026 poz. 1245 (stan na 2026-08-27); ustawa o dniach wolnych od pracy, tekst jednolity Dz.U. 2025 poz. 296
@@ -83,6 +83,7 @@ Autor zaakceptował wszystkie sześć propozycji bez zmian.
 | D5 | Skąd wziąć kalendarz świąt do wymiaru? | wyliczać z art. 1 ustawy o dniach wolnych od pracy (w tym święta ruchome) | S-06 |
 | D6 | Jak potraktować wymóg rozkładu na co najmniej miesiąc i przekazania z tygodniowym wyprzedzeniem (art. 129 § 3) względem grafików tygodniowych? | grafik tygodniowy zostaje; UI i dokumentacja ostrzegają, że nie zastępuje formalnego rozkładu | S-03, S-05 |
 | D7 | Czy zatwierdzona nieobecność obniża normę tygodniową i o ile? | tak: o 8 h × etat za każdy odrębny dzień od poniedziałku do piątku niebędący świętem, który obejmuje zatwierdzona nieobecność; wniosek (`requested`) i odrzucona (`rejected`) niczego nie obniżają; dolne ograniczenie 0; święta nie są odejmowane drugi raz (zob. niżej) | S-07 |
+| D8 | Czy Shiftly obsługuje zmiany dzielone? | nie: zespół ich nie stosuje; przerwa między każdymi dwiema kolejnymi zmianami musi mieć co najmniej 11 h, także w obrębie jednej doby (zob. niżej) | S-05 |
 
 Skutek w roadmapie: `S-05` i `S-06` zmieniły status z `blocked` na `proposed`; pytanie nr 2 z PRD jest rozwiązane.
 
@@ -110,6 +111,10 @@ Decyzja:
 Przykłady (pełny etat): tydzień od poniedziałku 02.11.2026 bez świąt i urlop od wtorku 03.11 do czwartku 05.11 dają 40 h minus 3 × 8 h = 16 h. Tydzień od wtorku 10.11.2026 ze świętem w środę 11.11 i urlop od wtorku 10.11 do piątku 13.11 dają 40 h minus 8 h (święto) minus 3 × 8 h (wtorek, czwartek i piątek; środa jest świętem i nie liczy się drugi raz) = 8 h. Dla 1/2 etatu obie wartości są proporcjonalnie mniejsze (8 h i 4 h).
 
 D7 dotyczy tylko normy tygodniowej grafiku, liczonej jak w S-05 i S-06 (40 h × etat, 8 h × etat za święto w siedmiu dniach grafiku); nie rozstrzyga zestawiania grafiku tygodniowego z miesięcznym okresem rozliczeniowym (D2) i nie zmienia limitów krytycznych (odpoczynek dobowy i tygodniowy, 8 h na dobę, 48 h w tygodniu). Kolizja zmiany z nieobecnością (reguły `absence` i `absence_requested`) nie wynika z D7 ani z progu ustawowego, tylko z PRD (US-01): zatwierdzona jest krytyczna, niezatwierdzona to ostrzeżenie, odrzucona jest pomijana.
+
+### D8: zmiany dzielone (dopisana przy etapie 2 planu testów)
+
+Autor rozstrzygnął 2026-12-11: zmian dzielonych nie ma. Odpoczynek dobowy zostaje, jak działa od S-05: przerwa między każdą parą kolejnych zmian jednej osoby musi mieć co najmniej 11 godzin (próg włącznie), inaczej jest krytyczne naruszenie i grafiku nie da się zatwierdzić. Obejmuje to zmianę dzieloną (06:00-10:00 i 14:00-18:00, przerwa 4 h) oraz dwie zmiany stykające się (06:00-10:00 i 10:00-14:00, przerwa 0). Reguła jest surowsza niż brzmienie art. 132 § 1, które mówi o 11 godzinach nieprzerwanego odpoczynku w dobie, a nie przed każdą zmianą; interpretacji prawnej ta decyzja nie rozstrzyga. Zastępuje uwagę z S-04, że podzielony dzień pozostaje możliwy: da się go przypisać, ale nie zatwierdzić.
 
 ## Źródła
 

@@ -170,7 +170,8 @@ export async function countPendingRequests(supabase: SupabaseClient): Promise<nu
   if (error) {
     throw readFailure("count_requests", error);
   }
-  if (count === null) {
+  // NaN is what supabase-js reads from an answer with `*` in the place of the number.
+  if (count === null || !Number.isInteger(count)) {
     throw new Error("Reading absences failed (count_requests): the database gave no exact count.");
   }
   return count;
