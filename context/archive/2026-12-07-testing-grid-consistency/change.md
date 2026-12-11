@@ -1,10 +1,10 @@
 ---
 change_id: testing-grid-consistency
 title: Testing grid consistency
-status: impl_reviewed
+status: archived
 created: 2026-12-07
 updated: 2026-12-11
-archived_at: null
+archived_at: 2026-12-11T10:52:30Z
 ---
 
 ## Notes
