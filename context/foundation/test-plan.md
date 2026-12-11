@@ -59,12 +59,12 @@ Poza mapą:
 
 ## 3. Phased Rollout
 
-| #   | Phase name                    | Goal (one line)                                                                      | Risks covered     | Test types              | Status      | Change folder            |
-| --- | ----------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ----------------------- | ----------- | ------------------------ |
-| 1   | Spójność siatki z bazą        | Dowieść, że planista nie zatwierdza ani nie traci tego, czego nie widzi na ekranie   | #1                | e2e (Playwright) + unit | complete    | testing-grid-consistency |
-| 2   | Naruszenie nie znika po cichu | Dowieść, że reguły zgadzają się z dokumentem, a brak danych nie udaje braku naruszeń | #2, #3            | unit + integration      | not started | —                        |
-| 3   | Kompletna macierz dostępu     | Dowieść, że nowy obiekt bez zadeklarowanego dostępu dla każdej roli nie przechodzi   | #4                | integration             | not started | —                        |
-| 4   | Bramki jakości                | Utrwalić poziom w CI, przy commicie i przed wdrożeniem                               | #5, cross-cutting | gates                   | not started | —                        |
+| #   | Phase name                    | Goal (one line)                                                                      | Risks covered     | Test types              | Status        | Change folder             |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ----------------------- | ------------- | ------------------------- |
+| 1   | Spójność siatki z bazą        | Dowieść, że planista nie zatwierdza ani nie traci tego, czego nie widzi na ekranie   | #1                | e2e (Playwright) + unit | complete      | testing-grid-consistency  |
+| 2   | Naruszenie nie znika po cichu | Dowieść, że reguły zgadzają się z dokumentem, a brak danych nie udaje braku naruszeń | #2, #3            | unit + integration      | change opened | testing-silent-violations |
+| 3   | Kompletna macierz dostępu     | Dowieść, że nowy obiekt bez zadeklarowanego dostępu dla każdej roli nie przechodzi   | #4                | integration             | not started   | —                         |
+| 4   | Bramki jakości                | Utrwalić poziom w CI, przy commicie i przed wdrożeniem                               | #5, cross-cutting | gates                   | not started   | —                         |
 
 ## 4. Stack
 
@@ -146,6 +146,8 @@ Wyłączenia pochodzą z dokumentów, nie z pytania 5 wywiadu (nie zostało zada
 - **Trzy wąskie luki w spójności siatki, przyjęte przez autora 2026-12-07** — zapis propozycji generatora sprawdza aktualność strony i zapisuje bez blokady, więc zmiana między jednym a drugim nie zostanie wykryta; „Usuń wygenerowane” porównuje z siatką tylko liczbę wpisów, więc inny zestaw tej samej wielkości przejdzie; wyjście ze strony w trakcie zapisu nie zostało sprawdzone. Re-evaluate if autor cofnie którąś z tych decyzji. (Source: plan zmiany `testing-grid-consistency`; `CLAUDE.md`, akapit o wyniku zapisu w siatce.)
 - **Przeładowanie po niepewnym zapisie może wyprzedzić ten zapis, przyjęte przez autora 2026-12-11** — gdy odpowiedź ginie albo strona porzuca zapis po 30 s, a zapis na serwerze jeszcze czeka (np. na blokadę), odczyt strony przechodzi i pokazuje stan sprzed zapisu, który wchodzi chwilę później. Zatwierdzenie i generowanie z takiego widoku są odrzucane. Nieodtworzone, wynika z kodu. Re-evaluate if zapis kliknięcia zacznie nieść numer wersji albo planista zgłosi wpis, którego strona nie pokazała. (Source: przegląd implementacji `testing-grid-consistency`, F4.)
 - **Odpoczynek na styku dwóch grafików** — produkt go nie sprawdza i mówi o tym na stronie. Re-evaluate if reguły zaczną czytać sąsiedni grafik. (Source: `CLAUDE.md`; roadmapa, S-05.)
+- **Akceptacja urlopu po sprawdzeniu tylko części grafików, przyjęte przez autora 2026-12-11** — gdy osoba ma zmiany w więcej niż 30 grafikach z okna wniosku, strona mówi, że sprawdzono pierwsze 30, a „Zaakceptuj” działa. To wyjątek od odpowiedzi na ryzyko #3 (niepełny odczyt blokuje nieodwracalną akcję) tylko dla tego limitu; nieudany albo obcięty odczyt nadal ma dawać „nie sprawdzono”. Re-evaluate if planista zobaczy tę uwagę w zwykłej pracy. (Source: plan zmiany `vacation-decision`; badanie etapu 2.)
+- **Blokada „Zaakceptuj” po stronie serwera, przyjęte przez autora 2026-12-11** — gdy wpływu na grafik nie udało się sprawdzić, przycisk jest wyłączony tylko w przeglądarce; trasa decyzji wpływu nie czyta, więc testu takiej odmowy nie ma. Re-evaluate if o wniosku zacznie decydować coś innego niż jego strona. (Source: badanie etapu 2.)
 
 ## 8. Freshness Ledger
 
