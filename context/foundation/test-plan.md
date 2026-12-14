@@ -6,7 +6,7 @@
 >
 > Refresh: re-run `/10x-test-plan --refresh` when stale (see §8).
 >
-> Last updated: 2026-12-11
+> Last updated: 2026-12-14
 
 ## 1. Strategy
 
@@ -59,12 +59,12 @@ Poza mapą:
 
 ## 3. Phased Rollout
 
-| #   | Phase name                    | Goal (one line)                                                                      | Risks covered     | Test types              | Status      | Change folder             |
-| --- | ----------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ----------------------- | ----------- | ------------------------- |
-| 1   | Spójność siatki z bazą        | Dowieść, że planista nie zatwierdza ani nie traci tego, czego nie widzi na ekranie   | #1                | e2e (Playwright) + unit | complete    | testing-grid-consistency  |
-| 2   | Naruszenie nie znika po cichu | Dowieść, że reguły zgadzają się z dokumentem, a brak danych nie udaje braku naruszeń | #2, #3            | unit + integration      | complete    | testing-silent-violations |
-| 3   | Kompletna macierz dostępu     | Dowieść, że nowy obiekt bez zadeklarowanego dostępu dla każdej roli nie przechodzi   | #4                | integration             | not started | —                         |
-| 4   | Bramki jakości                | Utrwalić poziom w CI, przy commicie i przed wdrożeniem                               | #5, cross-cutting | gates                   | not started | —                         |
+| #   | Phase name                    | Goal (one line)                                                                      | Risks covered     | Test types              | Status        | Change folder             |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------ | ----------------- | ----------------------- | ------------- | ------------------------- |
+| 1   | Spójność siatki z bazą        | Dowieść, że planista nie zatwierdza ani nie traci tego, czego nie widzi na ekranie   | #1                | e2e (Playwright) + unit | complete      | testing-grid-consistency  |
+| 2   | Naruszenie nie znika po cichu | Dowieść, że reguły zgadzają się z dokumentem, a brak danych nie udaje braku naruszeń | #2, #3            | unit + integration      | complete      | testing-silent-violations |
+| 3   | Kompletna macierz dostępu     | Dowieść, że nowy obiekt bez zadeklarowanego dostępu dla każdej roli nie przechodzi   | #4                | integration             | change opened | testing-access-matrix     |
+| 4   | Bramki jakości                | Utrwalić poziom w CI, przy commicie i przed wdrożeniem                               | #5, cross-cutting | gates                   | not started   | —                         |
 
 ## 4. Stack
 

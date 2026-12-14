@@ -37,8 +37,19 @@ const OPEN_PATHS: Readonly<Record<string, OpenLayer>> = {
 // A Map, not property access on the object, so an inherited key such as __proto__ can never match.
 const OPEN_LAYER_BY_PATH: ReadonlyMap<string, OpenLayer> = new Map(Object.entries(OPEN_PATHS));
 
-// No table path contains these, so a path that does is never "fixed up" (decoded, unescaped) into a table path.
+// No table path contains these, so a path that does is never "fixed up" (decoded, unescaped) into a table path. That
+// holds only for a path nobody has decoded yet: see `requestPathname`.
 const UNSAFE_CHARS = /[%\\\p{Cc}]/u;
+
+/**
+ * The path the gate has to judge: the one of the request as it arrived, percent-encoding kept, without the query. Not
+ * `context.url.pathname`: Astro decodes the path for its router and normalizes it once more into `context.url`, so
+ * `/employees/..%5C..%5Cauth%5Csignin` runs the route `/employees/[id]` while `context.url.pathname` reads
+ * `/auth/signin`, and the gate would open one page while Astro serves another.
+ */
+export function requestPathname(requestUrl: string): string {
+  return new URL(requestUrl).pathname;
+}
 
 /** The open layer a path belongs to, or undefined when it is planner-only. Matching is exact and case-sensitive. */
 function findOpenLayer(pathname: string): OpenLayer | undefined {

@@ -5,6 +5,7 @@ import {
   homePath,
   parseRole,
   PLANNER_HOME,
+  requestPathname,
   SIGN_IN_PATH,
   signInPageRedirect,
   startPageRedirect,
@@ -191,6 +192,46 @@ describe("decideAccess path hygiene", () => {
     it.each(paths)("%j never gets public or shared access", (pathname) => {
       expectPlannerOnly(pathname);
     });
+  });
+});
+
+// Addresses that Astro decodes and normalizes into another path: its router runs the planner's route of the raw
+// segments, while `context.url.pathname` reads an open one. The gate gets the path as it arrived, so they stay the
+// planner's. The list is what reached a planner's page or route before (research of testing-access-matrix, §1).
+describe("requestPathname", () => {
+  const origin = "http://localhost:4321";
+  const id = "0b5e2d6e-7c1a-4f8e-9a53-2d1f6c3b8e90";
+
+  it.each([
+    "/employees/..%5C..%5Cauth%5Csignin",
+    "/shifts/..%5C..%5Cauth%5Csignin",
+    "/schedules/..%5C..%5Cauth%5Csignin",
+    "/absences/..%5C..%5Cauth%5Csignin",
+    "/schedules/%252e%252e",
+    "/api/employees/..%5Cauth%5Csignout",
+    "/api/shifts/..%5Cauth%5Csignout",
+    "/api/schedules/..%5Cauth%5Csignout",
+    "/api/absences/..%5Cauth%5Csignout",
+    // The same with a target of any signed-in role.
+    "/schedules/..%5Cmy-absences",
+    "/employees/..%5C..%5Cdashboard",
+    `/schedules/..%5C..%5Cauth%5Csignin/assign`,
+  ])("keeps %s as it arrived, which only the planner may open", (path) => {
+    const pathname = requestPathname(`${origin}${path}`);
+
+    expect(pathname).toBe(path);
+    expectPlannerOnly(pathname);
+  });
+
+  it.each([
+    ["/", "/"],
+    ["/dashboard", "/dashboard"],
+    ["/my-schedule/", "/my-schedule/"],
+    ["/auth/signin?error=failed", "/auth/signin"],
+    ["/500?x=%5C", "/500"],
+    [`/employees/${id}`, `/employees/${id}`],
+  ])("gives the path of %s without its query", (address, path) => {
+    expect(requestPathname(`${origin}${address}`)).toBe(path);
   });
 });
 
