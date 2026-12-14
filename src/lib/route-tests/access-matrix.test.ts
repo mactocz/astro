@@ -80,7 +80,7 @@ describe("the declared routes and the files of src/pages", () => {
     const declared = found.map(([pattern]): [string, string[]] => [
       pattern,
       // An undeclared route fails this test too, with its name, and not with a TypeError.
-      sorted(Object.hasOwn(ROUTE_ACCESS, pattern) ? ROUTE_ACCESS[pattern].methods : []),
+      sorted(Object.hasOwn(ROUTE_ACCESS, pattern) ? Object.keys(ROUTE_ACCESS[pattern].methods) : []),
     ]);
 
     expect(Object.fromEntries(found)).toStrictEqual(Object.fromEntries(declared));

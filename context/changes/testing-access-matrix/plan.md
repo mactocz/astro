@@ -354,19 +354,19 @@ Brak migracji i `db push`. Zmiana produktu to middleware i trasa zaproszenia, wd
 
 #### Automated
 
-- [x] 2.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 2.2 Lint i typy przechodzą: `npm run lint`, `npx astro check`
-- [x] 2.3 Próba czerwieni: tymczasowy plik i usunięty wpis deklaracji wywracają test z nazwą trasy
-- [x] 2.4 Próba czerwieni: otwarcie w access.ts istniejącej trasy planisty wywraca test
+- [x] 2.1 Testy jednostkowe przechodzą: `npm test` — bbc3c7b
+- [x] 2.2 Lint i typy przechodzą: `npm run lint`, `npx astro check` — bbc3c7b
+- [x] 2.3 Próba czerwieni: tymczasowy plik i usunięty wpis deklaracji wywracają test z nazwą trasy — bbc3c7b
+- [x] 2.4 Próba czerwieni: otwarcie w access.ts istniejącej trasy planisty wywraca test — bbc3c7b
 
 ### Phase 3: Sondy HTTP tras
 
 #### Automated
 
-- [ ] 3.1 Sondy tras przechodzą: `npm run test:access`
-- [ ] 3.2 Testy jednostkowe, lint i typy przechodzą: `npm test`, `npm run lint`, `npx astro check`
-- [ ] 3.3 Próba czerwieni: z przywróconym context.url.pathname próby obejścia są czerwone
-- [ ] 3.4 Po przebiegu nic nie nasłuchuje na porcie testu i nie zostają konta ani wiersze testu
+- [x] 3.1 Sondy tras przechodzą: `npm run test:access`
+- [x] 3.2 Testy jednostkowe, lint i typy przechodzą: `npm test`, `npm run lint`, `npx astro check`
+- [x] 3.3 Próba czerwieni: z przywróconym context.url.pathname próby obejścia są czerwone
+- [x] 3.4 Po przebiegu nic nie nasłuchuje na porcie testu i nie zostają konta ani wiersze testu
 
 ### Phase 4: Katalog bazy względem deklaracji
 
