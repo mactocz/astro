@@ -363,18 +363,18 @@ Brak migracji i `db push`. Zmiana produktu to middleware i trasa zaproszenia, wd
 
 #### Automated
 
-- [x] 3.1 Sondy tras przechodzą: `npm run test:access`
-- [x] 3.2 Testy jednostkowe, lint i typy przechodzą: `npm test`, `npm run lint`, `npx astro check`
-- [x] 3.3 Próba czerwieni: z przywróconym context.url.pathname próby obejścia są czerwone
-- [x] 3.4 Po przebiegu nic nie nasłuchuje na porcie testu i nie zostają konta ani wiersze testu
+- [x] 3.1 Sondy tras przechodzą: `npm run test:access` — 091c9da
+- [x] 3.2 Testy jednostkowe, lint i typy przechodzą: `npm test`, `npm run lint`, `npx astro check` — 091c9da
+- [x] 3.3 Próba czerwieni: z przywróconym context.url.pathname próby obejścia są czerwone — 091c9da
+- [x] 3.4 Po przebiegu nic nie nasłuchuje na porcie testu i nie zostają konta ani wiersze testu — 091c9da
 
 ### Phase 4: Katalog bazy względem deklaracji
 
 #### Automated
 
-- [ ] 4.1 Test katalogu przechodzi: `npm run test:access`
-- [ ] 4.2 Lint i typy przechodzą: `npm run lint`, `npx astro check`
-- [ ] 4.3 Próba czerwieni: usunięta relacja, zmieniony warunek polityki i dodana kolumna dają czytelne błędy
+- [x] 4.1 Test katalogu przechodzi: `npm run test:access`
+- [x] 4.2 Lint i typy przechodzą: `npm run lint`, `npx astro check`
+- [x] 4.3 Próba czerwieni: usunięta relacja, zmieniony warunek polityki i dodana kolumna dają czytelne błędy
 
 ### Phase 5: Sondy zachowania w bazie
 
