@@ -291,6 +291,15 @@ describe("countPendingRequests", () => {
     );
   });
 
+  // PostgREST writes `*` where a count would be, and supabase-js reads that as NaN.
+  it("throws when the count is not a number", async () => {
+    const { client } = fakeClient({ data: null, count: Number.NaN });
+
+    await expect(countPendingRequests(client)).rejects.toThrow(
+      "Reading absences failed (count_requests): the database gave no exact count.",
+    );
+  });
+
   it("throws when the database fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { client } = fakeClient({ data: null, error: failure });

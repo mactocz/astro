@@ -24,6 +24,7 @@ import {
 } from "@/lib/services/rules";
 import { MINUTES_PER_DAY } from "@/lib/services/shift";
 import type { ShiftTimes } from "@/lib/services/work-hours";
+import { summarizeWorkload } from "@/lib/services/workload";
 import { expectDeterministic, seededShuffle } from "@/lib/testing/determinism";
 import { localDateMethodsCalledBy } from "@/lib/testing/local-time";
 import type {
@@ -406,6 +407,27 @@ describe("dailyRestViolations", () => {
     expect(violations.map(({ actual }) => actual)).toStrictEqual([0, 600]);
   });
 
+  // D8 (context/foundation/work-time-rules.md): there are no split shifts. The 11 h stand between every two shifts of a
+  // person, also within one day, although the two shifts here add up to no more than the 8 h of a day.
+  it.each<{ second: string; start: number; rest: number }>([
+    { second: "14:00-18:00", start: 840, rest: 240 },
+    { second: "10:00-14:00", start: 600, rest: 0 },
+  ])(
+    "D8: has one critical finding for 06:00-10:00 and $second on one day, the rest of $rest minutes",
+    ({ start, rest }) => {
+      const first = customShift("first", "Pierwsza część", 360, 600);
+      const next = customShift("next", "Druga część", start, start + 240);
+
+      const violations = criticalOf(
+        input([assignment("first", 0, ANNA), assignment("next", 0, ANNA)], { shifts: [...SHIFTS, first, next] }),
+      );
+
+      expect(violations.map(({ rule, actual, limit }) => [rule, actual, limit])).toStrictEqual([
+        ["daily_rest", rest, 660],
+      ]);
+    },
+  );
+
   it("reports each person for their own shifts and never across two people", () => {
     const apart = input([assignment(EVENING, 0, ANNA), assignment(MORNING, 1, BARTEK)]);
     const together = input([
@@ -588,6 +610,17 @@ describe("dailyHoursViolations", () => {
       ]);
     });
 
+    // Art. 128 § 3 pt 1: the day is 24 hours from the start of work, so the one that starts at 08:00 on Monday is over at
+    // 08:00 on Tuesday, and a shift that starts then opens a day of its own.
+    it("art. 128 § 3: is two findings for 12 h shifts at 08:00 on two days in a row, 24 h from start to start", () => {
+      const violations = dailyHoursViolations(input([assignment(LONG, 0, ANNA), assignment(LONG, 1, ANNA)]));
+
+      expect(violations.map(({ key, actual, limit }) => [key, actual, limit])).toStrictEqual([
+        [`daily_hours|${ANNA}|0:${LONG}:${ANNA}`, 720, 480],
+        [`daily_hours|${ANNA}|1:${LONG}:${ANNA}`, 720, 480],
+      ]);
+    });
+
     it("is not hidden by an earlier window that holds no violation: the window of Monday (8 h) opens no group", () => {
       // The 24 h from 08:00 on Monday hold 8 h; those from 08:00 on Tuesday hold the day shift and the night shift (16 h).
       const violations = dailyHoursViolations(
@@ -749,6 +782,34 @@ describe("weeklyRestViolations", () => {
 
     expect(reasonsOf(violations)).toStrictEqual([
       `Wiśniewska Anna: w tygodniu grafiku (${PERIOD}) najdłuższa przerwa trwa 16 h (od pon. 02.11, 14:00 do wt. 03.11, 06:00), wymagany odpoczynek tygodniowy co najmniej 35 h.`,
+    ]);
+  });
+
+  // Art. 133 § 1: 35 h of unbroken rest, which begins when the work ends: at the end of the longer of two shifts that
+  // overlap, not at the end of the one that started later.
+  it("art. 133 § 1: counts the break from the end of a long shift that holds a shorter one, a minute short of 35 h", () => {
+    // Tuesday 06:00-19:01 holds 08:00-10:00, and the next shift starts on Thursday at 06:00: 34 h 59 min after the long
+    // shift, 44 h after the short one. The person works all the rest of the week, so there is no other break.
+    const outer = customShift("outer", "Dłuższa", 360, 1141);
+    const nested = customShift("nested", "Wewnątrz", 480, 600);
+    const earlier = chain(ANNA, 0, MINUTES_PER_DAY + 360, "pre");
+    const later = chain(ANNA, 3 * MINUTES_PER_DAY + 840, WEEK_MINUTES, "post");
+
+    const violations = weeklyRestViolations(
+      input(
+        [
+          ...earlier.assignments,
+          assignment("outer", 1, ANNA),
+          assignment("nested", 1, ANNA),
+          assignment(MORNING, 3, ANNA),
+          ...later.assignments,
+        ],
+        { shifts: [...SHIFTS, ...earlier.shifts, outer, nested, ...later.shifts] },
+      ),
+    );
+
+    expect(violations.map(({ rule, actual, limit }) => [rule, actual, limit])).toStrictEqual([
+      ["weekly_rest", 2099, 2100],
     ]);
   });
 
@@ -1573,6 +1634,29 @@ describe("weeklyNormViolations with absences", () => {
       const violations = weeklyNormViolations(at(norm + 1));
       expect(violations.map(({ actual, limit }) => [actual, limit])).toStrictEqual([[norm + 1, norm]]);
       expect(reasonsOf(violations)).toStrictEqual([reason]);
+    },
+  );
+
+  // The examples of decision D7 (context/foundation/work-time-rules.md), for a full post and for half a post. The week
+  // from 10.11 has the holiday of 11.11. The hours of the people's table have to show the same norm as the warning.
+  it.each<{ startDate: string; from: string; to: string; employeeFte: Fte; norm: number }>([
+    { startDate: "2026-11-02", from: "2026-11-03", to: "2026-11-05", employeeFte: FULL, norm: 960 },
+    { startDate: "2026-11-02", from: "2026-11-03", to: "2026-11-05", employeeFte: fte(1, 2), norm: 480 },
+    { startDate: "2026-11-10", from: "2026-11-10", to: "2026-11-13", employeeFte: FULL, norm: 480 },
+    { startDate: "2026-11-10", from: "2026-11-10", to: "2026-11-13", employeeFte: fte(1, 2), norm: 240 },
+  ])(
+    "D7: has a norm of $norm minutes with a vacation from $from to $to, in the warning and in the hours of the table",
+    ({ startDate, from, to, employeeFte, norm }) => {
+      const at = (worked: number) =>
+        workedCase(worked, { startDate, employees: onlyAnna(employeeFte), absences: [absence(from, to)] });
+
+      expect(weeklyNormViolations(at(norm))).toStrictEqual([]);
+      expect(weeklyNormViolations(at(norm + 1)).map(({ actual, limit }) => [actual, limit])).toStrictEqual([
+        [norm + 1, norm],
+      ]);
+      expect(summarizeWorkload(at(norm)).map(({ employeeId, normMinutes }) => [employeeId, normMinutes])).toStrictEqual(
+        [[ANNA, norm]],
+      );
     },
   );
 
