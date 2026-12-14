@@ -344,20 +344,20 @@ Brak migracji i `db push`. Zmiana produktu to middleware i trasa zaproszenia, wd
 
 #### Automated
 
-- [x] 1.1 Testy jednostkowe przechodzą: `npm test`
-- [x] 1.2 Lint i typy przechodzą: `npm run lint`, `npx astro check`
-- [x] 1.3 Build przechodzi: `npm run build`
-- [x] 1.4 Na aplikacji zbudowanej z lokalną bazą anonimowe żądania z research.md §1 odpowiadają 401
-- [x] 1.5 Smoke test przechodzi na lokalnym stosie: `npm run smoke`
+- [x] 1.1 Testy jednostkowe przechodzą: `npm test` — ec49dba
+- [x] 1.2 Lint i typy przechodzą: `npm run lint`, `npx astro check` — ec49dba
+- [x] 1.3 Build przechodzi: `npm run build` — ec49dba
+- [x] 1.4 Na aplikacji zbudowanej z lokalną bazą anonimowe żądania z research.md §1 odpowiadają 401 — ec49dba
+- [x] 1.5 Smoke test przechodzi na lokalnym stosie: `npm run smoke` — ec49dba
 
 ### Phase 2: Deklaracja tras i test kompletności
 
 #### Automated
 
-- [ ] 2.1 Testy jednostkowe przechodzą: `npm test`
-- [ ] 2.2 Lint i typy przechodzą: `npm run lint`, `npx astro check`
-- [ ] 2.3 Próba czerwieni: tymczasowy plik i usunięty wpis deklaracji wywracają test z nazwą trasy
-- [ ] 2.4 Próba czerwieni: otwarcie w access.ts istniejącej trasy planisty wywraca test
+- [x] 2.1 Testy jednostkowe przechodzą: `npm test`
+- [x] 2.2 Lint i typy przechodzą: `npm run lint`, `npx astro check`
+- [x] 2.3 Próba czerwieni: tymczasowy plik i usunięty wpis deklaracji wywracają test z nazwą trasy
+- [x] 2.4 Próba czerwieni: otwarcie w access.ts istniejącej trasy planisty wywraca test
 
 ### Phase 3: Sondy HTTP tras
 
