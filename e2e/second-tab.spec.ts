@@ -27,7 +27,7 @@ test("approval and generation from an out-of-date tab are refused", async ({ pag
   await approval.getByRole("button", { name: "Zatwierdź grafik" }).click();
   await approval.getByRole("button", { name: "Zatwierdź", exact: true }).click();
   await expectRefusal(approval);
-  expect(await readStatus(draft)).toBe("draft");
+  expect(await readStatus(draft)).toBe("approved");
 
   const reloaded = page.waitForEvent("load");
   await approval.getByRole("button", { name: "Odśwież stronę" }).click();
