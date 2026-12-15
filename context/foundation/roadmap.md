@@ -79,7 +79,7 @@ Foundations below assume these are present and do NOT re-scaffold them.
 - **Backend / API:** partial — trasy `signin`, `signup`, `signout` i middleware (`src/pages/api/auth/`, `src/middleware.ts`); brak tras domenowych.
 - **Data:** absent — projekt Supabase istnieje, ale nie ma migracji, tabel ani danych startowych (`supabase/` zawiera tylko `config.toml`).
 - **Auth:** partial — e-mail i hasło oraz sesja w ciasteczkach działają (logowanie sprawdzone na produkcji); brak ról planista/pracownik, zaproszeń, ustawiania hasła z linku i obsługi powrotu z linku; rejestracja jest publiczna, a PRD przewiduje, że konto pracownika zakłada planista; chroniona strona przekierowuje na logowanie, a PRD chce komunikatu o braku dostępu.
-- **Deploy / infra:** present — Worker działa pod `https://shiftly.mto-astro.workers.dev` z sekretami (`context/deployment/deploy-plan.md`); CI ma lint, build i smoke, bez kroku wdrożenia (wdrażanie ręczne).
+- **Deploy / infra:** present — Worker działa pod `https://shiftly.mto-astro.workers.dev` z sekretami (`context/deployment/deploy-plan.md`); CI ma lint, build i smoke, bez kroku wdrożenia (wdrażanie ręczne) (stan z 2026-10-16; od etapu 4 planu testów CI ma cztery joby: `ci` z lintem, `astro check`, `npm test` i budowaniem, `smoke`, `access` i `e2e`, nadal bez kroku wdrożenia).
 - **Observability:** partial — logi Workera włączone i sprawdzone (`wrangler tail`); brak logowania i śledzenia błędów w kodzie aplikacji.
 
 ## Foundations

@@ -13,7 +13,9 @@ import { expectDeterministic, seededShuffle } from "@/lib/testing/determinism";
 // supabase/migrations/. What counts as "missing" is the rule of the plan: a version of the local folder that the history
 // of the project does not hold. A version only on the project is a warning, and a result the gate cannot read is "not
 // checked", never a pass. The expected values come from that rule and from the real output of the CLI recorded in
-// context/changes/testing-quality-gates/spike.md, not from what the code returns.
+// context/changes/testing-quality-gates/spike.md, not from what the code returns. The all-applied document is the real
+// output of `--linked`; the rows of a version missing on one side (`"remote": ""`, `"local": ""`) were recorded from
+// `migration list --local` (spike.md, "Uzupełnienie lokalne"), because production had nothing pending to record them from.
 
 /** The folder as it was on 2026-12-15, when production held all of it. */
 const FILE_NAMES = [
@@ -327,5 +329,41 @@ describe("evaluateGate", () => {
       },
     );
     expect(result.code).toBe(1);
+  });
+});
+
+// Edges the implementation review found by probing the gate (F4 and F6): everything the rule does not know is "not
+// checked", also when the CLI exited with 0, and a bad version is noticed on either side of a row.
+describe("edges of the rule", () => {
+  const applied = bothSides(VERSIONS);
+
+  it.each([
+    ["an `error` key beside the list", { error: { code: "X", message: "boom" }, migrations: applied }],
+    ["a _tag of another case", { _tag: "error", migrations: applied }],
+    ["a _tag that is not an error", { _tag: "Ok", migrations: applied }],
+  ])("is not checked for a document with %s, even when the CLI exited with 0", (_name, document) => {
+    expect(evaluateGate(FILE_NAMES, succeeded(JSON.stringify(document))).code).toBe(2);
+  });
+
+  it("is not checked, and does not throw, when the CLI left no stderr", () => {
+    const run = { status: 1, stdout: "", stderr: undefined as unknown as string };
+    expect(evaluateGate(FILE_NAMES, run).code).toBe(2);
+  });
+
+  it("notices a bad version on the local side of a row whose remote side is empty", () => {
+    // The remote side is empty, so only the check of the local side can notice it.
+    expect(parseRemoteVersions(listing([row("2026102x", "")]))).toMatchObject({ ok: false });
+    expect(evaluateGate(FILE_NAMES, succeeded(listing([...applied, row("2026", "")]))).code).toBe(2);
+  });
+
+  it("is not checked for a version of the project that is not 14 digits, although it is only on the project", () => {
+    expect(evaluateGate(FILE_NAMES, succeeded(listing([...applied, row("", "0001")]))).code).toBe(2);
+  });
+
+  it("is not checked for a file with a short numeric prefix: the CLI lists it as a row (seen on 2026-12-15)", () => {
+    // `migration list --local` printed {"local":"2026","remote":"","time":"2026"} for a file named 2026_short.sql.
+    const names = [...FILE_NAMES, "2026_short.sql"];
+    const stdout = listing([...applied, { local: "2026", remote: "", time: "2026" }]);
+    expect(evaluateGate(names, succeeded(stdout)).code).toBe(2);
   });
 });

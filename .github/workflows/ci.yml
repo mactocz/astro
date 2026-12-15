@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [master]
 
+# The token of every job may read the repository and nothing else: no job here writes to it, to a pull request or to the
+# packages. Without this key the rights would be whatever the repository setting says (it is "read" today).
+permissions:
+  contents: read
+
 jobs:
   ci:
     runs-on: ubuntu-latest

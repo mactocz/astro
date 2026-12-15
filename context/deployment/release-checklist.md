@@ -38,15 +38,18 @@ Ostatnia aktualizacja: 2026-12-15.
 
   Porównuje wersje (14 cyfr) z `supabase/migrations/*.sql` z historią migracji projektu. Kod wyjścia:
 
-  | Kod | Znaczenie                                                                                                                                                                                                                | Co robisz                                                                                                                               |
-  | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-  | 0   | Każda lokalna migracja jest zastosowana. Wersja tylko na produkcji daje OSTRZEŻENIE i też kończy się kodem 0.                                                                                                            | Wdrażaj. Ostrzeżenie: sekcja 7 (oczekiwane po cofnięciu kodu albo przy wdrożeniu ze starego checkoutu); sprawdź, które z dwóch to jest. |
-  | 1   | FAIL: wypisuje brakujące wersje i nazwy plików.                                                                                                                                                                          | `npx supabase db push` (autor), potem `npm run deploy:check` jeszcze raz.                                                               |
-  | 2   | „not checked”: błąd CLI (np. wygasłe lub nieważne logowanie, `401 Invalid access token`), brak sieci, przekroczony limit 60 s, wyjście, którego bramka nie rozumie, pusty katalog migracji. Nic nie wiadomo o projekcie. | To nigdy nie jest zielone. Usuń przyczynę (np. `npx supabase login`) i uruchom jeszcze raz.                                             |
+  | Kod | Znaczenie                                                                                                                                                                                                                                                                                         | Co robisz                                                                                                                               |
+  | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+  | 0   | Każda lokalna migracja jest zastosowana. Wersja tylko na produkcji daje OSTRZEŻENIE i też kończy się kodem 0.                                                                                                                                                                                     | Wdrażaj. Ostrzeżenie: sekcja 7 (oczekiwane po cofnięciu kodu albo przy wdrożeniu ze starego checkoutu); sprawdź, które z dwóch to jest. |
+  | 1   | FAIL: wypisuje brakujące wersje i nazwy plików.                                                                                                                                                                                                                                                   | `npx supabase db push` (autor), potem `npm run deploy:check` jeszcze raz.                                                               |
+  | 2   | „not checked”: błąd CLI (np. wygasłe lub nieważne logowanie, `401 Invalid access token`), brak sieci, przekroczony limit 60 s, wyjście, którego bramka nie rozumie, wersja inna niż 14 cyfr po którejkolwiek stronie, pusty katalog migracji, awaria samego skryptu. Nic nie wiadomo o projekcie. | To nigdy nie jest zielone. Usuń przyczynę (np. `npx supabase login`) i uruchom jeszcze raz.                                             |
+
+  Pierwsza i ostatnia linia wyniku to `Linked project: <ref>` i `Project checked: <ref>`: ref z `supabase/.temp/project-ref`, odczytany na tej maszynie i nigdzie niewysyłany. Porównaj go z projektem, którego używa Worker (panel Supabase, Project Settings, General, Reference ID; to też pierwszy człon adresu `SUPABASE_URL`), zanim uznasz OK, bo bramka pyta o projekt, z którym ostatnio zrobiono `supabase link`.
 
   Czego bramka nie robi:
+  - Nie sprawdza, że linkowany projekt to ten z Workera: robisz to ty, porównując ref (akapit wyżej).
   - Porównuje wersje, nie treść. Migracja zmieniona po zastosowaniu przejdzie z kodem 0, a zmiana nie trafi na produkcję. Zmianę schematu rób nową migracją.
-  - Działa tylko tam, gdzie zrobiono `supabase login` (maszyna autora). W CI nie ma jobu wdrożeniowego ani sekretu Supabase.
+  - Działa tylko tam, gdzie zrobiono `supabase login` (maszyna autora). W CI nie ma jobu wdrożeniowego ani poświadczenia Supabase, które czyta lub zapisuje produkcję (ani hasła do bazy, ani tokenu dostępu, ani klucza service-role); job `ci` ma tylko adres projektu i klucz anon, do budowania.
   - Nie zatrzyma zwykłego `npx wrangler deploy`, bo go nie uruchamia.
   - CLI wypisuje „Initialising login role...”: prosi platformę o krótkotrwałą rolę logowania do bazy. Dla danych i schematu to odczyt, ale samo połączenie nie jest zwykłym zapytaniem.
 
@@ -58,9 +61,10 @@ Ostatnia aktualizacja: 2026-12-15.
 
   To `npm run deploy:check && npm run build && wrangler deploy`: bramka idzie pierwsza, więc czerwony wynik nie marnuje budowania, a kod 1 albo 2 zatrzymuje wdrożenie. Osobne `npm run deploy:check` wcześniej służy do tego, żeby zobaczyć wynik przed wydaniem i zapisać go (sekcja 6).
 
-- [ ] `wrangler deploy` przepisuje formatowanie `wrangler.jsonc` bez zmiany treści. Odrzuć to i nie commituj:
+- [ ] `wrangler deploy` przepisuje formatowanie `wrangler.jsonc` bez zmiany treści. Najpierw obejrzyj różnicę (`git diff wrangler.jsonc`) i odrzuć ją tylko wtedy, gdy to samo formatowanie: `git restore` kasuje też zamierzoną zmianę tego pliku. Zmiany formatowania nie commituj:
 
   ```powershell
+  git diff wrangler.jsonc
   git restore wrangler.jsonc
   ```
 
@@ -83,10 +87,14 @@ Czego nie robić:
 - [ ] Próbka logów przy wypróbowaniu zmiany (punkt niżej), około 10 do 15 żądań. Przerwij `Ctrl+C`:
 
   ```powershell
-  npx wrangler tail shiftly --format json > $env:TEMP\tail-po.json
+  npx wrangler tail shiftly --format json | Out-File -Encoding utf8 $env:TEMP\tail-po.json
   ```
 
-  Czytasz pola `outcome` (oczekiwane `ok`; `exceededCpu` albo błąd 1102 to wyzwalacz powrotu do planu Paid z sekcji „Decyzja o planie konta” w `deploy-plan.md`) i `cpuTime` (limit planu Workers Free to 10 ms; zapisz medianę i najwyższą wartość). Plik zawiera dane żądań produkcyjnych: nie dodawaj go do repozytorium i usuń go z `$env:TEMP` po odczycie.
+  Czytasz pola `outcome` (oczekiwane `ok`; `exceededCpu` albo błąd 1102 to wyzwalacz powrotu do planu Paid z sekcji „Decyzja o planie konta” w `deploy-plan.md`) i `cpuTime` (limit planu Workers Free to 10 ms; zapisz medianę i najwyższą wartość). Plik zawiera dane żądań produkcyjnych: adresy żądań z parametrami zapytania, więc także link z zaproszenia otwarty w czasie nasłuchu (`/auth/set-password?token_hash=...`, poświadczenie jednorazowe, ważne 24 godziny), a możliwe że też nagłówki i ciasteczka (nie sprawdzono, czy `wrangler tail` je ukrywa). Nie dodawaj go do repozytorium i usuń go z `$env:TEMP` zaraz po odczycie:
+
+  ```powershell
+  Remove-Item $env:TEMP\tail-po.json
+  ```
 
 - [ ] Przejście przez zmienioną funkcję na koncie testowym (konto planisty, a gdy zmiana dotyczy pracownika, także konto pracownika, do którego masz dostęp), przy włączonym `tail`. Test na prawdziwych danych: zatwierdzonego grafiku aplikacja nie usunie, więc zapisz, co po teście zostaje, albo usuń to w SQL Editor (kroki w `deploy-plan.md`, sekcja „Nowa wersja grafiku (S-12)”, krok 5).
 - [ ] Odczyty z sekcji 3 i porównanie ustawień z sekcji 4: przy wydaniu, które dodało obiekt w bazie albo zmieniło konfigurację Auth lub API, oraz przy pierwszym wydaniu po tej liście (sekcja 4 czeka na uzupełnienie).
@@ -194,7 +202,7 @@ Wydanie <data>, commit <skrót commita z master>
 Zmiana: <co wydano>
 Migracje do zastosowania: brak | <wersje>; `db push` wykonany: tak (<data>) | nie dotyczy
 CI na master (przebieg <numer>): ci <ok/nie>, smoke <ok/nie>, access <ok/nie>, e2e <ok/nie>
-npm run deploy:check: kod <0/1/2>, wynik: <OK / FAIL / not checked / ostrzeżenie o wersjach tylko na produkcji>
+npm run deploy:check: kod <0/1/2>, wynik: <OK / FAIL / not checked / ostrzeżenie o wersjach tylko na produkcji>, ref projektu zgodny z projektem Workera: <tak / nie>
 Wersja Workera (wrangler deployments list --name shiftly): <identyfikator>, <data>
 wrangler tail: <liczba żądań>, outcome <ok / inne>, exceededCpu <brak / tak>, cpuTime: mediana <ms>, najwyższa <ms>
 Przejście przez zmienioną funkcję: <konto, kroki, wynik>
@@ -213,17 +221,17 @@ Uwagi:
 
 ## 8. Ochrona gałęzi `master` (krok autora)
 
-To krok jednorazowy, nie część każdego wydania; **wykonany 2026-12-15** po scaleniu PR #43 i zielonym przebiegu na `master`. Przedtem `master` nie miał ochrony gałęzi ani rulesetów (`gh api repos/mactocz/astro/branches/master/protection` odpowiadało 404 „Branch not protected”, a `gh api repos/mactocz/astro/rulesets` zwracało `[]`), więc żaden job CI nie był wymaganym sprawdzeniem. Stan po ustawieniu (odczyt 2026-12-15): `["access","ci","e2e","smoke"]`, `strict: false`, `enforce_admins: false`, bez wymaganych przeglądów i bez ograniczeń pchania. Kroki poniżej zostają jako zapis i do powtórzenia (np. po cofnięciu). Sekcja robi wymaganymi cztery: `ci`, `smoke`, `access` i `e2e`. Zmienia ustawienie repozytorium, więc wykonuje ją **autor**; agent tego nie robi, a po poleceniu tylko odczytuje stan poleceniem odczytu poniżej.
+To krok jednorazowy, nie część każdego wydania; **wykonany 2026-12-15** po scaleniu PR #43 i zielonym przebiegu na `master`. Przedtem `master` nie miał ochrony gałęzi ani rulesetów (`gh api repos/mactocz/astro/branches/master/protection` odpowiadało 404 „Branch not protected”, a `gh api repos/mactocz/astro/rulesets` zwracało `[]`), więc żaden job CI nie był wymaganym sprawdzeniem. Stan po ustawieniu (odczyt 2026-12-15): `["access","ci","e2e","smoke"]`, `strict: false`, `enforce_admins: false`, bez wymaganych przeglądów i bez ograniczeń pchania. Zaznaczone kroki poniżej są zapisem wykonania, a ich polecenia zostają do powtórzenia (np. po cofnięciu); odczyt i cofnięcie na końcu zostają niezaznaczone, bo służą do wielokrotnego użycia. Sekcja robi wymaganymi cztery: `ci`, `smoke`, `access` i `e2e`. Zmienia ustawienie repozytorium, więc wykonuje ją **autor**; agent tego nie robi, a po poleceniu tylko odczytuje stan poleceniem odczytu poniżej.
 
-- [ ] PR #43 (gałąź `testing-quality-gates`, na razie szkic) oznacz jako gotowy do przeglądu i scal do `master`.
-- [ ] Przebieg CI na `master` po scaleniu ma cztery zielone joby: `ci`, `smoke`, `access` i `e2e`. Dopiero wtedy ustaw ochronę, bo nazwy sprawdzeń pochodzą z jobów, które już się wykonały:
+- [x] PR #43 (gałąź `testing-quality-gates`) został scalony do `master` (2026-12-15).
+- [x] Przebieg CI na `master` po scaleniu miał cztery zielone joby: `ci`, `smoke`, `access` i `e2e`. Dopiero wtedy ustawiono ochronę, bo nazwy sprawdzeń pochodzą z jobów, które już się wykonały:
 
   ```powershell
   gh run list --branch master --limit 1
   gh run view <id przebiegu>
   ```
 
-- [ ] Ustaw wymagane sprawdzenia. Polecenie stoi poniżej w kolumnie 0, bo zamykające `'@` here-stringa PowerShella nie może mieć wcięcia:
+- [x] Ustawiono wymagane sprawdzenia (2026-12-15). `PUT` nadpisuje CAŁĄ regułę ochrony, więc przed powtórzeniem odczytaj bieżącą regułę poleceniem odczytu poniżej, bez filtru `--jq` (pokaże całą regułę), i przenieś to, co od tego czasu dodano w panelu. Polecenie stoi poniżej w kolumnie 0, bo zamykające `'@` here-stringa PowerShella nie może mieć wcięcia:
 
 ```powershell
 @'
@@ -258,4 +266,4 @@ Co znaczą pola:
 
 Ryzyko: wymagane sprawdzenie, które jest czerwone z powodu infrastruktury, blokuje scalenie do czasu ponownego uruchomienia. Znane są dwa takie przypadki: przebieg 49482991296 (job `access`, krok „Start local Supabase”) i przebieg 49534213843 (job `smoke`, ten sam krok, Docker „failed to set up container networking ... endpoint supabase_db”). Oba zrobiły się zielone po ponownym uruchomieniu nieudanego jobu (`gh run rerun <id> --failed`). Czerwony job z powodu testu jest znaleziskiem, a nie powodem do ponawiania (sekcja 1). Administrator może scalić mimo czerwonego sprawdzenia, ale rób to świadomie.
 
-- [ ] Po wykonaniu polecenia powiedz agentowi, żeby odczytał stan poleceniem odczytu powyżej i zapisał datę oraz stan w `context/foundation/test-plan.md` i w pierwszym punkcie sekcji 1 tej listy (zdanie, że żaden job nie jest wymaganym sprawdzeniem, przestaje wtedy być prawdziwe).
+- [x] Stan odczytano i zapisano 2026-12-15: data i stan ochrony są w `context/foundation/test-plan.md` (§5 i §6.6) oraz w pierwszym punkcie sekcji 1 tej listy, w której zdanie, że żaden job nie jest wymaganym sprawdzeniem, zostało poprawione.

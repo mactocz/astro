@@ -115,7 +115,7 @@ Polecenia zgodne z zainstalowanymi wersjami (Astro 7.3.2, `@astrojs/cloudflare` 
 
 1. Załóż konto Cloudflare i zaloguj `wrangler` (lokalna zależność projektu): `npx wrangler login`.
 2. Załóż hostowany projekt Supabase w regionie blisko użytkowników (UE) i ustaw w nim adres witryny oraz dozwolone adresy przekierowań na docelowy adres Workers.
-3. Zbuduj i wdróż: `npm run build`, potem `npx wrangler deploy` (Astro 6+ nie wymaga `wrangler dev` do pracy lokalnej).
+3. Zastosuj migracje na hostowanym projekcie (`npx supabase db push`, krok autora), potem wdróż jednym poleceniem: `npm run deploy` (uruchamia bramkę migracji `deploy:check`, potem budowanie, potem `wrangler deploy`). Pierwsze wdrożenie, jeszcze przed jakąkolwiek migracją, może być zwykłym `npm run build` i `npx wrangler deploy`. Kolejność późniejszych wydań: `context/deployment/release-checklist.md` (Astro 6+ nie wymaga `wrangler dev` do pracy lokalnej).
 4. Po pierwszym wdrożeniu ustaw sekrety: `npx wrangler secret put SUPABASE_URL` i `npx wrangler secret put SUPABASE_KEY`, a następnie sprawdź w logach, czy powiązania `SESSION` i `IMAGES` działają.
 5. Przejdź na plan Workers Paid przed pilotażem i zmierz czas generowania grafiku dla zespołu 25–30 osób.
 6. Zdecyduj o automatycznym wdrożeniu: Workers Builds w dashboardzie albo job w GitHub Actions z `CLOUDFLARE_API_TOKEN` i `CLOUDFLARE_ACCOUNT_ID` (ta decyzja jest poza zakresem tego badania).

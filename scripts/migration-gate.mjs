@@ -3,9 +3,11 @@
 // `npm test` covers them (src/lib/migration-gate.test.ts); scripts/predeploy-check.mjs only starts the CLI and prints
 // what `evaluateGate` returns.
 //
-// Two limits, both on purpose. The gate compares versions, not contents, so a migration edited after it was applied
-// passes (test-plan.md section 7). And it never reads a result it does not understand as "nothing is missing": every
-// failure to read ends as "not checked" (code 2), never as a pass.
+// Limits, all on purpose. The gate compares versions, not contents, so a migration edited after it was applied passes
+// (test-plan.md section 7). It never reads a result it does not understand as "nothing is missing": every failure to
+// read ends as "not checked" (code 2), never as a pass. That includes a version that is not 14 digits on either side,
+// also a version only on the project: the CLI lists a file such as `2026_short.sql` as a row with the version `2026`
+// (checked on a local database), so such a file keeps the gate at code 2 for as long as it exists.
 
 const MIGRATION_FILE = /^(\d{14})_.+\.sql$/;
 const VERSION = /^\d{14}$/;
@@ -26,7 +28,8 @@ const cut = (/** @type {string} */ text, length = 300) => (text.length > length 
 
 /**
  * The migrations of a folder: the files named `<14 digits>_<name>.sql`, in the order of their versions. Other names
- * (a README, a .gitkeep) are left out, as the CLI leaves them out.
+ * (a README, a .gitkeep) are left out here. A file with a shorter numeric prefix is left out here too, but the CLI lists
+ * it as a row, and that row makes the output "not checked" (see parseRemoteVersions).
  * @param {readonly string[]} fileNames
  * @returns {{ version: string; fileName: string }[]}
  */
@@ -84,7 +87,9 @@ export function parseRemoteVersions(output) {
   if (!isRecord(document)) {
     return notChecked("the CLI output is not a JSON object");
   }
-  if (document._tag === "Error") {
+  // The error document of the CLI has a `_tag` and an `error`; a list that comes with either is not the document that was
+  // expected, whatever the case of the tag or the exit code of the CLI.
+  if ("_tag" in document || "error" in document) {
     return notChecked(`${CLI_ERROR} (${describeError(document.error)})`);
   }
   if (!Array.isArray(document.migrations)) {
@@ -125,7 +130,7 @@ export function interpretCliResult(run) {
     // wrong with its stdout.
     const parsed = parseRemoteVersions(run.stdout);
     const documented = !parsed.ok && parsed.reason.startsWith(CLI_ERROR) ? parsed.reason : "";
-    const firstLine = run.stderr.split(/\r?\n/).find((line) => line.trim() !== "") ?? "";
+    const firstLine = (run.stderr ?? "").split(/\r?\n/).find((line) => line.trim() !== "") ?? "";
     const detail = documented || cut(firstLine.trim()) || (!parsed.ok ? parsed.reason : "");
     const how = run.status === null ? "was stopped before it finished" : `exited with code ${run.status}`;
     return notChecked(`the CLI ${how}${detail ? ` (${detail})` : ""}`);
