@@ -11,7 +11,7 @@ Ostatnia aktualizacja: 2026-12-15.
 ## 1. Przed wdrożeniem
 
 - [ ] Zmiana jest scalona do `master`, a ostatni przebieg CI na `master` ma cztery zielone joby: `ci`, `smoke`, `access` i `e2e` (zakładka Actions na GitHubie). Na 2026-12-15 żaden z nich nie jest wymaganym sprawdzeniem (`master` nie ma ochrony gałęzi; §5 planu testów), więc sprawdzasz je sam.
-  - Czerwony job z powodu infrastruktury (np. start Dockera w kroku `supabase start`: „failed to set up container networking”, przebieg 49482991296) uruchom ponownie. Czerwony z powodu testu jest znaleziskiem, nie powodem do ponawiania.
+  - Czerwony job z powodu infrastruktury (np. start Dockera w kroku `supabase start`: „failed to set up container networking”, przebieg 49482991296 w jobie `access` i przebieg 49534213843 w jobie `smoke`) uruchom ponownie. Czerwony z powodu testu jest znaleziskiem, nie powodem do ponawiania.
   - Zielone CI dowodzi tylko tego, że migracje stosują się na świeżej bazie i że kod przechodzi swoje testy. Hostowany projekt sprawdza dalszy ciąg tej listy.
 - [ ] `git pull` na `master` w głównym checkoucie: wdrażasz kod, który przeszedł CI, a nie lokalną gałąź.
 - [ ] Które migracje ma produkcja:
@@ -210,3 +210,52 @@ Uwagi:
 - Starszy kod na nowym schemacie nie zawsze działa. Co się psuje po cofnięciu i czy potrzebna jest nowa migracja, opisują sekcje „Wycofanie” przy odpowiedniej zmianie w `deploy-plan.md`. Cofnięcie schematu to osobna, nowa migracja, nigdy edycja zastosowanej.
 - Po cofnięciu kodu, gdy uruchomisz `npm run deploy:check` z checkoutu starszego kodu, bramka wypisze OSTRZEŻENIE o wersjach tylko na produkcji i zakończy się kodem 0. To jest oczekiwane. To samo ostrzeżenie przy zwykłym wydaniu oznacza zwykle nieaktualny checkout: sprawdź, które z dwóch to jest, zanim wdrożysz.
 - Wpisz cofnięcie do zapisu wydania (sekcja 6): do której wersji wróciłeś i dlaczego.
+
+## 8. Ochrona gałęzi `master` (krok autora)
+
+To krok jednorazowy, nie część każdego wydania. Na 2026-12-15 `master` nie ma ochrony gałęzi ani rulesetów (`gh api repos/mactocz/astro/branches/master/protection` odpowiada 404 „Branch not protected”, a `gh api repos/mactocz/astro/rulesets` zwraca `[]`), więc żaden job CI nie jest wymaganym sprawdzeniem. Ta sekcja robi wymaganymi cztery: `ci`, `smoke`, `access` i `e2e`. Zmienia ustawienie repozytorium, więc wykonuje ją **autor**; agent tego nie robi, a po poleceniu tylko odczytuje stan poleceniem odczytu poniżej.
+
+- [ ] PR #43 (gałąź `testing-quality-gates`, na razie szkic) oznacz jako gotowy do przeglądu i scal do `master`.
+- [ ] Przebieg CI na `master` po scaleniu ma cztery zielone joby: `ci`, `smoke`, `access` i `e2e`. Dopiero wtedy ustaw ochronę, bo nazwy sprawdzeń pochodzą z jobów, które już się wykonały:
+
+  ```powershell
+  gh run list --branch master --limit 1
+  gh run view <id przebiegu>
+  ```
+
+- [ ] Ustaw wymagane sprawdzenia. Polecenie stoi poniżej w kolumnie 0, bo zamykające `'@` here-stringa PowerShella nie może mieć wcięcia:
+
+```powershell
+@'
+{
+  "required_status_checks": { "strict": false, "contexts": ["ci", "smoke", "access", "e2e"] },
+  "enforce_admins": false,
+  "required_pull_request_reviews": null,
+  "restrictions": null
+}
+'@ | gh api -X PUT repos/mactocz/astro/branches/master/protection --input -
+```
+
+Co znaczą pola:
+
+- `strict: false`: gałąź PR nie musi być aktualna względem `master` przed scaleniem.
+- `enforce_admins: false`: administrator repozytorium (autor) może nadal scalić albo wypchnąć zmianę przy czerwonym lub brakującym sprawdzeniu (GitHub pokazuje to obejście). To jest obejście dla administratora, które zostaje włączone; zwykłe wypchnięcie commita z dokumentami prosto na `master` też powinno zostać możliwe (tak działa `enforce_admins: false` wg dokumentacji GitHuba; w tym repozytorium nie sprawdzone).
+- `required_pull_request_reviews: null` i `restrictions: null`: ochrona nie wymaga przeglądu ani nie ogranicza, kto może pchać na `master`.
+
+- [ ] Odczytaj stan (agent może to zrobić za Ciebie):
+
+  ```powershell
+  gh api repos/mactocz/astro/branches/master/protection --jq '.required_status_checks.contexts | sort'
+  ```
+
+  Oczekiwany wynik: `["access","ci","e2e","smoke"]`. W ustawieniach repozytorium (Settings, Branches) reguła dla `master` ma cztery wymagane sprawdzenia, a obejście dla administratora jest włączone (pole „Do not allow bypassing the above settings” nie jest zaznaczone; nazwy pól w panelu bywają zmieniane).
+
+- [ ] Cofnięcie, gdyby ochrona przeszkadzała (zdejmuje ochronę gałęzi `master`):
+
+  ```powershell
+  gh api -X DELETE repos/mactocz/astro/branches/master/protection
+  ```
+
+Ryzyko: wymagane sprawdzenie, które jest czerwone z powodu infrastruktury, blokuje scalenie do czasu ponownego uruchomienia. Znane są dwa takie przypadki: przebieg 49482991296 (job `access`, krok „Start local Supabase”) i przebieg 49534213843 (job `smoke`, ten sam krok, Docker „failed to set up container networking ... endpoint supabase_db”). Oba zrobiły się zielone po ponownym uruchomieniu nieudanego jobu (`gh run rerun <id> --failed`). Czerwony job z powodu testu jest znaleziskiem, a nie powodem do ponawiania (sekcja 1). Administrator może scalić mimo czerwonego sprawdzenia, ale rób to świadomie.
+
+- [ ] Po wykonaniu polecenia powiedz agentowi, żeby odczytał stan poleceniem odczytu powyżej i zapisał datę oraz stan w `context/foundation/test-plan.md` i w pierwszym punkcie sekcji 1 tej listy (zdanie, że żaden job nie jest wymaganym sprawdzeniem, przestaje wtedy być prawdziwe).

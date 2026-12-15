@@ -424,15 +424,15 @@ Wymagane sprawdzenia, dopiero gdy `e2e` zaświeci się zielono na `master`: wcze
 
 #### Automated
 
-- [x] 5.1 Każde zapytanie SQL z listy kontrolnej wykonuje się na lokalnym stosie bez błędu
-- [x] 5.2 `npx prettier --check context/deployment/release-checklist.md` przechodzi
-- [x] 5.3 `git grep` nie znajduje już trzech nieaktualnych zdań („not part of CI yet”, „poza CI do etapu 4”, „TBD — see §3 Phase 4”)
-- [x] 5.4 Każda ścieżka wymieniona w liście kontrolnej i w zmienionych dokumentach istnieje
-- [x] 5.5 `npm test` i `npm run lint` przechodzą
+- [x] 5.1 Każde zapytanie SQL z listy kontrolnej wykonuje się na lokalnym stosie bez błędu — cafc580
+- [x] 5.2 `npx prettier --check context/deployment/release-checklist.md` przechodzi — cafc580
+- [x] 5.3 `git grep` nie znajduje już trzech nieaktualnych zdań („not part of CI yet”, „poza CI do etapu 4”, „TBD — see §3 Phase 4”) — cafc580
+- [x] 5.4 Każda ścieżka wymieniona w liście kontrolnej i w zmienionych dokumentach istnieje — cafc580
+- [x] 5.5 `npm test` i `npm run lint` przechodzą — cafc580
 
 #### Manual
 
-- [x] 5.6 Autor przeczytał listę kontrolną i potwierdza, że odpowiada temu, jak wydaje
+- [x] 5.6 Autor przeczytał listę kontrolną i potwierdza, że odpowiada temu, jak wydaje — cafc580
 
 ### Phase 6: Ochrona gałęzi `master` (wykonuje autor)
 
