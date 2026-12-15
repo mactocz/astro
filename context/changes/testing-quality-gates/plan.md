@@ -179,6 +179,8 @@ Czwarty job w `ci.yml` z własnym lokalnym Supabase i artefaktem śladów przy p
 
 **Implementation Note**: Po tej fazie pauza na potwierdzenie autora. Pierwszy zielony przebieg na `master` jest warunkiem fazy 6.
 
+**Pomiar 3.4 (2026-12-15, PR #43, przebieg 49511266719, próby 1 do 3; próby 2 i 3 to ponowne uruchomienia samego jobu `e2e`):** czas jobu 159 s, 187 s i 227 s (mediana 187 s). Podział na kroki (zakres z trzech prób): `npm ci` 38 do 59 s, `supabase start` 70 do 88 s, instalacja Chromium 15 do 41 s, `npm run test:e2e` 19 do 23 s. W tym samym przebiegu pozostałe joby: `ci` 106 s, `smoke` 163 s, `access` 180 s. Próba czerwieni (PR #44, zamknięty, gałąź usunięta): `e2e` padł na zepsutej asercji `second-tab.spec.ts:30` (1 nieudany, 11 zaliczonych), a artefakt `e2e-test-results` (około 765 KB) zawierał `trace.zip` i `error-context.md`.
+
 ---
 
 ## Phase 4: Pre-commit
@@ -396,13 +398,13 @@ Wymagane sprawdzenia, dopiero gdy `e2e` zaświeci się zielono na `master`: wcze
 #### Automated
 
 - [x] 3.1 Lokalnie `npm run test:e2e` przechodzi na lokalnym stosie przed pushem
-- [ ] 3.2 Na PR job `e2e` kończy się `success`, a `ci`, `smoke` i `access` pozostają `success`
-- [ ] 3.3 Próba czerwieni w CI daje czerwony `e2e` i artefakt `e2e-test-results` z plikiem śladu, gałąź usunięta
-- [ ] 3.4 Czas jobu `e2e` z trzech pierwszych zielonych przebiegów odczytany i zapisany do notatek fazy 5
+- [x] 3.2 Na PR job `e2e` kończy się `success`, a `ci`, `smoke` i `access` pozostają `success`
+- [x] 3.3 Próba czerwieni w CI daje czerwony `e2e` i artefakt `e2e-test-results` z plikiem śladu, gałąź usunięta
+- [x] 3.4 Czas jobu `e2e` z trzech pierwszych zielonych przebiegów odczytany i zapisany do notatek fazy 5
 
 #### Manual
 
-- [ ] 3.5 Autor akceptuje czas jobu `e2e` albo prosi o przeniesienie go do jobu `access`
+- [x] 3.5 Autor akceptuje czas jobu `e2e` albo prosi o przeniesienie go do jobu `access`
 
 ### Phase 4: Pre-commit
 
