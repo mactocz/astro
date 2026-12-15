@@ -58,11 +58,22 @@ export async function linkEmployee(db: ServiceClient, runId: number, userId: str
 const isAccessAccount = (email: string | undefined) => /^access-[^@]+@example\.com$/.test(email ?? "");
 const ACCOUNT_PAGE_SIZE = 1000;
 
-/** Removes what this run and earlier ones left: the employee rows with the prefix of the tests, then their accounts. */
+// The tables whose rows are named, with the column that holds the name, in the order the foreign keys ask for. A schedule
+// holds its people and its shifts (on delete restrict), so it goes first and takes its grid, roster, assignments and
+// approval with it; the absences of a person go with the person.
+const NAMED_ROWS = [
+  ["schedules", "label"],
+  ["employees", "last_name"],
+  ["shifts", "name"],
+] as const;
+
+/** Removes what this run and earlier ones left: the rows with the prefix of the tests, then their accounts. */
 export async function removeTestData(db: ServiceClient): Promise<void> {
-  const removed = await db.from("employees").delete().like("last_name", "Access-%");
-  if (removed.error) {
-    throw new Error(`removing the employees: ${removed.error.message}`);
+  for (const [table, column] of NAMED_ROWS) {
+    const removed = await db.from(table).delete().like(column, "Access-%");
+    if (removed.error) {
+      throw new Error(`removing the ${table}: ${removed.error.message}`);
+    }
   }
 
   const ids: string[] = [];
