@@ -380,17 +380,17 @@ Brak migracji i `db push`. Zmiana produktu to middleware i trasa zaproszenia, wd
 
 #### Automated
 
-- [x] 5.1 Sondy zachowania przechodzą: `npm run test:access`
-- [x] 5.2 Lint i typy przechodzą: `npm run lint`, `npx astro check`
-- [x] 5.3 Próba czerwieni: tymczasowa polityka na shifts wywraca test zachowania i katalogu, po usunięciu są zielone
-- [x] 5.4 Po przebiegu nie zostają wiersze ani konta testu
+- [x] 5.1 Sondy zachowania przechodzą: `npm run test:access` — 7058538
+- [x] 5.2 Lint i typy przechodzą: `npm run lint`, `npx astro check` — 7058538
+- [x] 5.3 Próba czerwieni: tymczasowa polityka na shifts wywraca test zachowania i katalogu, po usunięciu są zielone — 7058538
+- [x] 5.4 Po przebiegu nie zostają wiersze ani konta testu — 7058538
 
 ### Phase 6: CI i dokumentacja
 
 #### Automated
 
-- [ ] 6.1 Lint przechodzi: `npm run lint`
-- [ ] 6.2 Pełny przebieg lokalny przechodzi: `npm test`, `npm run test:access`
+- [x] 6.1 Lint przechodzi: `npm run lint`
+- [x] 6.2 Pełny przebieg lokalny przechodzi: `npm test`, `npm run test:access`
 
 #### Manual
 
