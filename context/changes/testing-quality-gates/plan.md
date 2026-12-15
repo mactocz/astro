@@ -94,6 +94,8 @@ Zebranie prawdziwego wyjścia `migration list --linked`, stanu migracji `2026120
 
 Czyste porównanie wersji, runner wołający CLI, test jednostkowy na wyjściu z fazy 1 i skrypty `deploy:check` oraz `deploy`.
 
+**Adaptacja po fazie 1 (2026-12-15, `spike.md` sekcje 2 i 3):** poświadczeniem jest zapisane logowanie `supabase login` (albo zmienna `SUPABASE_ACCESS_TOKEN`), nie hasło do bazy. Skutki dla tej fazy: (a) runner nie sprawdza żadnej zmiennej z hasłem i nic w nim nie redaguje; (b) „nie sprawdzono” (kod 2) to kod wyjścia CLI inny niż 0, JSON z `_tag` równym `Error`, brak tablicy `migrations`, przekroczenie czasu i pusty katalog migracji; (c) CLI zawsze dostaje `--output-format json`, bo bez flagi wyjście zależy od tego, kto je uruchamia; (d) brakująca strona wiersza to pusty napis w `local` albo `remote`; (e) kryterium 2.3 sprawdzamy przy nieważnym logowaniu (`SUPABASE_ACCESS_TOKEN` ustawiony na fałszywą wartość tylko w tym poleceniu), a decyzja bramki jest czystą funkcją `evaluateGate` w `scripts/migration-gate.mjs`, więc test jednostkowy pokrywa też ścieżki, których nie da się wywołać bez produkcji. Tytuły wierszy w Progress bez zmian.
+
 ### Changes Required:
 
 #### 1. Czyste porównanie
@@ -367,27 +369,27 @@ Wymagane sprawdzenia, dopiero gdy `e2e` zaświeci się zielono na `master`: wcze
 
 #### Automated
 
-- [x] 1.1 `spike.md` ma sześć sekcji i nie zawiera tekstu przypominającego sekret
+- [x] 1.1 `spike.md` ma sześć sekcji i nie zawiera tekstu przypominającego sekret — 979aa27
 
 #### Manual
 
-- [x] 1.2 Autor uruchomił `migration list --linked` w trzech wariantach, a wyjścia i kody wyjścia są w `spike.md`
-- [x] 1.3 `spike.md` mówi, czy migracja `20261207120000` jest na produkcji
-- [x] 1.4 Autor wykonał jednorazowy odczyt katalogu i `pg_default_acl`, a różnice względem katalogu lokalnego są podsumowane w `spike.md`
+- [x] 1.2 Autor uruchomił `migration list --linked` w trzech wariantach, a wyjścia i kody wyjścia są w `spike.md` — 979aa27
+- [x] 1.3 `spike.md` mówi, czy migracja `20261207120000` jest na produkcji — 979aa27
+- [x] 1.4 Autor wykonał jednorazowy odczyt katalogu i `pg_default_acl`, a różnice względem katalogu lokalnego są podsumowane w `spike.md` — 979aa27
 
 ### Phase 2: Bramka migracji
 
 #### Automated
 
-- [ ] 2.1 Test bramki przechodzi: `npm test -- src/lib/migration-gate.test.ts`
-- [ ] 2.2 Próba czerwieni: po wymuszeniu pustego `missing` test bramki jest czerwony, zmiana cofnięta
-- [ ] 2.3 Bez zmiennej poświadczeń `node scripts/predeploy-check.mjs` kończy się kodem 2 i komunikatem „not checked”, bez uruchamiania CLI
-- [ ] 2.4 `npm run lint`, `npx astro check` i `npm test` przechodzą
+- [x] 2.1 Test bramki przechodzi: `npm test -- src/lib/migration-gate.test.ts`
+- [x] 2.2 Próba czerwieni: po wymuszeniu pustego `missing` test bramki jest czerwony, zmiana cofnięta
+- [x] 2.3 Bez zmiennej poświadczeń `node scripts/predeploy-check.mjs` kończy się kodem 2 i komunikatem „not checked”, bez uruchamiania CLI
+- [x] 2.4 `npm run lint`, `npx astro check` i `npm test` przechodzą
 
 #### Manual
 
-- [ ] 2.5 Autor uruchomił `npm run deploy:check` z hasłem wobec produkcji, a kod wyjścia i wynik zgadzają się z `spike.md`
-- [ ] 2.6 Autor potwierdza, że do wydań będzie używał `npm run deploy`
+- [x] 2.5 Autor uruchomił `npm run deploy:check` z hasłem wobec produkcji, a kod wyjścia i wynik zgadzają się z `spike.md`
+- [x] 2.6 Autor potwierdza, że do wydań będzie używał `npm run deploy`
 
 ### Phase 3: e2e w CI
 
