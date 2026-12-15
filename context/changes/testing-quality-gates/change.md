@@ -1,7 +1,7 @@
 ---
 change_id: testing-quality-gates
 title: "Bramki jakości: CI, commit i wdrożenie (etap 4)"
-status: implemented
+status: impl_reviewed
 created: 2026-12-15
 updated: 2026-12-15
 archived_at: null

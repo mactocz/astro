@@ -363,6 +363,18 @@ Wymagane sprawdzenia, dopiero gdy `e2e` zaświeci się zielono na `master`: wcze
 - Strażnik lokalnej bazy: `scripts/local-supabase.mjs:13-28`
 - Dotychczasowe kroki wdrożenia: `context/deployment/deploy-plan.md`
 
+## Addendum (przegląd implementacji, 2026-12-15)
+
+Faza 5 zmieniła też miejsca, których plan nie wymienił. Wszystkie zgadzają się z zamiarem planu (żaden dokument nie mówi, że e2e jest poza CI ani że wydanie to samo budowanie i wdrożenie):
+
+- README, sekcja „Available Scripts”: linie `test:e2e`, `deploy:check` i `deploy`.
+- README, sekcja o CI: z dwóch jobów na cztery.
+- `AGENTS.md`: linia `test:e2e`.
+- `CLAUDE.md`, sekcja Environment: linia „Deploy:”.
+- `context/foundation/test-plan.md` §3: wiersz etapu 3 z `change opened` na `complete`.
+
+Przegląd z 2026-12-15 (`reviews/impl-review.md`) doprowadził do poprawek wypisanych w `follow-ups/review-fixes.md`.
+
 ## Progress
 
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles. See `references/progress-format.md`.

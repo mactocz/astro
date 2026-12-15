@@ -249,10 +249,15 @@ Route protection is handled in `src/middleware.ts` through `decideAccess` in `sr
 
 This project deploys to [Cloudflare Workers](https://workers.cloudflare.com/). The full order of a release, the read-only checks after it and the settings of the hosted project to compare are in the [release checklist](context/deployment/release-checklist.md); the short version:
 
-1. Apply the migrations of the release to the hosted Supabase project first, because code that reads a new column or function fails until its migration is applied. `npx supabase migration list --linked` shows the local migrations next to the ones the project has (an empty `Remote` column is a migration the project lacks), and `npx supabase db push` applies the missing ones. Both use the login of `npx supabase login`:
+1. Apply the migrations of the release to the hosted Supabase project first, because code that reads a new column or function fails until its migration is applied. `npx supabase migration list --linked` only reads: it shows the local migrations next to the ones the project has, and an empty `Remote` column is a migration the project lacks. It uses the login of `npx supabase login`:
 
 ```bash
 npx supabase migration list --linked
+```
+
+Then `npx supabase db push` applies every missing migration at once. It WRITES to the hosted database, so it is the author's step: run it only when the `Remote` column above is empty for a migration, and read those migrations first.
+
+```bash
 npx supabase db push
 ```
 
@@ -262,7 +267,7 @@ npx supabase db push
 npm run deploy
 ```
 
-`npm run deploy` runs `npm run deploy:check`, then `npm run build`, then `wrangler deploy`. `deploy:check` only reads the migration history of the linked project and compares its versions with `supabase/migrations/`: it exits 1 and lists the missing ones when a migration is not applied (run `npx supabase db push`, then it again), and exits 2 ("not checked", for example after the login expired: `npx supabase login`) when it could not read the history, which is never a pass. It compares versions, not contents, and a plain `npx wrangler deploy` skips it, so a release is `npm run deploy`.
+`npm run deploy` runs `npm run deploy:check`, then `npm run build`, then `wrangler deploy`. `deploy:check` only reads the migration history of the linked project and compares its versions with `supabase/migrations/`: it exits 1 and lists the missing ones when a migration is not applied (run `npx supabase db push`, then it again), and exits 2 ("not checked", for example after the login expired: `npx supabase login`) when it could not read the history, which is never a pass. It prints the ref of the linked project first and last: compare it with the project of the Worker, because the check asks about whatever `supabase link` last pointed at. It compares versions, not contents, and a plain `npx wrangler deploy` skips it, so a release is `npm run deploy`.
 
 Set `SUPABASE_URL` and `SUPABASE_KEY` as secrets in your Cloudflare dashboard or via `npx wrangler secret put`. The employee invitations also need the secret `SUPABASE_SERVICE_ROLE_KEY` and, in production, your own SMTP sender in Supabase; follow the checklist in `context/deployment/deploy-plan.md` before you deploy that code.
 
