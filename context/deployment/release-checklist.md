@@ -10,7 +10,7 @@ Ostatnia aktualizacja: 2026-12-15.
 
 ## 1. Przed wdrożeniem
 
-- [ ] Zmiana jest scalona do `master`, a ostatni przebieg CI na `master` ma cztery zielone joby: `ci`, `smoke`, `access` i `e2e` (zakładka Actions na GitHubie). Na 2026-12-15 żaden z nich nie jest wymaganym sprawdzeniem (`master` nie ma ochrony gałęzi; §5 planu testów), więc sprawdzasz je sam.
+- [ ] Zmiana jest scalona do `master`, a ostatni przebieg CI na `master` ma cztery zielone joby: `ci`, `smoke`, `access` i `e2e` (zakładka Actions na GitHubie). Od 2026-12-15 `master` ma ochronę gałęzi i te cztery sprawdzenia są wymagane (sekcja 8, §5 planu testów); administrator może scalić mimo czerwonego, więc czerwony job nadal czytasz, a nie omijasz.
   - Czerwony job z powodu infrastruktury (np. start Dockera w kroku `supabase start`: „failed to set up container networking”, przebieg 49482991296 w jobie `access` i przebieg 49534213843 w jobie `smoke`) uruchom ponownie. Czerwony z powodu testu jest znaleziskiem, nie powodem do ponawiania.
   - Zielone CI dowodzi tylko tego, że migracje stosują się na świeżej bazie i że kod przechodzi swoje testy. Hostowany projekt sprawdza dalszy ciąg tej listy.
 - [ ] `git pull` na `master` w głównym checkoucie: wdrażasz kod, który przeszedł CI, a nie lokalną gałąź.
@@ -213,7 +213,7 @@ Uwagi:
 
 ## 8. Ochrona gałęzi `master` (krok autora)
 
-To krok jednorazowy, nie część każdego wydania. Na 2026-12-15 `master` nie ma ochrony gałęzi ani rulesetów (`gh api repos/mactocz/astro/branches/master/protection` odpowiada 404 „Branch not protected”, a `gh api repos/mactocz/astro/rulesets` zwraca `[]`), więc żaden job CI nie jest wymaganym sprawdzeniem. Ta sekcja robi wymaganymi cztery: `ci`, `smoke`, `access` i `e2e`. Zmienia ustawienie repozytorium, więc wykonuje ją **autor**; agent tego nie robi, a po poleceniu tylko odczytuje stan poleceniem odczytu poniżej.
+To krok jednorazowy, nie część każdego wydania; **wykonany 2026-12-15** po scaleniu PR #43 i zielonym przebiegu na `master`. Przedtem `master` nie miał ochrony gałęzi ani rulesetów (`gh api repos/mactocz/astro/branches/master/protection` odpowiadało 404 „Branch not protected”, a `gh api repos/mactocz/astro/rulesets` zwracało `[]`), więc żaden job CI nie był wymaganym sprawdzeniem. Stan po ustawieniu (odczyt 2026-12-15): `["access","ci","e2e","smoke"]`, `strict: false`, `enforce_admins: false`, bez wymaganych przeglądów i bez ograniczeń pchania. Kroki poniżej zostają jako zapis i do powtórzenia (np. po cofnięciu). Sekcja robi wymaganymi cztery: `ci`, `smoke`, `access` i `e2e`. Zmienia ustawienie repozytorium, więc wykonuje ją **autor**; agent tego nie robi, a po poleceniu tylko odczytuje stan poleceniem odczytu poniżej.
 
 - [ ] PR #43 (gałąź `testing-quality-gates`, na razie szkic) oznacz jako gotowy do przeglądu i scal do `master`.
 - [ ] Przebieg CI na `master` po scaleniu ma cztery zielone joby: `ci`, `smoke`, `access` i `e2e`. Dopiero wtedy ustaw ochronę, bo nazwy sprawdzeń pochodzą z jobów, które już się wykonały:

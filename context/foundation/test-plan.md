@@ -64,7 +64,7 @@ Poza mapą:
 | 1   | Spójność siatki z bazą        | Dowieść, że planista nie zatwierdza ani nie traci tego, czego nie widzi na ekranie   | #1                | e2e (Playwright) + unit | complete      | testing-grid-consistency  |
 | 2   | Naruszenie nie znika po cichu | Dowieść, że reguły zgadzają się z dokumentem, a brak danych nie udaje braku naruszeń | #2, #3            | unit + integration      | complete      | testing-silent-violations |
 | 3   | Kompletna macierz dostępu     | Dowieść, że nowy obiekt bez zadeklarowanego dostępu dla każdej roli nie przechodzi   | #4                | integration             | complete      | testing-access-matrix     |
-| 4   | Bramki jakości                | Utrwalić poziom w CI, przy commicie i przed wdrożeniem                               | #5, cross-cutting | gates                   | change opened | testing-quality-gates     |
+| 4   | Bramki jakości                | Utrwalić poziom w CI, przy commicie i przed wdrożeniem                               | #5, cross-cutting | gates                   | complete      | testing-quality-gates     |
 
 ## 4. Stack
 
@@ -101,7 +101,7 @@ Baza testów: `meaningful`. Przy otwarciu planu Vitest miał 32 pliki (co najmni
 | pre-commit (lint-staged)         | local                     | required (działa po `npm install` w checkoucie) | błąd ESLint w staged plikach `ts/tsx/astro`             |
 | bramka migracji przed wdrożeniem | local (`npm run deploy`)  | required (działa)                               | kod wdrożony przed migracją (`npm run deploy:check`)    |
 | ręczne sprawdzenie po wdrożeniu  | produkcja                 | recommended (`release-checklist.md`)            | różnice ustawień hostowanego projektu                   |
-| wymagane sprawdzenia `master`    | GitHub (ochrona `master`) | planned — §3 Phase 4 (krok autora)              | scalenie z czerwonym `ci`, `smoke`, `access` albo `e2e` |
+| wymagane sprawdzenia `master`    | GitHub (ochrona `master`) | required (działa od 2026-12-15)                 | scalenie z czerwonym `ci`, `smoke`, `access` albo `e2e` |
 
 Lista kontrolna wydania, z odczytami po wdrożeniu i ustawieniami panelu do porównania: `context/deployment/release-checklist.md`. Bramka migracji czyta tylko historię migracji projektu (`supabase migration list --linked`) i porównuje wersje, nie treść; kody wyjścia i przepis: §6.5.
 
@@ -178,7 +178,8 @@ Do czasu uzupełnienia obowiązują konwencje z `CLAUDE.md` (sekcja Commands).
 - Czasy (PR #43, przebieg 49511266719, trzy próby samego jobu `e2e`): 159 s, 187 s i 227 s (mediana 187 s); kroki: `npm ci` 38 do 59 s, `supabase start` 70 do 88 s, Chromium 15 do 41 s, testy 19 do 23 s. W tym przebiegu `ci` trwał 106 s, `smoke` 163 s, `access` 180 s, a w późniejszym `ci` 162 s, `smoke` 162 s, `access` 179 s i `e2e` 193 s; joby biegną równolegle, więc czas ścienny przebiegu wyznacza najwolniejszy z nich. Lokalnie `npm run test:e2e` daje 12 wyników (10 testów, `setup` i `cleanup`) w 33 s razem z budowaniem. Bramka czyta historię w około 3 s. Hook na kilku staged plikach `ts` to około 25 s ESLinta (jeden pomiar), a commit z samym `json` 4,7 s.
 - Próby czerwieni: job `e2e` (PR #44, zamknięty, gałąź usunięta) padł na jednej zepsutej asercji, `second-tab.spec.ts:30` (1 nieudany, 11 zaliczonych), i przesłał artefakt `e2e-test-results` (około 765 KB, `trace.zip` i `error-context.md`); test bramki jest czerwony po wymuszeniu pustego `missing`; hook odrzuca `git commit` ze staged plikiem z błędem ESLint. Zmiany próbne cofnięto.
 - Dwie czerwienie infrastrukturalne do tej pory. Pierwsza, sprzed zmiany: przebieg 49482991296, job `access`, krok „Start local Supabase”, Docker „failed to set up container networking” (ten sam kod był zielony w przebiegu PR). Druga, w PR tej zmiany po wypchnięciu etapu 5: przebieg 49534213843, job `smoke`, ten sam krok i ten sam błąd Dockera („... endpoint supabase_db”); po `gh run rerun 49534213843 --failed` (próba 2) wszystkie cztery joby były zielone. Każdy dodatkowy job z własnym `supabase start` to kolejna ekspozycja na taką awarię, a czerwony job z powodu infrastruktury uruchamia się ponownie.
-- Poza zakresem etapu: `master` nie ma ochrony gałęzi ani rulesetów (odczyt 2026-12-15), więc żaden job nie jest jeszcze wymaganym sprawdzeniem; ustawienie `ci`, `smoke`, `access` i `e2e` jako wymaganych jest krokiem autora na końcu etapu (§5). Ostrzeżenia CI o wycofywaniu akcji na Node.js 20 (`actions/checkout@v4`, `actions/setup-node@v4`, `supabase/setup-cli@v1`) i o nowszym CLI Supabase (v3.6.0, przypięte jest 2.117.0) nie były przedmiotem zmiany. Wyjątki: §7.
+- Ochrona `master`, ustawiona przez autora 2026-12-15 po scaleniu PR #43 i zielonym przebiegu na `master`: przedtem `master` nie miał ochrony gałęzi ani rulesetów (odczyt tego dnia: 404 „Branch not protected” i `[]`), więc żaden job nie był wymaganym sprawdzeniem. Od ustawienia wymagane są `ci`, `smoke`, `access` i `e2e` (odczyt: `["access","ci","e2e","smoke"]`, `strict: false`, `enforce_admins: false`, bez wymaganych przeglądów i bez ograniczeń pchania). Administrator może więc scalić mimo czerwonego sprawdzenia, a czerwony job z powodu infrastruktury blokuje scalenie do ponownego uruchomienia (§5; `release-checklist.md`, sekcja 8).
+- Poza zakresem etapu: ostrzeżenia CI o wycofywaniu akcji na Node.js 20 (`actions/checkout@v4`, `actions/setup-node@v4`, `supabase/setup-cli@v1`) i o nowszym CLI Supabase (v3.6.0, przypięte jest 2.117.0) nie były przedmiotem zmiany. Wyjątki: §7.
 
 ## 7. What We Deliberately Don't Test
 
