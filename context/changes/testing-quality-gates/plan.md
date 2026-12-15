@@ -410,15 +410,15 @@ Wymagane sprawdzenia, dopiero gdy `e2e` zaświeci się zielono na `master`: wcze
 
 #### Automated
 
-- [x] 4.1 Po `npm run prepare` `core.hooksPath` to `.husky/_`, a plik `.husky/_/pre-commit` istnieje
-- [x] 4.2 Próba czerwieni: staged plik z błędem ESLint jest odrzucony przez `git commit`, plik próby usunięty
-- [x] 4.3 `npx lint-staged` na staged, poprawnej zmianie w pliku `.ts` kończy się kodem 0
-- [ ] 4.4 `npm run lint` przechodzi, a na PR job `ci` pozostaje zielony
-- [x] 4.5 `AGENTS.md` nie mówi już „inactive until”, a `CLAUDE.md` nie mówi o formatowaniu `md` przez hook
+- [x] 4.1 Po `npm run prepare` `core.hooksPath` to `.husky/_`, a plik `.husky/_/pre-commit` istnieje — b8ea03e
+- [x] 4.2 Próba czerwieni: staged plik z błędem ESLint jest odrzucony przez `git commit`, plik próby usunięty — b8ea03e
+- [x] 4.3 `npx lint-staged` na staged, poprawnej zmianie w pliku `.ts` kończy się kodem 0 — b8ea03e
+- [x] 4.4 `npm run lint` przechodzi, a na PR job `ci` pozostaje zielony — b8ea03e
+- [x] 4.5 `AGENTS.md` nie mówi już „inactive until”, a `CLAUDE.md` nie mówi o formatowaniu `md` przez hook — b8ea03e
 
 #### Manual
 
-- [ ] 4.6 Najbliższy commit autora w głównym checkoucie uruchamia hook, a jego czas jest do przyjęcia
+- [x] 4.6 Najbliższy commit autora w głównym checkoucie uruchamia hook, a jego czas jest do przyjęcia
 
 ### Phase 5: Lista kontrolna wydania i dokumenty
 
