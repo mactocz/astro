@@ -381,21 +381,21 @@ Wymagane sprawdzenia, dopiero gdy `e2e` zaświeci się zielono na `master`: wcze
 
 #### Automated
 
-- [x] 2.1 Test bramki przechodzi: `npm test -- src/lib/migration-gate.test.ts`
-- [x] 2.2 Próba czerwieni: po wymuszeniu pustego `missing` test bramki jest czerwony, zmiana cofnięta
-- [x] 2.3 Bez zmiennej poświadczeń `node scripts/predeploy-check.mjs` kończy się kodem 2 i komunikatem „not checked”, bez uruchamiania CLI
-- [x] 2.4 `npm run lint`, `npx astro check` i `npm test` przechodzą
+- [x] 2.1 Test bramki przechodzi: `npm test -- src/lib/migration-gate.test.ts` — 49fa884
+- [x] 2.2 Próba czerwieni: po wymuszeniu pustego `missing` test bramki jest czerwony, zmiana cofnięta — 49fa884
+- [x] 2.3 Bez zmiennej poświadczeń `node scripts/predeploy-check.mjs` kończy się kodem 2 i komunikatem „not checked”, bez uruchamiania CLI — 49fa884
+- [x] 2.4 `npm run lint`, `npx astro check` i `npm test` przechodzą — 49fa884
 
 #### Manual
 
-- [x] 2.5 Autor uruchomił `npm run deploy:check` z hasłem wobec produkcji, a kod wyjścia i wynik zgadzają się z `spike.md`
-- [x] 2.6 Autor potwierdza, że do wydań będzie używał `npm run deploy`
+- [x] 2.5 Autor uruchomił `npm run deploy:check` z hasłem wobec produkcji, a kod wyjścia i wynik zgadzają się z `spike.md` — 49fa884
+- [x] 2.6 Autor potwierdza, że do wydań będzie używał `npm run deploy` — 49fa884
 
 ### Phase 3: e2e w CI
 
 #### Automated
 
-- [ ] 3.1 Lokalnie `npm run test:e2e` przechodzi na lokalnym stosie przed pushem
+- [x] 3.1 Lokalnie `npm run test:e2e` przechodzi na lokalnym stosie przed pushem
 - [ ] 3.2 Na PR job `e2e` kończy się `success`, a `ci`, `smoke` i `access` pozostają `success`
 - [ ] 3.3 Próba czerwieni w CI daje czerwony `e2e` i artefakt `e2e-test-results` z plikiem śladu, gałąź usunięta
 - [ ] 3.4 Czas jobu `e2e` z trzech pierwszych zielonych przebiegów odczytany i zapisany do notatek fazy 5
