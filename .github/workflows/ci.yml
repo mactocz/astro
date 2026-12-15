@@ -97,3 +97,50 @@ jobs:
           SUPABASE_URL="$API_URL" SUPABASE_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" npm run test:access
       - if: always()
         run: supabase stop --no-backup
+
+  # The browser tests of the assignment grid (stage 4 of context/foundation/test-plan.md, risk #1): a second tab, a refused
+  # click and a lost answer, each asserted on the screen and in the database (e2e/*.spec.ts). A job of its own with its own
+  # local Supabase, like `access`: it runs beside `smoke` and `access` and not after them, and a start of Docker that fails
+  # in one job does not hide the result of another. scripts/e2e-server.mjs builds the app and serves it on port 4322, the
+  # port of the webServer of Playwright, so there is no build step and no preview here. The setup project signs in once,
+  # which is one of the 30 sign-ins in 5 minutes that local Auth allows; this job has its own stack, so nothing else counts.
+  e2e:
+    runs-on: ubuntu-latest
+    # playwright.config.ts gives the build and the start of the server 240 s; this ends a job that hangs anywhere else.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          # The same version as the other jobs: the version of the "supabase" dev dependency (see package-lock.json).
+          version: 2.117.0
+      - run: npm ci
+      - name: Start local Supabase
+        run: |
+          # The same list as the other jobs (mailpit stays up there too; the tests send no mail).
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor
+          supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' > supabase.env
+      - name: Install Chromium
+        # --with-deps adds the system libraries the browser needs on the runner.
+        run: npx playwright install --with-deps chromium
+      - name: Run the browser tests
+        run: |
+          # The three values of this throwaway local stack, in the environment of this one command and nowhere else: no
+          # repository secret, and no .env or .dev.vars (the tests give the app they build exactly the first two).
+          source supabase.env
+          SUPABASE_URL="$API_URL" SUPABASE_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" npm run test:e2e
+      - name: Keep the traces of a failed run
+        # playwright.config.ts keeps a trace of each failed test in test-results/; without this step it would end with the job.
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - if: always()
+        run: supabase stop --no-backup

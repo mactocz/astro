@@ -13,6 +13,8 @@ url: https://shiftly.mto-astro.workers.dev
 
 # Plan pierwszego wdrożenia
 
+> **Nowe wydania** idą według `context/deployment/release-checklist.md` (kolejność, bramka migracji `npm run deploy:check` w `npm run deploy`, odczyty tylko do odczytu po wdrożeniu i zapis wyniku). Ten plik zostaje jako historia wdrożeń od pierwszego do S-15 i ich kroków jednorazowych; polecenia „`npm run build`, potem `npx wrangler deploy`” poniżej to stan z czasu tamtych wydań.
+
 ## Cel
 
 Shiftly (Astro 7 SSR + React 19 + Supabase auth) dostępny pod publicznym adresem `workers.dev`, z działającym
