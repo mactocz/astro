@@ -56,7 +56,9 @@ npm run dev
 - `npm run lint:fix` - Auto-fix ESLint issues
 - `npm run format` - Run Prettier
 - `npm run smoke` - Smoke test the auth flow and role access against a running server (`BASE_URL`, defaults to `http://localhost:4321`); creates accounts in a local Supabase, see [Smoke test](#smoke-test)
-- `npm run test:e2e` - Browser tests of the assignment page (Playwright, Chromium) against a **local** Supabase only; they build and serve the app themselves and need `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (from `npx supabase status -o env`) and once `npx playwright install chromium`; run after a change to the assignment page, not part of CI
+- `npm run test:e2e` - Browser tests of the assignment page (Playwright, Chromium) against a **local** Supabase only; they build and serve the app themselves and need `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (from `npx supabase status -o env`) and once `npx playwright install chromium`; run after a change to the assignment page; in CI it is the job `e2e`
+- `npm run deploy:check` - Read-only check that every migration of `supabase/migrations/` is applied on the linked Supabase project (exit 0 all applied, 1 some missing, 2 not checked); needs `npx supabase login`, see [Deployment](#deployment)
+- `npm run deploy` - Release to production: `deploy:check`, then `npm run build`, then `wrangler deploy`; apply the migrations first, see [Deployment](#deployment)
 
 ## Project Structure
 
@@ -245,19 +247,22 @@ Route protection is handled in `src/middleware.ts` through `decideAccess` in `sr
 
 ## Deployment
 
-This project deploys to [Cloudflare Workers](https://workers.cloudflare.com/).
+This project deploys to [Cloudflare Workers](https://workers.cloudflare.com/). The full order of a release, the read-only checks after it and the settings of the hosted project to compare are in the [release checklist](context/deployment/release-checklist.md); the short version:
 
-1. Build the project:
-
-```bash
-npm run build
-```
-
-2. Deploy with Wrangler:
+1. Apply the migrations of the release to the hosted Supabase project first, because code that reads a new column or function fails until its migration is applied. `npx supabase migration list --linked` shows the local migrations next to the ones the project has (an empty `Remote` column is a migration the project lacks), and `npx supabase db push` applies the missing ones. Both use the login of `npx supabase login`:
 
 ```bash
-npx wrangler deploy
+npx supabase migration list --linked
+npx supabase db push
 ```
+
+2. Release with one command:
+
+```bash
+npm run deploy
+```
+
+`npm run deploy` runs `npm run deploy:check`, then `npm run build`, then `wrangler deploy`. `deploy:check` only reads the migration history of the linked project and compares its versions with `supabase/migrations/`: it exits 1 and lists the missing ones when a migration is not applied (run `npx supabase db push`, then it again), and exits 2 ("not checked", for example after the login expired: `npx supabase login`) when it could not read the history, which is never a pass. It compares versions, not contents, and a plain `npx wrangler deploy` skips it, so a release is `npm run deploy`.
 
 Set `SUPABASE_URL` and `SUPABASE_KEY` as secrets in your Cloudflare dashboard or via `npx wrangler secret put`. The employee invitations also need the secret `SUPABASE_SERVICE_ROLE_KEY` and, in production, your own SMTP sender in Supabase; follow the checklist in `context/deployment/deploy-plan.md` before you deploy that code.
 
@@ -297,10 +302,14 @@ The decision about a leave request is checked too: the function `decide_leave_re
 
 ## CI
 
-GitHub Actions runs two jobs on every push and PR to `master`:
+GitHub Actions runs four jobs on every push and PR to `master`:
 
-- **ci** — lint, `astro check` and build. Configure `SUPABASE_URL` and `SUPABASE_KEY` as repository secrets for the build step.
+- **ci** — lint, `astro check`, `npm test` and build. Configure `SUPABASE_URL` and `SUPABASE_KEY` as repository secrets for the build step.
 - **smoke** — starts a local Supabase via the Supabase CLI (its Mailpit container stays up, because Auth needs a mail server to hand an invitation to), builds, serves the production preview on the Cloudflare runtime and runs `npm run smoke` against it. No secrets required: the service-role key it uses is the one of the throwaway local stack.
+- **access** — a local Supabase of its own, then `npm run test:access` (every route and method for every role, and the catalog of the database against its declaration). No secrets required.
+- **e2e** — a local Supabase of its own, Chromium installed with Playwright, then `npm run test:e2e` (the browser tests of the assignment page). No secrets required; a failed run uploads `test-results/` as the artifact `e2e-test-results` for 7 days.
+
+A green CI proves that the migrations apply on a fresh database and that the code passes its tests there. The hosted project is checked by `npm run deploy:check` and the [release checklist](context/deployment/release-checklist.md).
 
 ## License
 
