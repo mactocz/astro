@@ -438,10 +438,10 @@ Wymagane sprawdzenia, dopiero gdy `e2e` zaświeci się zielono na `master`: wcze
 
 #### Automated
 
-- [ ] 6.1 Po poleceniu autora wymagane sprawdzenia `master` to `["access","ci","e2e","smoke"]`
-- [ ] 6.2 `test-plan.md` pokazuje etap 4 jako `complete`, a §5 i §6.6 mają datę i stan ochrony
+- [x] 6.1 Po poleceniu autora wymagane sprawdzenia `master` to `["access","ci","e2e","smoke"]`
+- [x] 6.2 `test-plan.md` pokazuje etap 4 jako `complete`, a §5 i §6.6 mają datę i stan ochrony
 
 #### Manual
 
-- [ ] 6.3 Autor wykonał polecenie po pierwszym zielonym `e2e` na `master`
-- [ ] 6.4 Autor potwierdził w ustawieniach repozytorium cztery wymagane sprawdzenia i obejście dla administratora
+- [x] 6.3 Autor wykonał polecenie po pierwszym zielonym `e2e` na `master`
+- [x] 6.4 Autor potwierdził w ustawieniach repozytorium cztery wymagane sprawdzenia i obejście dla administratora
