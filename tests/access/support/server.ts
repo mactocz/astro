@@ -1,12 +1,13 @@
 import { spawn, spawnSync } from "node:child_process";
 import { connect } from "node:net";
+import { constants } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 // The app under test: scripts/e2e-server.mjs builds it and serves it against the local Supabase.
 
 // A port of its own, beside 4321 of the dev server and 4322 of the browser tests.
-const PORT = 4323;
+export const PORT = 4323;
 export const BASE_URL = `http://localhost:${PORT}`;
 
 // The build is part of the start. Shorter than the hook that waits for it, so that a failure shows the output.
@@ -79,7 +80,10 @@ export interface AppServer {
  */
 export async function startServer(local: { SUPABASE_URL: string; SUPABASE_KEY: string }): Promise<AppServer> {
   if (await portAnswers()) {
-    throw new Error(`something already answers on port ${PORT}: stop it first`);
+    throw new Error(
+      `something already answers on port ${PORT}: stop it first (a run that was interrupted may have left its server; ` +
+        `Windows: netstat -ano | findstr :${PORT}, then taskkill /pid <pid> /t /f; Linux: lsof -ti :${PORT} | xargs kill)`,
+    );
   }
 
   const inherited = Object.entries(process.env).filter(
@@ -98,6 +102,21 @@ export async function startServer(local: { SUPABASE_URL: string; SUPABASE_KEY: s
     // Outside Windows, a process group of its own is what lets `killTree` reach the grandchildren.
     detached: process.platform !== "win32",
   });
+
+  // A run that is interrupted (Ctrl+C, a crash) never reaches `stop()`, and on POSIX the server has a process group of its
+  // own that the signal does not reach: without these it keeps the port, and the next run refuses to start.
+  const endTree = () => {
+    if (child.pid !== undefined) {
+      killTree(child.pid);
+    }
+  };
+  const onSignal = (signal: NodeJS.Signals) => {
+    endTree();
+    process.exit(128 + constants.signals[signal]);
+  };
+  process.once("exit", endTree);
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
 
   // The end of what the build and the server say, for the message of a failed start.
   let output = "";
@@ -123,9 +142,10 @@ export async function startServer(local: { SUPABASE_URL: string; SUPABASE_KEY: s
     },
 
     async stop() {
-      if (child.pid !== undefined) {
-        killTree(child.pid);
-      }
+      process.off("exit", endTree);
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+      endTree();
       const deadline = Date.now() + STOP_TIMEOUT_MS;
       while (await portAnswers()) {
         if (Date.now() > deadline) {

@@ -389,10 +389,10 @@ Brak migracji i `db push`. Zmiana produktu to middleware i trasa zaproszenia, wd
 
 #### Automated
 
-- [x] 6.1 Lint przechodzi: `npm run lint`
-- [x] 6.2 Pełny przebieg lokalny przechodzi: `npm test`, `npm run test:access`
+- [x] 6.1 Lint przechodzi: `npm run lint` — 8a0fcb5
+- [x] 6.2 Pełny przebieg lokalny przechodzi: `npm test`, `npm run test:access` — 8a0fcb5
 
 #### Manual
 
-- [ ] 6.3 Po wypchnięciu gałęzi job access i pozostałe joby CI przechodzą na PR
-- [ ] 6.4 Po wdrożeniu adres z obejściem na produkcji pokazuje „Brak dostępu”
+- [x] 6.3 Po wypchnięciu gałęzi job access i pozostałe joby CI przechodzą na PR — 8a0fcb5
+- [x] 6.4 Po wdrożeniu adres z obejściem na produkcji pokazuje „Brak dostępu” — 8a0fcb5

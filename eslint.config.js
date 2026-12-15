@@ -90,6 +90,28 @@ const adminClientConfig = defineConfig({
   },
 });
 
+// The gate judges the path of the request as it arrived. `context.url.pathname` is the one Astro has already decoded and
+// normalized, so a crafted address (`/employees/..%5C..%5Cauth%5Csignin`) would be read as a public page while the router
+// ran a page of the planner. Only a test that crafts such an address catches a return to it, so the syntax is closed here.
+const gatePathConfig = defineConfig({
+  files: ["src/middleware.ts"],
+  rules: {
+    "no-restricted-syntax": [
+      "error",
+      {
+        selector: "MemberExpression[property.name='pathname'][object.property.name='url']",
+        message:
+          "The gate judges `requestPathname(context.request.url)`, not `context.url.pathname`, which Astro has already decoded and normalized (see `requestPathname`)",
+      },
+      {
+        selector: "VariableDeclarator[init.property.name='url'] > ObjectPattern > Property[key.name='pathname']",
+        message:
+          "The gate judges `requestPathname(context.request.url)`, not the `pathname` of `context.url`, which Astro has already decoded and normalized (see `requestPathname`)",
+      },
+    ],
+  },
+});
+
 // The rules in `src/lib/services/` read dates in UTC. The tests run in workerd, whose time zone is UTC, and the spy of
 // `localDateMethodsCalledBy` (src/lib/testing/local-time.ts) only sees the local getters and setters of `Date`, so the
 // forms below would pass every test and give another day on a machine in another zone: a date built from components
@@ -159,6 +181,7 @@ export default defineConfig(
   eslintPluginAstro.configs["flat/jsx-a11y-recommended"],
   astroConfig,
   adminClientConfig,
+  gatePathConfig,
   localTimeConfig,
   scriptsConfig,
   eslintPluginPrettier,

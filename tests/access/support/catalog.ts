@@ -46,6 +46,8 @@ export interface CatalogPolicy {
 }
 
 export interface Catalog {
+  /** `server_version_num` of the database: 170000 for Postgres 17.0. */
+  serverVersion: number;
   /** The schemas the query reads. */
   schemas: string[];
   relations: CatalogRelation[];
@@ -61,6 +63,8 @@ const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const CLI = fileURLToPath(new URL("../../../node_modules/supabase/dist/supabase.js", import.meta.url));
 const QUERY = fileURLToPath(new URL("../catalog.sql", import.meta.url));
 const TIMEOUT_MS = 90_000;
+// The query asks for the privilege MAINTAIN, which Postgres has from version 17 (supabase/config.toml: major_version).
+const MIN_SERVER_VERSION = 170000;
 
 /**
  * The rows of the output of `db query --output-format json`: a plain array, or, when the CLI sees that an agent runs it,
@@ -95,6 +99,11 @@ export function readCatalog(): Catalog {
   const row = rowsOf(run.stdout).at(0) as { catalog?: Catalog | null } | undefined;
   if (!row?.catalog) {
     throw new Error(`the catalog query gave no document:\n${run.stdout}`);
+  }
+  if (row.catalog.serverVersion < MIN_SERVER_VERSION) {
+    throw new Error(
+      `the catalog test needs Postgres 17 or newer, and the local database reports server_version_num ${String(row.catalog.serverVersion)}: update the local stack (supabase/config.toml: major_version) and start it again`,
+    );
   }
   return row.catalog;
 }
