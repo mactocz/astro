@@ -21,10 +21,15 @@ const EMAIL_EXISTS = "email_exists";
 const USER_NOT_FOUND = "user_not_found";
 
 // The one place that uses the service-role key (ESLint lets nothing else import the admin client). Access is decided by
-// the middleware gate (planner-only by default), so only planners get this far. The employee is read with the planner's
+// the middleware gate (planner-only by default), and the handler asks for the role once more: behind the admin client
+// there is no RLS that would stop whoever the gate let through by mistake. The employee is read with the planner's
 // session, so RLS decides that it exists; the admin client then only talks to Auth and writes the two columns no
 // session may write.
 export const POST: APIRoute = async (context) => {
+  if (context.locals.role !== "planner") {
+    return jsonResponse(403, { error: "forbidden" });
+  }
+
   const { supabase } = context.locals;
   const admin = createAdminClient();
   if (!supabase || !admin) {

@@ -64,3 +64,36 @@ jobs:
           SUPABASE_URL="$API_URL" SUPABASE_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" BASE_URL=http://localhost:4321 npm run smoke
       - if: always()
         run: supabase stop --no-backup
+
+  # The access matrix (stage 3 of context/foundation/test-plan.md): every route and method asked by every role of the built
+  # app, the catalog of the database against its declaration, and every declared cell of the database through PostgREST with
+  # the token of each role. A job of its own with its own local Supabase, because local Auth allows 30 sign-ins in 5 minutes
+  # per address and the smoke test uses nearly all of them; a run of these tests uses about 14. It builds and serves the app
+  # itself (scripts/e2e-server.mjs on port 4323), so no build step and no preview here.
+  access:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          # The same version as the smoke job: the version of the "supabase" dev dependency (see package-lock.json). The
+          # tests read the catalog with that dependency (node_modules/supabase), so a developer and CI run the same CLI.
+          version: 2.117.0
+      - run: npm ci
+      - name: Start local Supabase
+        run: |
+          # The same list as the smoke job (mailpit stays up there too; the tests send no mail).
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor
+          supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' > supabase.env
+      - name: Run the access tests
+        run: |
+          # The three values of this throwaway local stack, in the environment of this one command and nowhere else: no
+          # repository secret, and no .env or .dev.vars (the tests give the app they build exactly the first two).
+          source supabase.env
+          SUPABASE_URL="$API_URL" SUPABASE_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" npm run test:access
+      - if: always()
+        run: supabase stop --no-backup

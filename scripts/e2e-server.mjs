@@ -1,5 +1,6 @@
-// The server of the browser tests (`npm run test:e2e`; playwright.config.ts starts and stops it): builds the app and
-// serves the build on port 4322 against a LOCAL Supabase, from SUPABASE_URL and SUPABASE_KEY.
+// The server of the browser tests (`npm run test:e2e`; playwright.config.ts starts and stops it) and of the access tests
+// (`npm run test:access`; tests/access/support/server.ts): builds the app and serves the build on port 4322, or on
+// E2E_SERVER_PORT, against a LOCAL Supabase, from SUPABASE_URL and SUPABASE_KEY.
 // The build copies the variables of the project (.dev.vars or .env, which in the main checkout point to the hosted
 // database) into dist/server/.dev.vars, and the preview reads that copy. So after the build the copy is overwritten with
 // exactly the two local values, and the files of the project are left alone. The copy stays that way until the next build.
@@ -9,7 +10,7 @@ import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { readLocalSupabaseEnv } from "./local-supabase.mjs";
 
-const PORT = "4322";
+const PORT = process.env.E2E_SERVER_PORT ?? "4322";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const ASTRO = fileURLToPath(new URL("../node_modules/astro/bin/astro.mjs", import.meta.url));
 
@@ -19,6 +20,9 @@ function abort(message) {
 }
 
 // Before the build and before any request.
+if (!/^\d{1,5}$/.test(PORT)) {
+  abort("E2E_SERVER_PORT must be a port number");
+}
 let local;
 try {
   local = readLocalSupabaseEnv(process.env, ["SUPABASE_URL", "SUPABASE_KEY"]);

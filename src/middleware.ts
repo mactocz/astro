@@ -1,6 +1,13 @@
 import { defineMiddleware } from "astro:middleware";
 import { createClient } from "@/lib/supabase";
-import { decideAccess, parseRole, SIGN_IN_PATH, signInPageRedirect, startPageRedirect } from "@/lib/services/access";
+import {
+  decideAccess,
+  parseRole,
+  requestPathname,
+  SIGN_IN_PATH,
+  signInPageRedirect,
+  startPageRedirect,
+} from "@/lib/services/access";
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const supabase = createClient(context.request.headers, context.cookies);
@@ -18,16 +25,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Only app_metadata may grant a role: user_metadata is writable by the user.
   context.locals.role = parseRole(context.locals.user?.app_metadata.role);
 
-  const decision = decideAccess({
-    pathname: context.url.pathname,
-    signedIn: context.locals.user !== null,
-    role: context.locals.role,
-  });
+  // The path as the request came, never `context.url.pathname` (see `requestPathname`). Astro renders the error page
+  // through this middleware with the same request, so it is judged like the request that failed.
+  const pathname = requestPathname(context.request.url);
+  const decision = decideAccess({ pathname, signedIn: context.locals.user !== null, role: context.locals.role });
   if (decision.allowed) {
     // Someone with a session has nothing to do on the start page (with a role) or on the sign-in page (at all): straight
     // to their own part of the app, before anything of the page is rendered. Astro still adds the cookies of a refreshed
     // session.
-    const { pathname } = context.url;
     let target: string | null = null;
     if (pathname === "/") {
       target = startPageRedirect(context.locals.role);
@@ -40,7 +45,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return next();
   }
 
-  if (context.url.pathname.startsWith("/api/")) {
+  if (pathname.startsWith("/api/")) {
     return new Response(JSON.stringify({ error: decision.reason }), {
       status: decision.reason === "unauthenticated" ? 401 : 403,
       headers: { "content-type": "application/json", "cache-control": "no-store" },
