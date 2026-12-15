@@ -19,6 +19,7 @@ api_roles (name) as (
 -- non-obvious: the order in which the parts of one statement run is not promised in general. The case makes the
 -- document wait for the row of `pinned`, so every name in it is written under the empty search_path.
 select case when pinned.search_path = '' then jsonb_build_object(
+  'serverVersion', current_setting('server_version_num')::int,
   'schemas', (select jsonb_agg(exposed.name order by exposed.name) from exposed),
 
   -- Tables, views, materialized views, foreign tables and sequences: indexes and composite types hold no privileges.
@@ -67,7 +68,10 @@ select case when pinned.search_path = '' then jsonb_build_object(
               end as scope
             from unnest(case
               when relation.relkind = 'S' then array['SELECT', 'UPDATE', 'USAGE']
-              else array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN']
+              -- MAINTAIN exists from Postgres 17. Asked on an older one the statement would end in an unreadable error, so
+              -- it is left out there and tests/access/support/catalog.ts refuses the document by 'serverVersion'.
+              else array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']
+                || case when current_setting('server_version_num')::int >= 170000 then array['MAINTAIN'] else array[]::text[] end
             end) as privilege (name)
           ) as held
         ))

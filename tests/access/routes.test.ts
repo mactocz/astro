@@ -27,8 +27,8 @@ import {
   serviceClient,
   type ServiceClient,
 } from "./support/database";
-import { send, signIn, type Answer } from "./support/http";
-import { startServer, type AppServer } from "./support/server";
+import { send, sendRaw, signIn, type Answer } from "./support/http";
+import { BASE_URL, startServer, type AppServer } from "./support/server";
 
 // Every declared method of every route, asked by every actor of the built app, and the same again with addresses
 // crafted to get past the gate. The expectations are those of src/lib/testing/access-routes.ts.
@@ -74,6 +74,19 @@ const refusedOutside = OUTSIDE_PATHS.flatMap((path) =>
     outcome: (path.startsWith("/api/") ? API_REFUSALS : PAGE_REFUSALS)[actor],
   })),
 );
+
+// A backslash and a dot segment, plain and in percent-encoding, as a client that sends the address as it is written. A
+// parser reads each as the address it collapses to, so the gate and the router both have to run that one: the answer is
+// the answer for the collapsed address, never the page of a route the gate did not judge.
+const RAW_TARGETS: readonly string[] = [
+  String.raw`/employees/..\..\auth\signin`,
+  "/employees/%2e%2e/",
+  "/employees/%2E%2e/auth/signin",
+];
+
+const rawProbes = RAW_TARGETS.flatMap((target) => TURNED_AWAY.map((actor) => ({ target, actor })));
+
+const gist = ({ status, location, body }: Answer) => ({ status, location, denied: body.includes("Brak dostępu") });
 
 function errorCodeOf({ contentType, body }: Answer): string | undefined {
   if (!contentType.startsWith("application/json")) {
@@ -165,6 +178,19 @@ describe("the routes of the built app", () => {
   it.each(refusedOutside)("$actor: GET $path is refused", async ({ path, actor, outcome }) => {
     expectAnswer(path, await send(path, { method: "GET", cookie: sessions[actor] }), outcome);
   });
+
+  // `fetch` would rewrite these addresses before it sent them, so they go through a socket.
+  it.each(rawProbes)(
+    "$actor: GET raw $target is answered as the address it collapses to",
+    async ({ target, actor }) => {
+      const collapsed = new URL(target, BASE_URL).pathname;
+
+      const raw = await sendRaw(target, sessions[actor]);
+      const plain = await send(collapsed, { method: "GET", cookie: sessions[actor] });
+
+      expect(gist(raw)).toStrictEqual(gist(plain));
+    },
+  );
 
   // The control for the refusals above: the gate itself lets the planner through.
   it.each(OUTSIDE_PATHS)("planner: GET %s is not refused", async (path) => {

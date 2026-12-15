@@ -55,7 +55,10 @@ export async function linkEmployee(db: ServiceClient, runId: number, userId: str
   }
 }
 
-const isAccessAccount = (email: string | undefined) => /^access-[^@]+@example\.com$/.test(email ?? "");
+// Every name of the tests is `Access-<runId>-…` and every address `access-<runId>-…`, the run id being `Date.now()` (13
+// digits): a row or an account of the author that merely starts with the word is not matched, and not removed.
+const NAME_PATTERN = "^Access-[0-9]{13}-";
+const isAccessAccount = (email: string | undefined) => /^access-\d{13}-[^@]+@example\.com$/.test(email ?? "");
 const ACCOUNT_PAGE_SIZE = 1000;
 
 // The tables whose rows are named, with the column that holds the name, in the order the foreign keys ask for. A schedule
@@ -70,7 +73,7 @@ const NAMED_ROWS = [
 /** Removes what this run and earlier ones left: the rows with the prefix of the tests, then their accounts. */
 export async function removeTestData(db: ServiceClient): Promise<void> {
   for (const [table, column] of NAMED_ROWS) {
-    const removed = await db.from(table).delete().like(column, "Access-%");
+    const removed = await db.from(table).delete().regexMatch(column, NAME_PATTERN);
     if (removed.error) {
       throw new Error(`removing the ${table}: ${removed.error.message}`);
     }

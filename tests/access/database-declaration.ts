@@ -436,6 +436,8 @@ export const RELATIONS = {
         outcomes: { planner: "PT409" },
         message: "absences: a leave request cannot be changed or removed",
       },
+      // The limit is ten: the tenth goes through, which the eleventh below needs as its other side.
+      "a tenth report that has not ended": { operation: "insert", outcomes: { employee: "own" } },
       "an eleventh report that has not ended": {
         operation: "insert",
         outcomes: { employee: "PT429" },

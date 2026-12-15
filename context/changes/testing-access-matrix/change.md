@@ -1,7 +1,7 @@
 ---
 change_id: testing-access-matrix
 title: "Kompletna macierz dostępu: testy ról i obiektów (etap 3)"
-status: implemented
+status: impl_reviewed
 created: 2026-12-14
 updated: 2026-12-15
 archived_at: null

@@ -15,8 +15,9 @@ import {
 // listed from the disk, so a page or an endpoint nobody declared fails here; nothing of them is run.
 
 /**
- * The source of every file under `src/pages`, by its path. Keep the call written as `import.meta.glob(`, with no type
- * argument: Vitest keeps this module out of its file cache only when it finds exactly that text. Cached, the list of files
+ * The source of every file under `src/pages`, by its path. Keep the glob call below written with no type argument:
+ * Vitest keeps this module out of its file cache only when its source holds exactly the call, name and opening bracket,
+ * and that text must not stand in a comment, where it would hide a later type argument. Cached, the list of files
  * stays the one of the first run, and a new page passes unseen on every machine that has run the tests before.
  */
 const files = import.meta.glob("/src/pages/**/*", { query: "?raw", import: "default", eager: true });

@@ -174,6 +174,38 @@ function spareReport({ db, fixtures }: ProbeContext, employeeId: string, changes
   return addAbsence(db, { employeeId, startDate: fixtures.day(), reportedBy: "employee", ...changes });
 }
 
+/**
+ * Removes, by id, the reports that count toward the limit of an employee: those the employee entered that are not a leave
+ * request. Earlier probes leave some behind, and the limit is about how many there are.
+ */
+async function clearReports({ db }: ProbeContext, employeeId: string): Promise<void> {
+  const open = (await rowsOf(
+    db
+      .from("absences")
+      .select("id")
+      .eq("employee_id", employeeId)
+      .eq("reported_by", "employee")
+      .neq("type", "vacation"),
+  )) as { id: string }[];
+  if (open.length > 0) {
+    await rowsOf(
+      db
+        .from("absences")
+        .delete()
+        .in(
+          "id",
+          open.map(({ id }) => id),
+        ),
+    );
+  }
+}
+
+/** Exactly `count` reports of the employee that have not ended, added with the service-role key, which the limit does not hold back. */
+async function holdReports(context: ProbeContext, employeeId: string, count: number): Promise<void> {
+  await clearReports(context, employeeId);
+  await Promise.all(Array.from({ length: count }, () => spareReport(context, employeeId)));
+}
+
 const byId = (ids: readonly string[], own?: readonly string[]): SelectRecipe => ({
   key: ["id"],
   column: "id",
@@ -507,14 +539,15 @@ export const RELATION_RECIPES: {
         const id = await spareReport(context, employees.other, { type: "vacation", status: "requested" });
         return removing(context.db, { table: "absences", match: { id } });
       },
+      "a tenth report that has not ended": async (context, actor) => {
+        const employeeId = context.fixtures.employees.employee;
+        await holdReports(context, employeeId, 9);
+        return { ...reporting(context, employeeId, actor), cleanUp: () => clearReports(context, employeeId) };
+      },
       "an eleventh report that has not ended": async (context, actor) => {
         const employeeId = context.fixtures.employees.employee;
-        // Ten that have not ended, added with the service-role key, which the limit does not hold back.
-        const held = await Promise.all(Array.from({ length: 10 }, () => spareReport(context, employeeId)));
-        return {
-          ...reporting(context, employeeId, actor),
-          cleanUp: () => rowsOf(context.db.from("absences").delete().in("id", held)),
-        };
+        await holdReports(context, employeeId, 10);
+        return { ...reporting(context, employeeId, actor), cleanUp: () => clearReports(context, employeeId) };
       },
     },
   },
