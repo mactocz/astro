@@ -13,7 +13,7 @@ import { expectDeterministic, seededShuffle } from "@/lib/testing/determinism";
 // supabase/migrations/. What counts as "missing" is the rule of the plan: a version of the local folder that the history
 // of the project does not hold. A version only on the project is a warning, and a result the gate cannot read is "not
 // checked", never a pass. The expected values come from that rule and from the real output of the CLI recorded in
-// context/changes/testing-quality-gates/spike.md, not from what the code returns. The all-applied document is the real
+// context/archive/2026-12-15-testing-quality-gates/spike.md, not from what the code returns. The all-applied document is the real
 // output of `--linked`; the rows of a version missing on one side (`"remote": ""`, `"local": ""`) were recorded from
 // `migration list --local` (spike.md, "Uzupełnienie lokalne"), because production had nothing pending to record them from.
 
