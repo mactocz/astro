@@ -50,4 +50,4 @@ Shiftly: a web app for planning shift schedules with labour-law checks (planner 
 
 - Conventional Commits with a scope, as in history: `feat(redesign): ...`, `chore(deps): ...`, `docs(prd): ...`.
 - Default branch is `master`; CI runs on pushes and PRs to it (`@.github/workflows/ci.yml`).
-- `.husky/pre-commit` runs lint-staged but is inactive until `npx husky` is run (there is no `prepare` script).
+- Pre-commit hook: `"prepare": "husky"` sets `core.hooksPath` to `.husky/_` when `npm install` or `npm ci` runs in a checkout, and `.husky/pre-commit` (only `npx lint-staged`) then runs `eslint --fix` on `*.{ts,tsx,astro}` and `prettier --write` on `*.{json,css}`; Markdown is deliberately not formatted (many existing documents do not pass Prettier, and no CI step checks Prettier on md, json or css). `.husky/_` is git-ignored, so each checkout needs its own install: a git worktree created later shares `core.hooksPath` but has no `.husky/_`, so a commit there runs no hook and prints no message until an install (or `npx husky`) is run in it. ESLint on a few staged files took about 25 s in one measurement (type-aware rules), and the hook runs no tests.

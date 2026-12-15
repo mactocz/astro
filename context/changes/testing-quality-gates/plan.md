@@ -397,24 +397,24 @@ Wymagane sprawdzenia, dopiero gdy `e2e` zaświeci się zielono na `master`: wcze
 
 #### Automated
 
-- [x] 3.1 Lokalnie `npm run test:e2e` przechodzi na lokalnym stosie przed pushem
-- [x] 3.2 Na PR job `e2e` kończy się `success`, a `ci`, `smoke` i `access` pozostają `success`
-- [x] 3.3 Próba czerwieni w CI daje czerwony `e2e` i artefakt `e2e-test-results` z plikiem śladu, gałąź usunięta
-- [x] 3.4 Czas jobu `e2e` z trzech pierwszych zielonych przebiegów odczytany i zapisany do notatek fazy 5
+- [x] 3.1 Lokalnie `npm run test:e2e` przechodzi na lokalnym stosie przed pushem — 95a26f8
+- [x] 3.2 Na PR job `e2e` kończy się `success`, a `ci`, `smoke` i `access` pozostają `success` — b895fb2
+- [x] 3.3 Próba czerwieni w CI daje czerwony `e2e` i artefakt `e2e-test-results` z plikiem śladu, gałąź usunięta — b895fb2
+- [x] 3.4 Czas jobu `e2e` z trzech pierwszych zielonych przebiegów odczytany i zapisany do notatek fazy 5 — b895fb2
 
 #### Manual
 
-- [x] 3.5 Autor akceptuje czas jobu `e2e` albo prosi o przeniesienie go do jobu `access`
+- [x] 3.5 Autor akceptuje czas jobu `e2e` albo prosi o przeniesienie go do jobu `access` — b895fb2
 
 ### Phase 4: Pre-commit
 
 #### Automated
 
-- [ ] 4.1 Po `npm run prepare` `core.hooksPath` to `.husky/_`, a plik `.husky/_/pre-commit` istnieje
-- [ ] 4.2 Próba czerwieni: staged plik z błędem ESLint jest odrzucony przez `git commit`, plik próby usunięty
-- [ ] 4.3 `npx lint-staged` na staged, poprawnej zmianie w pliku `.ts` kończy się kodem 0
+- [x] 4.1 Po `npm run prepare` `core.hooksPath` to `.husky/_`, a plik `.husky/_/pre-commit` istnieje
+- [x] 4.2 Próba czerwieni: staged plik z błędem ESLint jest odrzucony przez `git commit`, plik próby usunięty
+- [x] 4.3 `npx lint-staged` na staged, poprawnej zmianie w pliku `.ts` kończy się kodem 0
 - [ ] 4.4 `npm run lint` przechodzi, a na PR job `ci` pozostaje zielony
-- [ ] 4.5 `AGENTS.md` nie mówi już „inactive until”, a `CLAUDE.md` nie mówi o formatowaniu `md` przez hook
+- [x] 4.5 `AGENTS.md` nie mówi już „inactive until”, a `CLAUDE.md` nie mówi o formatowaniu `md` przez hook
 
 #### Manual
 
